@@ -300,6 +300,10 @@ where p.display_name = '' and char_length(btrim(coalesce(u.raw_user_meta_data ->
 
 ## 7. Apply instructions (only after your approval; development project first)
 
+> **Development project = `claude-learning-hub-dev` (new), never `mxnwudtbfzytphxkcsvv`, which is PRODUCTION.**
+> Follow `supabase/DEV_ENVIRONMENT_PLAN.md` (sections 2 and 6) for the development run; it adds a
+> development-marker guard in front of every script.
+
 1. **Back up.** Dashboard → Database → Backups, or `pg_dump`.
 2. **Read-only reports.** Run sections 6.1, 6.2 and 6.3 (or `supabase/reports/phase2_preflight_report.sql`)
    and keep the output. Optionally run `supabase/reports/phase2_backfill_preview.sql`, which lists each
