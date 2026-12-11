@@ -51,17 +51,23 @@ pg_dump 16 against a Postgres 17 server was refused before any folder was create
 
 ## 2a. Restore-verifier corrections (section 3 status; account rules)
 
-Run with `scripts/tests/test-restore-verify.sh`. It ran locally only, with the CLI method. Each case
-has its own real backup and its own fresh local target. The same cases were also run against the
-previous verifier (commit `6fe3040`) for comparison.
+**Final run.** Both verifiers ran against the same 9 cases, using `scripts/tests/test-restore-verify.sh`
+at commit `e575cf9`:
+- local containers only, CLI method;
+- each case had its own real backup and its own fresh local target.
+
+The two verifiers were:
+- **Corrected:** the current `scripts/supabase-restore-verify.sh`, which includes `e28397c` and
+  `6c668e6`.
+- **Previous:** `6fe3040`, run from a separate git worktree.
 
 **What was fixed:**
-- Section 3 used to set `R[3]=PASS` unconditionally after reading the restored tables, which erased
-  an earlier read failure. Now it is set to PASS once, and only ever lowered to FAIL. It also fails
-  when only part of the tables could be read, or when no table could be compared at all.
-- When the tables couldn't be read, the summary lines stopped the script (`set -u`) before it printed
-  a RESULT. It now keeps reporting.
-- The account rules below are now enforced. They fail even if the source database already broke them.
+- Section 3 used to set `R[3]=PASS` unconditionally after reading the restored tables, which erased an
+  earlier read failure. Now it is set to PASS once and only ever lowered to FAIL. It also fails when
+  only part of the tables could be read, or when no table could be compared at all.
+- When the restored tables couldn't be read, the previous verifier's summary lines stopped it
+  (`set -u`, line 140) before it printed a RESULT. The corrected verifier keeps reporting.
+- The account rules below are now enforced. They fail even when the source database already broke them.
 
 **Account rules:**
 - **A1:** every identity belongs to a user.
@@ -69,32 +75,52 @@ previous verifier (commit `6fe3040`) for comparison.
 - **A3:** every user has a role row.
 - **A4:** every profile belongs to a user.
 - **A5:** every role row belongs to a user.
-- **A6:** there is at most one admin role.
+- **A6:** at most one admin role.
 - **A7 (with Phase 2 only):**
   - every admin role row has an `admin_allowlist` entry;
   - every allowlist entry has the admin role;
   - every allowlisted user exists.
 
-| Case | What was broken | Corrected verifier | Previous verifier |
-|---|---|---|---|
-| P0 | Nothing | `DATABASE VERIFIED - STORAGE FILES NOT VERIFIED`; rules all 0, 1 admin | Same result. The test harness marks it TEST FAILED only because the old output has no rules line |
-| R1 | Restored tables can't be read, **and** every table marked as changed during the backup | **FAIL** (read error; no table asserted) | Crashed (exit 1, no RESULT). With the crash removed, its unconditional `R[3]=PASS` would have reported PASS |
-| R2 | Restored tables can't be read | **FAIL** (read error, then 42 tables missing) | Crashed (exit 1, no RESULT) |
-| R3 | Every table marked as changed (nothing comparable) | **FAIL** (no table asserted) | **DATABASE VERIFIED** (wrong) |
-| A2 | One user without a profile | **FAIL** (A2: 1) | **DATABASE VERIFIED** (wrong; it only printed the count) |
-| A3 | One user without a role row | **FAIL** (A3: 1) | **DATABASE VERIFIED** (wrong) |
-| A4 | Profile and role row of a non-existent user | **FAIL** (A4: 1, A5: 1) | **DATABASE VERIFIED** (wrong) |
-| A7 | Allowlisted admin whose role row is `learner` | **FAIL** (A7: 1) | FAIL, but only through the Phase 2 query in section 5; section 3 said PASS |
-| A7b | `learner` account holds the admin role; allowlisted admin doesn't | **FAIL** (A7: 2) | FAIL in section 5 only; section 3 said PASS |
+### Corrected verifier: 9 / 9 as expected
 
-**Result:** corrected verifier 9 / 9 as expected. Previous verifier: 4 wrongly reported as verified,
-2 crashed, 2 caught only in section 5, and the clean backup gave the same result as before.
+| Case | What was broken | Expected | Actual RESULT | Exit | Section 3 | Reason reported |
+|---|---|---|---|---|---|---|
+| P0 | Nothing | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | All rules 0; 1 admin |
+| R1 | Restored tables can't be read **and** every table marked as changed during the backup | FAIL | FAIL | 1 | FAIL | Read error; no table asserted |
+| R2 | Restored tables can't be read | FAIL | FAIL | 1 | FAIL | Read error; 42 tables missing |
+| R3 | Every table marked as changed (nothing comparable) | FAIL | FAIL | 1 | FAIL | No table asserted |
+| A2 | One user without a profile | FAIL | FAIL | 1 | FAIL | A2: 1 |
+| A3 | One user without a role row | FAIL | FAIL | 1 | FAIL | A3: 1 |
+| A4 | Profile and role row of a non-existent user | FAIL | FAIL | 1 | FAIL | A4: 1, A5: 1 |
+| A7 | Allowlisted admin whose role row is `learner` | FAIL | FAIL | 1 | FAIL | A7: 1 |
+| A7b | A learner holds the admin role; the allowlisted admin doesn't | FAIL | FAIL | 1 | FAIL | A7: 2 |
 
-**About the test:**
-- Every source change is checked before the backup is taken, and the test stops if any setup step or
-  backup fails.
-- A first run of A7b had silently tested an unchanged backup, because its source change was refused
-  by the one-admin index. That is why these checks were added.
+### Previous verifier (`6fe3040`): the original defects
+
+| Case | Expected | Actual RESULT | Exit | Section 3 | What it shows |
+|---|---|---|---|---|---|
+| P0 | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | Same result as the corrected verifier. The harness marks it "test failed" only because the old output has no account-rules line |
+| R1 | FAIL | none (crashed) | 1 | none | Stopped at `TGT[$t]: unbound variable`. Once that crash is removed (commit `6c668e6` alone), the unconditional `R[3]=PASS` would have let this case pass |
+| R2 | FAIL | none (crashed) | 1 | none | Same crash; no report |
+| R3 | FAIL | **DATABASE VERIFIED** | 0 | PASS | Wrongly verified: nothing was compared |
+| A2 | FAIL | **DATABASE VERIFIED** | 0 | PASS | Wrongly verified; printed "users without a profile: 1" without failing |
+| A3 | FAIL | **DATABASE VERIFIED** | 0 | PASS | Wrongly verified; the role rule wasn't checked |
+| A4 | FAIL | **DATABASE VERIFIED** | 0 | PASS | Wrongly verified; orphans weren't checked |
+| A7 | FAIL | FAIL | 1 | **PASS** | Caught only by the Phase 2 query in section 5 (check 16); section 3 missed it |
+| A7b | FAIL | FAIL | 1 | **PASS** | As A7 |
+
+**Test isolation and cleanup, checked in this run:**
+- Every backup and edited copy was written inside one `mktemp -d` folder created by the run, using
+  the backup script's new `--out-dir`. Only that folder was deleted.
+- Before the run, two sentinel folders were created, `backups/t-sentinel` and
+  `backups/production-sentinel` (`t-sentinel` deliberately matches the old `t-*` pattern). Both were
+  still present and unchanged afterwards. They were removed by hand after the check.
+- No `clh-restore-test.*` run folder and no containers were left. Containers are named
+  `clh-rvtest-src-*` and `clh-rvtest-tgt-*`.
+- An earlier attempt stopped at setup because the local Docker daemon wasn't running. Its run folder
+  was still removed.
+- Every change to the source database and every backup is checked, and the test stops if one fails.
+  A first A7b attempt, before this check existed, had silently tested an unchanged backup.
 - R1–R3 edit the manifests and then regenerate `SHA256SUMS`. Checksums detect accidental damage, not
   deliberate edits, so section 3 has to catch these itself.
 
