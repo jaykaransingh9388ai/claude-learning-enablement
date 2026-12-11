@@ -8,6 +8,19 @@
 --   server_version, extensions, public_columns_fingerprint (+ public_columns), auth_users_columns,
 --   triggers_on_auth_users, policies, browser_role_table_grants, function_execute_grants.
 -- Rows that are expected to differ: is_development_marker_present, counts_*.
+--
+-- LIMITATIONS (use the other tools for these):
+--   * It is a quick fingerprint, not a schema comparison. It does not show indexes, constraints,
+--     column defaults, views, sequences, function bodies, column/sequence privileges or default
+--     privileges. For that use supabase/reports/schema_comparison.sql + scripts/compare-schema-reports.sh.
+--   * Grants are shown only for anon, authenticated and PUBLIC; functions by name and argument types only.
+--   * Row counts are a moment in time, and are not a backup check. Backups are verified only by
+--     scripts/supabase-restore-verify.sh (restore + per-table checksums).
+--   * It sees only the database: not Auth settings, API keys, Storage files, Edge Functions,
+--     Netlify, or cluster-wide roles.
+--   * is_development_marker_present only says the marker schema exists; the development guard
+--     (supabase/dev/01_assert_development_project.sql) is what establishes identity.
+--   * Last run results are not stored anywhere; export and keep the CSV.
 with
 cnt as (
   -- Row count of a table, or null when the table does not exist (so the query never fails).
@@ -39,7 +52,7 @@ select n, item, value from (
   select 1 as n, 'snapshot_taken_at' as item, now()::text as value
   union all select 2, 'server_version', current_setting('server_version')
   union all select 3, 'current_user (SQL Editor runs as postgres)', current_user::text
-  union all select 4, 'is_development_marker_present', (to_regnamespace('clh_env_development') is not null)::text
+  union all select 4, 'is_development_marker_present', (to_regnamespace('clh_env') is not null)::text
   union all select 5, 'phase2_applied', (to_regclass('public.admin_allowlist') is not null)::text
   union all select 6, 'cli_migration_history', (select v from mig)
   union all select 7, 'extensions', (select string_agg(extname || ' ' || extversion || ' in ' || extnamespace::regnamespace::text, '; ' order by extname) from pg_extension)

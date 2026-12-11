@@ -1,83 +1,149 @@
 #!/usr/bin/env bash
 # Claude Learning Hub: READ-ONLY logical backup of one Supabase project.
 #
-# Run this on YOUR OWN computer, never in a shared or cloud session. It only reads from the
-# database (pg_dump); it never writes to it. Output contains personal data and password
-# hashes of every user: store it encrypted and never commit it (backups/ is git-ignored).
-#
-# Requirements: Supabase CLI (>= 1.150) and Docker running (the CLI runs pg_dump in a
-# container), or set USE_PG_DUMP=1 to use a local pg_dump whose major version is >= the
-# server's (check Settings -> Infrastructure in the dashboard).
+# Run on YOUR OWN computer only. It only reads from the database. The output contains every user's
+# email and password hash: keep it encrypted, never commit it (backups/ is git-ignored), never upload it.
+# A backup produced by this script is NOT verified until scripts/supabase-restore-verify.sh has
+# restored it into a local database and every comparison has passed.
 #
 # Usage:
-#   scripts/supabase-backup.sh <label>          e.g.  scripts/supabase-backup.sh production
-# You are then asked (hidden input) for the connection string. Use the SESSION pooler string
-# (Dashboard -> Connect -> Session pooler, port 5432) unless your network has IPv6. Never the
-# transaction pooler (port 6543): pg_dump does not work through it.
+#   scripts/supabase-backup.sh --method cli    --label <name> --ref <20-letter project ref>
+#   scripts/supabase-backup.sh --method pgdump --label <name> --ref <20-letter project ref>
+# You are then asked (hidden input) for the connection string, which must be the SESSION POOLER
+# string (Dashboard -> Connect -> Session pooler, port 5432) or the direct connection string.
 #
-# Produces backups/<label>-<UTC timestamp>/:
-#   roles.sql   custom roles (Supabase-managed roles are excluded by the CLI)
-#   schema.sql  tables, functions, triggers, RLS policies and GRANTs
-#   data.sql    all rows, including auth.users and auth.identities
-#   SHA256SUMS  checksums, and MANIFEST.txt with what was verified
+# Methods (choose one; both are restored and verified by scripts/supabase-restore-verify.sh):
+#   cli     Supabase CLI >= 3.0 with Docker running. Files: roles.sql (custom roles), schema.sql (all
+#           non-platform schemas; NOTE the CLI leaves out auth and storage entirely), public_data.sql,
+#           auth_data.sql and storage_data.sql (one explicit data dump per schema).
+#   pgdump  pg_dump/pg_restore whose major version is >= the server's. File: backup.dump (custom
+#           format: structure, data and privileges of schemas public, auth and storage). Custom roles
+#           are not covered: the script stops if the project has any.
+# Both methods also write, from read-only queries:
+#   manifest_before.tsv / manifest_after.tsv  row count + checksum of every table in public, auth and
+#                                             storage, before and after the dump
+#   auth_storage_customizations.sql           our triggers on auth.users and policies on storage
+#                                             tables (not in the CLI schema dump; needed on restore)
+#   schema_report.tsv                         supabase/reports/schema_comparison.sql output
+#   public_privileges.sql                     exact privileges of every public object, replayed LAST on
+#                                             restore (a Supabase target's default privileges would
+#                                             otherwise re-grant everything to anon/authenticated)
+#   SHA256SUMS, MANIFEST.txt
 set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
+# shellcheck source=lib/supabase-target.sh
+source "$here/lib/supabase-target.sh"
 
-label="${1:-}"
-if [[ ! "$label" =~ ^[a-z0-9-]+$ ]]; then
-  echo "Usage: $0 <label>   (lowercase letters, digits and dashes, e.g. production)" >&2
-  exit 2
+method="" label="" expected_ref=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --method) method="${2:-}"; shift 2 ;;
+    --label)  label="${2:-}"; shift 2 ;;
+    --ref)    expected_ref="${2:-}"; shift 2 ;;
+    *) clh_err "unknown argument $1"; exit 2 ;;
+  esac
+done
+[[ "$method" == "cli" || "$method" == "pgdump" ]] || { clh_err "--method must be cli or pgdump"; exit 2; }
+[[ "$label" =~ ^[a-z0-9-]+$ ]] || { clh_err "--label must be lowercase letters, digits and dashes (e.g. production)"; exit 2; }
+if [[ "${CLH_ALLOW_LOCAL_TEST_TARGET:-0}" == "1" && "$expected_ref" == "local-test" ]]; then :;
+elif ! clh_valid_ref "$expected_ref"; then clh_err "--ref must be exactly 20 lowercase letters"; exit 2; fi
+
+# ---------------------------------------------------------------- tools
+need() { command -v "$1" >/dev/null 2>&1 || { clh_err "'$1' is required but not installed"; exit 2; }; }
+need psql; need sha256sum
+if [[ "$method" == "cli" ]]; then
+  need supabase; need docker
+  cli_ver="$(supabase --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+  [[ -n "$cli_ver" && "${cli_ver%%.*}" -ge 3 ]] || { clh_err "Supabase CLI >= 3.0 required (found '${cli_ver:-none}'); this script was tested with 3.6.0"; exit 2; }
+  docker info >/dev/null 2>&1 || { clh_err "Docker is not running (the CLI runs pg_dump in a container)"; exit 2; }
+else
+  need pg_dump; need pg_restore
 fi
 
+# ---------------------------------------------------------------- target identification
 read -rsp "Connection string for '$label' (input hidden): " DB_URL; echo
-if [[ "$DB_URL" != postgres*://* ]]; then echo "That does not look like a postgres:// connection string." >&2; exit 2; fi
-if [[ "$DB_URL" == *":6543"* ]]; then echo "Port 6543 is the transaction pooler; use the session pooler (5432)." >&2; exit 2; fi
+clh_parse_url "$DB_URL" || { clh_err "connection string rejected; nothing was read"; exit 3; }
+echo
+echo "  The connection string identifies:"
+echo "    project reference : $CLH_REF"
+echo "    connection type   : $CLH_KIND (host $CLH_HOST, port $CLH_PORT, user $CLH_USER)"
+echo "    expected (--ref)  : $expected_ref"
+if [[ "$CLH_REF" != "$expected_ref" ]]; then
+  clh_err "MISMATCH: the connection string is for '$CLH_REF', not '$expected_ref'. Stopping; nothing was read."; exit 3
+fi
+read -rp "  Type the project reference again to confirm the backup of '$label': " typed
+if [[ "$typed" != "$expected_ref" ]]; then clh_err "confirmation does not match exactly. Stopping; nothing was read."; exit 3; fi
 
-# Show which project this is, without printing the password, and ask for confirmation.
-host_part="${DB_URL#*@}"; host_part="${host_part%%/*}"
-user_part="${DB_URL#*://}"; user_part="${user_part%%:*}"
-echo "About to back up: user=${user_part}  host=${host_part}"
-read -rp "Type the 20-character project reference of the project you intend to back up: " ref
-if [[ "$user_part$host_part" != *"$ref"* ]]; then
-  echo "The reference you typed does not appear in the connection string. Stopping." >&2; exit 3
+# Every psql session below is read-only and refuses to hide rows behind RLS.
+export PGOPTIONS="-c default_transaction_read_only=on -c row_security=off -c search_path= -c statement_timeout=0"
+q() { psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -tA "$@"; }
+server_num="$(q -c 'show server_version_num')" || { clh_err "cannot connect"; exit 4; }
+server_major=$((server_num / 10000))
+[[ "$(q -c 'show transaction_read_only')" == "on" ]] || { clh_err "session is not read-only; stopping"; exit 4; }
+
+if [[ "$method" == "pgdump" ]]; then
+  dump_major="$(pg_dump --version | grep -oE '[0-9]+' | head -1)"
+  [[ "$dump_major" -ge "$server_major" ]] || { clh_err "pg_dump $dump_major is older than the server ($server_major); install pg_dump >= $server_major"; exit 2; }
+  custom_roles="$(q -c "select string_agg(rolname, ', ') from pg_roles where rolname !~ '^(pg_|supabase_|cli_login_)' and rolname not in ('anon','authenticated','authenticator','dashboard_user','pgbouncer','postgres','service_role','pgsodium_keyholder','pgsodium_keyiduser','pgsodium_keymaker','pgtle_admin')")"
+  [[ -z "$custom_roles" ]] || { clh_err "custom roles exist ($custom_roles); the pgdump method does not back them up. Use --method cli."; exit 2; }
 fi
 
 umask 077
-out="backups/${label}-$(date -u +%Y%m%dT%H%M%SZ)"
+out="$root/backups/${label}-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$out"
+log() { echo "$*" | tee -a "$out/MANIFEST.txt"; }
+{
+  echo "label=$label"; echo "project_ref=$CLH_REF"; echo "connection=$CLH_KIND"; echo "method=$method"
+  echo "server_version_num=$server_num"; echo "started_at=$(date -u +%FT%TZ)"
+  [[ "$method" == "cli" ]] && echo "supabase_cli=$cli_ver" || echo "pg_dump=$(pg_dump --version)"
+} > "$out/MANIFEST.txt"
 
-if [[ "${USE_PG_DUMP:-0}" == "1" ]]; then
-  # Plain pg_dump fallback: one full logical dump. Restoring it into Supabase needs more manual
-  # care than the CLI files (see DEV_ENVIRONMENT_PLAN.md, section 4.4).
-  pg_dump --dbname="$DB_URL" --no-owner --quote-all-identifiers \
-    --schema=public --schema=auth --schema=storage -F p -f "$out/full_public_auth_storage.sql"
-  pg_dump --dbname="$DB_URL" --schema-only --schema=public -F p -f "$out/schema.sql"
-  data_file="$out/full_public_auth_storage.sql"
-else
-  supabase db dump --db-url "$DB_URL" -f "$out/roles.sql" --role-only
-  supabase db dump --db-url "$DB_URL" -f "$out/schema.sql"
-  supabase db dump --db-url "$DB_URL" -f "$out/data.sql" --use-copy --data-only
-  data_file="$out/data.sql"
-fi
-unset DB_URL
+# ---------------------------------------------------------------- read-only inventory (before)
+q -F $'\t' -f "$root/scripts/sql/backup_manifest.sql" > "$out/manifest_before.tsv"
+uncovered="$(awk -F'\t' '$1=="uncovered" && $3>0 {print $2" ("$3" rows)"}' "$out/manifest_before.tsv")"
+if [[ -n "$uncovered" ]]; then clh_err "tables outside public/auth/storage hold data and would not be backed up: $uncovered"; exit 5; fi
+q -f "$root/scripts/sql/auth_storage_customizations.sql" > "$out/auth_storage_customizations.sql"
+q -F $'\t' -f "$root/supabase/reports/schema_comparison.sql" > "$out/schema_report.tsv"
+q -f "$root/scripts/sql/public_privileges.sql" > "$out/public_privileges.sql"
 
-fail=0
-check() { if eval "$2"; then echo "OK    $1" | tee -a "$out/MANIFEST.txt"; else echo "FAIL  $1" | tee -a "$out/MANIFEST.txt"; fail=1; fi; }
-echo "Backup of '$label' (ref $ref) taken $(date -u +%FT%TZ)" > "$out/MANIFEST.txt"
-check "schema.sql is not empty"                         "[[ -s '$out/schema.sql' ]]"
-check "schema.sql contains public.profiles"             "grep -qE 'CREATE TABLE (IF NOT EXISTS )?\"?public\"?\\.\"?profiles\"?' '$out/schema.sql'"
-check "schema.sql contains RLS policies"                "grep -q 'CREATE POLICY' '$out/schema.sql'"
-check "schema.sql contains GRANT statements"            "grep -q '^GRANT ' '$out/schema.sql'"
-check "data file contains auth.users rows"              "grep -qE 'COPY \"auth\"\\.\"users\"' '$data_file'"
-check "data file contains auth.identities rows"         "grep -qE 'COPY \"auth\"\\.\"identities\"' '$data_file'"
-check "data file contains public.profiles rows"         "grep -qE 'COPY \"public\"\\.\"profiles\"' '$data_file'"
-if grep -qE 'COPY "storage"\."objects"' "$data_file"; then
-  echo "INFO  storage.objects metadata included" | tee -a "$out/MANIFEST.txt"
+# ---------------------------------------------------------------- dumps
+if [[ "$method" == "cli" ]]; then
+  # PGOPTIONS is not passed into the CLI's container; the CLI's own pg_dump only reads.
+  ( unset PGOPTIONS
+    supabase db dump --remote="$DB_URL" --role-only -f "$out/roles.sql"
+    supabase db dump --remote="$DB_URL" -f "$out/schema.sql"
+    for s in public auth storage; do
+      supabase db dump --remote="$DB_URL" --data-only --use-copy --schema "$s" -f "$out/${s}_data.sql"
+    done )
 else
-  echo "INFO  storage.objects metadata not in the dump (fine if the project has no Storage files)" | tee -a "$out/MANIFEST.txt"
+  pg_dump "$DB_URL" --format=custom --quote-all-identifiers \
+    --schema=public --schema=auth --schema=storage \
+    --exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations \
+    --file="$out/backup.dump"
 fi
-(cd "$out" && sha256sum -- *.sql > SHA256SUMS)
+
+# ---------------------------------------------------------------- read-only inventory (after)
+q -F $'\t' -f "$root/scripts/sql/backup_manifest.sql" > "$out/manifest_after.tsv"
+changed="$(LC_ALL=C join -t $'\t' -j1 \
+  <(awk -F'\t' '$1=="covered"{print $2"\t"$3"\t"$4}' "$out/manifest_before.tsv" | LC_ALL=C sort) \
+  <(awk -F'\t' '$1=="covered"{print $2"\t"$3"\t"$4}' "$out/manifest_after.tsv" | LC_ALL=C sort) \
+  | awk -F'\t' '$2!=$4 || $3!=$5 {print $1}')"
+volatile='^"?auth"?\."?(sessions|refresh_tokens|audit_log_entries|flow_state|one_time_tokens|mfa_challenges|mfa_amr_claims)"?$'
+hard_changes="$(grep -vE "$volatile" <<<"$changed" || true)"
+echo "finished_at=$(date -u +%FT%TZ)" >> "$out/MANIFEST.txt"
+echo "tables_changed_during_backup=$(tr '\n' ' ' <<<"$changed")" >> "$out/MANIFEST.txt"
+
+chmod 600 "$out"/*   # some pg_dump builds ignore the umask
+sums_tmp="$(mktemp)"   # outside $out, so the checksum list never includes itself
+(cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name MANIFEST.txt -printf '%f\n' | LC_ALL=C sort \
+   | xargs sha256sum -- > "$sums_tmp") && mv "$sums_tmp" "$out/SHA256SUMS" && chmod 600 "$out/SHA256SUMS"
 echo
-echo "Saved to $out (permissions: owner only)."
-echo "Storage FILES are not in a database dump; see DEV_ENVIRONMENT_PLAN.md section 4.3."
-echo "Auth settings (URLs, templates, SMTP, providers) are not in a dump; see section 4.2."
-if [[ $fail -ne 0 ]]; then echo "One or more checks FAILED: do not rely on this backup." >&2; exit 1; fi
+log "Files written to $out (owner-only permissions)."
+log "Rows in scope: $(awk -F'\t' '$1=="covered"{s+=$3} END{print s+0}' "$out/manifest_before.tsv") across $(grep -c '^covered' "$out/manifest_before.tsv") tables in public, auth and storage; auth.users: $(awk -F'\t' '$2=="auth.users"{print $3}' "$out/manifest_before.tsv")."
+if [[ -n "$hard_changes" ]]; then
+  log "STATUS: UNSTABLE - data changed during the backup in: $(tr '\n' ' ' <<<"$hard_changes"). Run it again at a quieter time."
+  exit 6
+fi
+[[ -n "$changed" ]] && log "NOTE: only session/audit tables changed during the backup ($(tr '\n' ' ' <<<"$changed")); they are reported, not asserted, on restore."
+log "STATUS: WRITTEN - NOT YET VERIFIED. Verify it with:"
+log "  scripts/supabase-restore-verify.sh $out"

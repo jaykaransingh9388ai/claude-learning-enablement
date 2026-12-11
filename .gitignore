@@ -17,3 +17,4 @@ dist/
 # Supabase CLI link state and local backups (backups hold personal data)
 supabase/.temp/
 backups/
+dev-run/

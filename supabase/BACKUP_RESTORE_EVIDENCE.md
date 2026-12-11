@@ -1,0 +1,103 @@
+# Test evidence: backup, restore, guard and schema-comparison tools
+
+> **Scope.** These are local tests in a throwaway sandbox.
+> - They ran against containers of the official images `supabase/postgres:17.12.0.006` and
+>   `supabase/gotrue:v2.199.0`, bound to 127.0.0.1, with seeded test users and data.
+> - **No Supabase project, development or production, was contacted.**
+> - These results are **not** Supabase validation. The hosted platform is validated only by
+>   `DEV_ENVIRONMENT_PLAN.md`, stages B–H.
+>
+> **What the stacks didn't include:** PostgREST, Storage API, Realtime and the gateway. Their images
+> couldn't be downloaded in this sandbox. Storage tables were emulated with the minimal
+> `storage.buckets` and `storage.objects` tables.
+
+## 1. Backup and local restore (`supabase-backup.sh`, `supabase-restore-verify.sh`)
+
+The source database had the initial schema plus Phase 2, 3 users with identities, profiles, progress,
+1 Storage object row, and the triggers on `auth.users`. The target was a fresh empty stack.
+
+| # | Test | CLI method (CLI 3.6.0) | pg_dump method (pg_dump 17) |
+|---|---|---|---|
+| 1.1 | Reference read from the URL, shown, compared with `--ref` | Pass | Pass |
+| 1.2 | File integrity: SHA-256 of every file plus completeness markers | 10 files OK; 3 data files complete | Archive lists; every non-empty table has data |
+| 1.3 | Restore in one transaction into an empty local database | Pass | Pass, after a fix (see note below) |
+| 1.4 | Rows: count and checksum per table, compared with the source manifest | 42 tables identical | 42 tables identical |
+| 1.5 | `auth.users` / `auth.identities` checksums | 3/3 and 3/3 identical; 0 orphans | Same |
+| 1.6 | Sign-in with the original password through the Auth server after restore | learner account PASS | admin account PASS |
+| 1.7 | New sign-up after restore creates a profile and learner role (trigger restored) | PASS | PASS |
+| 1.8 | Schema report: restored vs source | 0 DIFF | 0 DIFF |
+| 1.9 | Phase 2 verification query after restore | OVERALL PASS | OVERALL PASS |
+| 1.10 | Storage | 1 object row restored; **files NOT VERIFIED** | Same |
+| | **Result** | `DATABASE VERIFIED - STORAGE FILES NOT VERIFIED` (exit 0) | Same |
+
+Note on the first pg_dump attempt (row 1.3):
+- It failed: `permission denied to change default privileges` for `supabase_admin`.
+- The transaction rolled back and the target stayed empty.
+- Fixed by commenting out those lines, as the CLI does.
+
+pg_dump 16 against a Postgres 17 server was refused before any folder was created.
+
+## 2. Negative tests (each must FAIL)
+
+| # | Case | Outcome |
+|---|---|---|
+| N1 | Non-local restore target | Refused, exit 3 |
+| N2 | Target not empty | Refused |
+| N3 | `auth_data.sql` truncated | Checksum MISMATCH + INCOMPLETE → FAIL |
+| N4 | Truncated **and** SHA256SUMS regenerated to match | INCOMPLETE detected → FAIL |
+| N5 | CLI files only, without the customizations and privilege replay | All 42 tables' data identical, **but** 8 Phase 2 checks failed (1, 2, 3, 5, 6, 8, 9, 14) and a new sign-up got no profile → FAIL. This shows data-only checks would mislead |
+| N6 | A lesson inserted during the backup | `STATUS: UNSTABLE` (public.lessons), exit 6 |
+| N7 | A sign-in during the backup | `STATUS: UNSTABLE` (auth.users `last_sign_in_at`), exit 6 |
+
+## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
+
+| # | Case | Outcome |
+|---|---|---|
+| G1 | Mark an empty cluster | Marker created with the reference and system identifier |
+| G2 | Mark again | Refused |
+| G3 | Mark a database that has users | Refused |
+| G4 | Placeholder not replaced | Refused |
+| G5 | Guard with the correct reference | `GUARD PASSED` |
+| G6 | Wrong reference | `GUARD STOP` |
+| G7 | No marker (unmarked project, like production) | `GUARD STOP` |
+| G8 | Marker copied into another cluster | `GUARD STOP` (system identifier mismatch) |
+| G9 | `pg_control_system()` not executable | `GUARD STOP` (fails closed) |
+| G10 | Generated file run with ON_ERROR_STOP **off** after a guard failure | 58 later statements rejected ("transaction aborted"); 0 tables created |
+| G11 | Whole file sent as one query (SQL Editor style) after a guard failure | Error; 0 tables created |
+| G12 | API roles' access to `clh_env` | None (all false) |
+| G13 | Builder with the production reference / a malformed reference | Refused, exit 3 / exit 2 |
+| G14 | Reference parser unit tests (`scripts/tests/test-supabase-target.sh`) | 30 / 30 PASS |
+
+## 4. Full development rehearsal on a local stack (generated files only)
+
+| Step | Outcome |
+|---|---|
+| mark → check | `GUARD PASSED` |
+| initial-schema | Guard passed; 8 public tables |
+| Verification before Phase 2 | FAIL on 13 checks (expected: Supabase default grants) |
+| phase2 | Verification OVERALL PASS |
+| tests | 97 passed, 0 skipped, 0 errors; 0 users left |
+| rollback | Self-check passed |
+| Schema after rollback vs a never-migrated database | 161 vs 161 objects, **0 DIFF** |
+| Re-apply Phase 2 | Verification PASS |
+
+## 5. Schema comparison detects changes
+
+Inside a transaction that was rolled back afterwards, we changed:
+- an index, a column default, a constraint, a view and a sequence (including its increment);
+- a table grant, a trigger, RLS (disabled) and a schema CREATE grant.
+
+**Result:** all reported, with 15 DIFF lines, and the database was unchanged afterwards. Two other
+comparisons gave the expected results: the same database against itself gave 0 DIFF, and two separate
+databases gave 1 expected DIFF (a Storage policy).
+
+## 6. Not tested (needs the hosted project or your machine)
+
+- **Any hosted Supabase project.** This includes whether `pg_control_system()` can be read there:
+  stage B proves or disproves it.
+- **REST API, Storage API and Realtime:** stage E on dev; `supabase start` on your machine.
+- **Storage file backup and restore** (`supabase storage cp`).
+- **The SQL Editor itself:** it was emulated with a single-query psql run (G11).
+- **The website against a restored stack** (plan §4.6, manual).
+- **Supabase CLI 2.x:** the script requires CLI 3 or later.
+- **Restore into a new hosted project (recovery R-C).**

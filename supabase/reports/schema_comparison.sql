@@ -1,0 +1,135 @@
+-- Claude Learning Hub: schema comparison report (READ-ONLY: a single SELECT, changes nothing).
+-- Produces one row per database object with its full definition, so two projects (or a project
+-- and a restored copy) can be compared line by line. It contains no table data and no personal data.
+--
+-- How to use:
+--   SQL Editor: run it, Export -> CSV, save as e.g. production_schema.csv / development_schema.csv.
+--   psql:       psql "<url>" -X -q -tA -F $'\t' -c 'set search_path = ''''' -f supabase/reports/schema_comparison.sql > report.tsv
+--   Compare:    scripts/compare-schema-reports.sh a.tsv b.tsv   (or any diff tool on the sorted files)
+-- For definitions to be comparable, run it with an empty search_path (the psql line above does;
+-- in the SQL Editor run `set search_path = '';` in the same query first). Otherwise names in
+-- definitions may or may not be schema-qualified depending on the session.
+--
+-- Scope: everything in schema public, plus our customisations on Supabase-managed schemas
+-- (triggers on auth.* and storage.* tables, RLS policies on storage.*), plus schema privileges
+-- and installed extensions. It does NOT cover Supabase-managed objects in auth, storage, realtime,
+-- etc. (they are versioned by Supabase), roles and memberships (cluster-wide), Auth settings,
+-- API settings, or Storage files.
+--
+-- Columns: category | object | definition
+with
+pub_rel as (
+  select c.oid, c.relname, c.relkind, c.relowner, c.relacl, c.relrowsecurity, c.relforcerowsecurity
+  from pg_class c where c.relnamespace = 'public'::regnamespace
+),
+rows(category, object, definition) as (
+  -- Extensions (versions may legitimately differ between projects created at different times)
+  select 'extension', e.extname, e.extversion || ' in ' || e.extnamespace::regnamespace::text
+  from pg_extension e
+  union all
+  -- Schema privileges for the schemas the app touches
+  select 'schema_privilege', n.nspname,
+         coalesce((select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type
+                                     || case when x.is_grantable then '*' else '' end as e
+                   from aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) x) s), '')
+         || ' owner=' || n.nspowner::regrole::text
+  from pg_namespace n where n.nspname in ('public', 'auth', 'storage', 'extensions')
+  union all
+  -- Enum and other user-defined types in public
+  select 'type', t.typname,
+         case t.typtype when 'e' then 'enum(' || (select string_agg(quote_literal(enumlabel), ',' order by enumsortorder) from pg_enum where enumtypid = t.oid) || ')'
+                        when 'd' then 'domain ' || format_type(t.typbasetype, t.typtypmod)
+                        else 'type ' || t.typtype::text end
+  from pg_type t
+  where t.typnamespace = 'public'::regnamespace and t.typtype in ('e', 'd')
+  union all
+  -- Tables, views and sequences: kind, owner, RLS flags
+  select 'relation', r.relname,
+         'kind=' || r.relkind::text || ' owner=' || r.relowner::regrole::text
+         || case when r.relkind in ('r', 'p') then ' rls=' || r.relrowsecurity || ' force_rls=' || r.relforcerowsecurity else '' end
+  from pub_rel r where r.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+  union all
+  -- Columns: type, nullability, default, identity, generated expression
+  select 'column', r.relname || '.' || a.attname,
+         format_type(a.atttypid, a.atttypmod)
+         || case when a.attnotnull then ' not null' else '' end
+         || coalesce(' default ' || pg_get_expr(d.adbin, d.adrelid), '')
+         || case a.attidentity when 'a' then ' identity always' when 'd' then ' identity by default' else '' end
+         || case a.attgenerated when 's' then ' generated stored' else '' end
+  from pub_rel r
+  join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped
+  left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+  where r.relkind in ('r', 'p', 'v', 'm', 'f')
+  union all
+  -- Constraints (primary keys, unique, foreign keys, checks, exclusion) incl. NOT VALID state
+  select 'constraint', r.relname || '.' || co.conname,
+         pg_get_constraintdef(co.oid) || case when co.convalidated then '' else ' [NOT VALID]' end
+  from pg_constraint co join pub_rel r on r.oid = co.conrelid
+  union all
+  -- Indexes (including unique and partial indexes)
+  select 'index', i.relname, pg_get_indexdef(i.oid)
+  from pg_index x join pg_class i on i.oid = x.indexrelid join pub_rel r on r.oid = x.indrelid
+  union all
+  -- Triggers on public tables, and OUR triggers on auth/storage tables
+  select 'trigger', n.nspname || '.' || c.relname || '.' || t.tgname,
+         pg_get_triggerdef(t.oid) || ' [enabled=' || t.tgenabled::text || ']'
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid
+  where not t.tgisinternal
+    and (n.nspname = 'public'
+         or (n.nspname in ('auth', 'storage') and p.pronamespace not in ('auth'::regnamespace, 'storage'::regnamespace)))
+  union all
+  -- Views and materialized views
+  select 'view', r.relname, pg_get_viewdef(r.oid, true)
+  from pub_rel r where r.relkind in ('v', 'm')
+  union all
+  -- Sequences: parameters and ownership
+  select 'sequence', r.relname,
+         format_type(s.seqtypid, null) || ' start ' || s.seqstart || ' increment ' || s.seqincrement
+         || ' min ' || s.seqmin || ' max ' || s.seqmax || ' cache ' || s.seqcache || case when s.seqcycle then ' cycle' else '' end
+         || coalesce(' owned_by ' || (select dr.relname || '.' || da.attname from pg_depend dp
+                                      join pg_class dr on dr.oid = dp.refobjid
+                                      join pg_attribute da on da.attrelid = dp.refobjid and da.attnum = dp.refobjsubid
+                                      where dp.classid = 'pg_class'::regclass and dp.objid = r.oid and dp.deptype in ('a', 'i') limit 1), '')
+  from pub_rel r join pg_sequence s on s.seqrelid = r.oid
+  union all
+  -- Functions: full definition hash, security, settings, owner
+  select 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+         'md5=' || md5(pg_get_functiondef(p.oid)) || ' security_definer=' || p.prosecdef
+         || ' volatility=' || p.provolatile::text || ' config=' || coalesce(array_to_string(p.proconfig, ';'), '')
+         || ' owner=' || p.proowner::regrole::text
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
+  union all
+  -- RLS policies on public and storage tables
+  select 'policy', schemaname || '.' || tablename || '.' || policyname,
+         permissive || ' ' || cmd || ' to ' || array_to_string(roles, ',')
+         || coalesce(' using ' || qual, '') || coalesce(' check ' || with_check, '')
+  from pg_policies where schemaname in ('public', 'storage')
+  union all
+  -- Table, view and sequence privileges (all grantees, sorted)
+  select 'privilege', r.relname,
+         coalesce((select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type
+                                     || case when x.is_grantable then '*' else '' end as e
+                   from aclexplode(coalesce(r.relacl, acldefault(case when r.relkind = 'S' then 's'::"char" else 'r'::"char" end, r.relowner))) x) s), '')
+  from pub_rel r where r.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+  union all
+  -- Column-level privileges
+  select 'column_privilege', r.relname || '.' || a.attname,
+         (select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type as e
+          from aclexplode(a.attacl) x) s)
+  from pub_rel r join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and a.attacl is not null
+  union all
+  -- Function EXECUTE privileges
+  select 'function_privilege', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+         coalesce((select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type as e
+                   from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x) s), '')
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
+  union all
+  -- Default privileges that will apply to FUTURE objects in public
+  select 'default_privilege', d.defaclrole::regrole::text || ' ' || d.defaclobjtype::text,
+         (select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type as e
+          from aclexplode(d.defaclacl) x) s)
+  from pg_default_acl d where d.defaclnamespace = 'public'::regnamespace
+)
+select category, object, regexp_replace(coalesce(definition, ''), '\s+', ' ', 'g') as definition from rows
+order by 1, 2, 3;
