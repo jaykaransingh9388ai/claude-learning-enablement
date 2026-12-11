@@ -26,6 +26,42 @@
 
 begin;
 
+-- 0. Report what this rollback will discard (read-only; nothing changes here).
+do $$
+declare
+  v_count bigint;
+  item record;
+begin
+  for item in
+    select * from (values
+      ('public.admin_allowlist',   'select count(*) from public.admin_allowlist',   'admin allowlist row(s) (the admin keeps admin through user_roles)'),
+      ('public.admin_role_events', 'select count(*) from public.admin_role_events', 'admin audit-log event(s) (export them first to keep the history)'),
+      ('public.quizzes',           'select count(*) from public.quizzes',           'quiz(zes)'),
+      ('public.quiz_questions',    'select count(*) from public.quiz_questions',    'quiz question(s)'),
+      ('public.quiz_answer_keys',  'select count(*) from public.quiz_answer_keys',  'answer key(s)')
+    ) as v(tbl, q, label)
+  loop
+    if to_regclass(item.tbl) is not null then
+      execute item.q into v_count;
+      raise notice 'Rollback will permanently delete % %.', v_count, item.label;
+    end if;
+  end loop;
+
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'quiz_attempts' and column_name = 'quiz_id') then
+    execute 'select count(*) from public.quiz_attempts where quiz_id is not null' into v_count;
+    raise notice 'Rollback keeps % database-scored quiz attempt(s) but removes their link to a quiz.', v_count;
+  end if;
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'certificates' and column_name = 'revoked_at') then
+    execute 'select count(*) from public.certificates where revoked_at is not null' into v_count;
+    if v_count > 0 then
+      raise notice 'WARNING: % revoked certificate(s) will lose their revocation and show as VALID again. Note them before continuing.', v_count;
+    end if;
+  end if;
+end;
+$$;
+
 -- 1. Triggers, admin allowlist and quiz tables
 drop trigger if exists on_auth_user_updated_check_admin on auth.users;
 drop trigger if exists on_auth_user_updated_sync_role on auth.users;  -- name used by an earlier draft
@@ -156,6 +192,75 @@ begin
   if to_regclass('supabase_migrations.schema_migrations') is not null then
     delete from supabase_migrations.schema_migrations where version = '202612110001';
   end if;
+end;
+$$;
+
+-- 6. Self-check: every Phase 2 object is gone and every original policy is back.
+--    If anything is wrong, raise an error so that the WHOLE rollback is undone.
+do $$
+declare
+  v_problems text[] := '{}';
+  v_name text;
+begin
+  foreach v_name in array array['public.admin_allowlist', 'public.admin_role_events', 'public.quizzes',
+                                'public.quiz_questions', 'public.quiz_options', 'public.quiz_answer_keys',
+                                'public.user_roles_single_admin_idx', 'public.admin_allowlist_single_row_idx',
+                                'public.quiz_attempts_user_quiz_idx']
+  loop
+    if to_regclass(v_name) is not null then v_problems := v_problems || ('still exists: ' || v_name); end if;
+  end loop;
+
+  foreach v_name in array array['admin_email', 'is_designated_admin', 'validate_admin_allowlist', 'mirror_admin_allowlist',
+                                'enforce_single_admin', 'bootstrap_admin', 'revoke_admin', 'handle_user_updated',
+                                'sync_user_role', 'lesson_is_published', 'quiz_is_published', 'validate_quiz',
+                                'validate_answer_key', 'remove_option_from_answer_key', 'start_lesson', 'complete_lesson',
+                                'issue_certificate_if_eligible', 'submit_quiz', 'verify_certificate', 'admin_list_learners']
+  loop
+    if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'public' and p.proname = v_name) then
+      v_problems := v_problems || ('function still exists: ' || v_name);
+    end if;
+  end loop;
+
+  if exists (select 1 from pg_trigger
+             where not tgisinternal
+               and tgname in ('on_auth_user_updated_check_admin', 'on_auth_user_updated_sync_role',
+                              'user_roles_enforce_single_admin', 'admin_allowlist_validate', 'admin_allowlist_mirror',
+                              'quizzes_set_updated_at', 'quiz_questions_set_updated_at', 'quiz_answer_keys_set_updated_at',
+                              'quizzes_validate', 'quiz_answer_keys_validate', 'quiz_options_cleanup_answer_key')) then
+    v_problems := v_problems || 'a Phase 2 trigger still exists'::text;
+  end if;
+
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public'
+               and ((table_name = 'quiz_attempts' and column_name = 'quiz_id')
+                 or (table_name = 'certificates' and column_name in ('recipient_name', 'course_title', 'revoked_at', 'revoked_reason')))) then
+    v_problems := v_problems || 'a Phase 2 column still exists'::text;
+  end if;
+
+  if exists (select 1 from pg_constraint where conname = 'profiles_display_name_length') then
+    v_problems := v_problems || 'constraint profiles_display_name_length still exists'::text;
+  end if;
+
+  if exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'certificates_admin_revoke') then
+    v_problems := v_problems || 'policy certificates_admin_revoke still exists'::text;
+  end if;
+  foreach v_name in array array['roles_admin_manage', 'progress_insert_own', 'progress_update_own', 'progress_admin_read',
+                                'quiz_insert_own', 'quiz_admin_read', 'certificates_admin_manage']
+  loop
+    if not exists (select 1 from pg_policies where schemaname = 'public' and policyname = v_name) then
+      v_problems := v_problems || ('original policy missing: ' || v_name);
+    end if;
+  end loop;
+
+  if pg_get_functiondef('public.current_user_is_admin()'::regprocedure) like '%admin_allowlist%' then
+    v_problems := v_problems || 'current_user_is_admin() was not restored'::text;
+  end if;
+
+  if cardinality(v_problems) > 0 then
+    raise exception 'Rollback self-check failed, so nothing was changed: %', array_to_string(v_problems, '; ');
+  end if;
+  raise notice 'Rollback self-check passed: all Phase 2 objects removed, original policies and functions restored.';
 end;
 $$;
 

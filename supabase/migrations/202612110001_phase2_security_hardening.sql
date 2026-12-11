@@ -358,15 +358,45 @@ drop policy if exists "roles_admin_manage" on public.user_roles;
 
 
 -- -----------------------------------------------------------------------------
--- 2. Profiles: back-fill names and constrain length
+-- 2. Profiles: back-fill empty names, report long names, limit new names
 -- -----------------------------------------------------------------------------
-update public.profiles p
-set display_name = left(btrim(u.raw_user_meta_data ->> 'full_name'), 100)
-from auth.users u
-where u.id = p.id
-  and p.display_name = ''
-  and coalesce(btrim(u.raw_user_meta_data ->> 'full_name'), '') <> '';
+-- Only EMPTY names are filled, from the full_name the original app stored at
+-- sign-up. Names longer than 100 characters are NOT truncated: they are skipped
+-- and reported so they can be reviewed (see PHASE2_REVIEW.md, section 6).
+do $$
+declare
+  v_filled integer;
+  v_skipped integer;
+  v_existing_long integer;
+begin
+  update public.profiles p
+  set display_name = btrim(u.raw_user_meta_data ->> 'full_name')
+  from auth.users u
+  where u.id = p.id
+    and p.display_name = ''
+    and coalesce(btrim(u.raw_user_meta_data ->> 'full_name'), '') <> ''
+    and char_length(btrim(u.raw_user_meta_data ->> 'full_name')) <= 100;
+  get diagnostics v_filled = row_count;
 
+  select count(*) into v_skipped
+  from public.profiles p join auth.users u on u.id = p.id
+  where p.display_name = ''
+    and char_length(btrim(coalesce(u.raw_user_meta_data ->> 'full_name', ''))) > 100;
+
+  select count(*) into v_existing_long
+  from public.profiles where char_length(display_name) > 100;
+
+  raise notice 'Phase 2: profile names filled from full_name: %. Skipped because longer than 100 characters (left empty, not truncated): %.',
+    v_filled, v_skipped;
+  if v_existing_long > 0 then
+    raise notice 'Phase 2: % existing profile name(s) are longer than 100 characters. They are kept unchanged, but any later update to those rows must shorten the name. See PHASE2_REVIEW.md section 6.',
+      v_existing_long;
+  end if;
+end;
+$$;
+
+-- NOT VALID: existing rows are not checked now, so no existing name is rejected or
+-- changed. The limit applies to every new row and to every future UPDATE of a row.
 alter table public.profiles
   drop constraint if exists profiles_display_name_length;
 alter table public.profiles
@@ -484,6 +514,9 @@ declare
   v_type text;
 begin
   select question_type into v_type from public.quiz_questions where id = new.question_id;
+  if v_type is null then
+    raise exception 'Answer key refers to a question that does not exist.' using errcode = '23503';
+  end if;
   new.correct_option_ids := array(select distinct unnest(new.correct_option_ids));
   if exists (
     select 1 from unnest(new.correct_option_ids) as o(id)
@@ -570,8 +603,17 @@ begin
   select count(*) into v_legacy_attempts from public.quiz_attempts where quiz_id is null;
   select count(*) into v_progress from public.lesson_progress;
   select count(*) into v_certificates from public.certificates;
-  raise notice 'Phase 2: existing rows kept: % legacy quiz attempts (ignored for certificates), % lesson progress rows, % certificates.',
+  raise notice 'Phase 2: existing rows kept unchanged: % legacy quiz attempts (ignored for certificates), % lesson progress rows, % certificates.',
     v_legacy_attempts, v_progress, v_certificates;
+
+  -- Report only: legacy progress that WILL count towards certificates.
+  select count(*) into v_progress
+  from public.lesson_progress lp
+  where lp.status = 'completed' and public.lesson_is_published(lp.lesson_id);
+  if v_progress > 0 then
+    raise notice 'Phase 2: % legacy completed-lesson row(s) on published lessons will count towards certificates. Review them with the legacy-data report in PHASE2_REVIEW.md section 6.',
+      v_progress;
+  end if;
 end;
 $$;
 
