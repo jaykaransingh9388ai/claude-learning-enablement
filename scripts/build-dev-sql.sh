@@ -12,6 +12,12 @@
 #   rollback        the Phase 2 rollback with the guard after its own begin; (it ends in COMMIT)
 # Output: dev-run/<action>-<ref>.sql (git-ignored). Paste the WHOLE file into the SQL Editor of the
 # project whose dashboard URL shows <dev-project-ref>, and run it once.
+# It NEVER overwrites: if dev-run/<action>-<ref>.sql already exists (for example a reviewed file),
+# it refuses with exit 5 and leaves that file untouched. To rebuild, delete the old file yourself
+# first. The new file is written to a temporary name and then linked into place, which fails if the
+# name was taken in the meantime, so an existing file is never replaced or truncated.
+# Exit codes: 0 written; 2 usage, malformed reference or unknown action; 3 production reference;
+# 4 source file problem; 5 output file already exists.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 # shellcheck source=lib/supabase-target.sh
@@ -28,7 +34,17 @@ guard_file="$root/supabase/dev/01_assert_development_project.sql"
 [[ "$(grep -c "$PLACEHOLDER" "$guard_file")" == "1" ]] || { clh_err "guard file must contain the placeholder exactly once"; exit 4; }
 guard="$(sed "s/$PLACEHOLDER/$ref/" "$guard_file")"
 
+case "$action" in
+  mark|check|initial-schema|phase2|tests|rollback) ;;
+  *) clh_err "unknown action '$action'"; exit 2 ;;
+esac
 out_dir="$root/dev-run"; mkdir -p "$out_dir"; out="$out_dir/$action-$ref.sql"
+if [[ -e "$out" || -L "$out" ]]; then
+  clh_err "$out already exists; refusing to overwrite it (left unchanged). Delete it yourself first if you really mean to rebuild."
+  exit 5
+fi
+tmp="$(mktemp "$out_dir/.$action-$ref.XXXXXXXX")"
+trap 'rm -f -- "$tmp"' EXIT
 # The header has no timestamp, so the same sources and reference always give a byte-identical file:
 # a reviewer can rebuild it and compare the SHA-256 printed below.
 src_rev="$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
@@ -67,16 +83,21 @@ case "$action" in
   mark)
     f="$root/supabase/dev/00_mark_development_project.sql"
     [[ "$(grep -c "$PLACEHOLDER" "$f")" == "1" ]] || { clh_err "marker file must contain the placeholder exactly once"; exit 4; }
-    { printf '%s\n\n' "$header"; sed "s/$PLACEHOLDER/$ref/" "$f"; } > "$out" ;;
+    { printf '%s\n\n' "$header"; sed "s/$PLACEHOLDER/$ref/" "$f"; } > "$tmp" ;;
   check)
-    { printf '%s\n\nbegin;\n\n%s\n\nrollback;\n' "$header" "$guard"; } > "$out" ;;
-  initial-schema) wrap "$root/supabase/migrations/202612100001_initial_schema.sql" > "$out" ;;
-  phase2)         wrap "$root/supabase/migrations/202612110001_phase2_security_hardening.sql" > "$out" ;;
-  tests)          inject "$root/supabase/tests/phase2_security_tests.sql" > "$out" ;;
-  rollback)       inject "$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql" > "$out" ;;
-  *) clh_err "unknown action '$action'"; exit 2 ;;
+    { printf '%s\n\nbegin;\n\n%s\n\nrollback;\n' "$header" "$guard"; } > "$tmp" ;;
+  initial-schema) wrap "$root/supabase/migrations/202612100001_initial_schema.sql" > "$tmp" ;;
+  phase2)         wrap "$root/supabase/migrations/202612110001_phase2_security_hardening.sql" > "$tmp" ;;
+  tests)          inject "$root/supabase/tests/phase2_security_tests.sql" > "$tmp" ;;
+  rollback)       inject "$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql" > "$tmp" ;;
 esac
-grep -q "$PLACEHOLDER" "$out" && { clh_err "placeholder left in $out"; rm -f "$out"; exit 4; }
+if grep -q "$PLACEHOLDER" "$tmp"; then clh_err "placeholder left in the generated file; nothing written"; exit 4; fi
+chmod 0644 "$tmp"
+# ln (no -f) fails if $out exists, so even a file created after the check above is never replaced.
+if ! ln -- "$tmp" "$out" 2>/dev/null; then
+  clh_err "$out appeared while building; refusing to overwrite it (left unchanged)"
+  exit 5
+fi
 echo "Wrote $out"
 echo "SHA-256: $(sha256sum "$out" | cut -d' ' -f1)"
 echo "Check before pasting: the dashboard URL of the project you paste into must show $ref."

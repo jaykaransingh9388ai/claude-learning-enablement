@@ -31,7 +31,7 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `supabase/reports/environment_snapshot.sql` | Quick fingerprint and row counts (limitations in its header) | No |
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
-| `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B3) on two throwaway local stacks | Local only |
+| `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B5) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
 ---
@@ -127,7 +127,7 @@ The guard raises an error, and so nothing commits, unless **all** of these hold:
 
 | # | Step | Expected |
 |---|---|---|
-| B0 | Use the **reviewed** files exactly as reviewed. Before pasting, check that each file's SHA-256 matches the one recorded in the review (`sha256sum dev-run/<file>`) | Same SHA-256 |
+| B0 | Use the **reviewed** files exactly as reviewed. Before pasting, check that each file's SHA-256 matches the one recorded in the review (`sha256sum dev-run/<file>`). The builder never overwrites a file in `dev-run/` (exit 5), so a reviewed file can't be replaced by an accidental rebuild | Same SHA-256 |
 | B1 | `scripts/build-dev-sql.sh mark <dev-ref>`, then review `dev-run/mark-<dev-ref>.sql` | Your reference appears on 2 header comment lines and on exactly 1 code line (`v_expected_ref`). The builder prints the SHA-256; rebuilding from the same commit gives the same bytes |
 | B2 | Paste it into the dev SQL Editor and run it | **Before COMMIT** the file refuses (nothing created) unless the role is `postgres` and the project is empty. It then creates the marker, revokes API access and checks effective permissions; if `anon`, `authenticated` or `service_role` can still reach the schema, table or a column, it raises an error and the **whole transaction rolls back** (no marker). On success: `NOTICE: API-role permission check passed`, then **after COMMIT** one read-only row: `development marker created`, your reference, a cluster identifier, `marked_by` = `postgres`, `server_version`, `schema_api_access` = **false**, `table_api_access` = **false** |
 | B3 | `scripts/build-dev-sql.sh check <dev-ref>`; run the generated file. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project <ref>, database cluster …` |

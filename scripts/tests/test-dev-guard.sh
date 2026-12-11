@@ -41,6 +41,10 @@
 #   G8  anon / authenticated / service_role read the marker directly  -> permission denied (3 roles)
 #   B1  builder: production reference -> exit 3; malformed -> exit 2; unknown action -> exit 2
 #   B2  builder: two builds of the same action and reference are byte-identical
+#   B4  builder run again while dev-run/mark-<ref>.sql exists (identical content) -> exit 5; the file's
+#       SHA-256, inode, size and modification time are unchanged; no temporary file left
+#   B5  same, but the existing file has DIFFERENT content (e.g. an older reviewed file) -> exit 5;
+#       file unchanged (SHA-256, inode, size, mtime); no temporary file left
 # Generated files are built in dev-run/ under a lock (safe to run concurrently), copied to the run
 # folder and removed from dev-run/. A file already in dev-run/ is never overwritten or deleted.
 #   B3  builder: in the mark file the reference is on 2 header comment lines and on exactly 1 code line
@@ -221,6 +225,32 @@ nhdr="$(grep -E '^--' "$MARK" | grep -c "$DEV_REF")"; ncode="$(grep -vE '^[[:spa
 ncodeline="$(grep -vE '^[[:space:]]*--' "$MARK" | grep "$DEV_REF" | grep -c "v_expected_ref   constant text := '$DEV_REF';")"
 nph="$(grep -c REPLACE_WITH_DEV_PROJECT_REF "$MARK")"
 if [[ "$nhdr" == 2 && "$ncode" == 1 && "$ncodeline" == 1 && "$nph" == 0 ]]; then ok B3 "reference in 2 header lines and in 1 code line (v_expected_ref); no placeholder"; else bad B3 "header=$nhdr code=$ncode v_expected_ref=$ncodeline placeholder=$nph"; fi
+# B4 / B5 no overwrite (inside the lock; uses dev-run/ itself, as a user would)
+(
+  flock -w 120 9 || exit 5
+  f="$gen/mark-$DEV_REF.sql"
+  [[ -e "$f" ]] && exit 6
+  st() { printf '%s %s' "$(sha256sum <"$1" | cut -d' ' -f1)" "$(stat -c '%i %s %.9Y' "$1")"; }
+  "$build" mark "$DEV_REF" >/dev/null 2>&1 || exit 7
+  b4_before="$(st "$f")"
+  "$build" mark "$DEV_REF" >"$work/b4.out" 2>&1; b4_rc=$?
+  b4_after="$(st "$f")"
+  rm -f -- "$f"
+  printf -- '-- an older reviewed file: must survive a rebuild attempt\n' >"$f"
+  b5_before="$(st "$f")"
+  "$build" mark "$DEV_REF" >"$work/b5.out" 2>&1; b5_rc=$?
+  b5_after="$(st "$f")"
+  rm -f -- "$f"
+  left="$(find "$gen" -maxdepth 1 -name ".mark-$DEV_REF.*" | wc -l)"
+  printf '%s|%s|%s|%s|%s|%s|%s\n' "$b4_rc" "$b4_before" "$b4_after" "$b5_rc" "$b5_before" "$b5_after" "$left" >"$work/b45.res"
+) 9>"$gen/.test-lock" || die "B4/B5 setup (lock, existing file or builder failed)"
+IFS='|' read -r b4_rc b4_before b4_after b5_rc b5_before b5_after left <"$work/b45.res"
+if [[ "$b4_rc" == 5 && -n "$b4_before" && "$b4_before" == "$b4_after" && "$left" == 0 ]] && grep -q 'refusing to overwrite' "$work/b4.out"; then
+  ok B4 "exit 5; existing file unchanged (SHA-256, inode, size, mtime); no temporary file left"
+else bad B4 "rc=$b4_rc before=[$b4_before] after=[$b4_after] temp=$left"; fi
+if [[ "$b5_rc" == 5 && -n "$b5_before" && "$b5_before" == "$b5_after" && "$left" == 0 ]] && grep -q 'refusing to overwrite' "$work/b5.out"; then
+  ok B5 "exit 5; existing different file unchanged (SHA-256, inode, size, mtime); no temporary file left"
+else bad B5 "rc=$b5_rc before=[$b5_before] after=[$b5_after] temp=$left"; fi
 
 echo
 echo "image: $image   server_version: $ver   reference used: $DEV_REF"

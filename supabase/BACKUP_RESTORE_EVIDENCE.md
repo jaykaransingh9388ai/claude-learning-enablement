@@ -541,6 +541,45 @@ are ever deleted.
 > Local containers only. The dev project reference (`efvgqmkjscwwmosathan`) was used only as text
 > inside the generated files. Nothing connected to any Supabase project.
 
+### Revision 3 (after the independent review of `2cc37d1`): the builder never overwrites
+
+**Change to `build-dev-sql.sh`:**
+- **Refuses an existing file.** If `dev-run/<action>-<ref>.sql` already exists (or is a link), the
+  builder stops with **exit 5** and leaves the file untouched. To rebuild, you delete the old file
+  yourself first.
+- **Unknown actions are rejected first**, before any path is used.
+- **Atomic write.**
+  - The file is written to a temporary name in `dev-run/` and checked for a leftover placeholder.
+  - It is then hard-linked into place with `ln` (no `-f`). `ln` fails if the name appeared in the
+    meantime, so an existing file is never replaced or truncated, even in a race.
+  - The temporary name is always removed.
+- **Exit codes:** 0 written; 2 usage / reference / unknown action; 3 production reference;
+  4 source problem; 5 output exists.
+- Unchanged: the SQL files, the generated content and the header.
+
+**Direct check against real files.** The revision 2 review files were still in `dev-run/`. I ran the
+new builder for both actions:
+- both runs refused with exit 5;
+- both files kept their SHA-256 (`5191b6c0…`, `9d62e5c7…`);
+- the files were then moved out of `dev-run/` so the final files could be built.
+
+**New test cases:**
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| B4 | Builder run again while `dev-run/mark-<ref>.sql` exists with identical content | Exit 5; SHA-256, inode, size and modification time (ns) unchanged; no temporary file left |
+| B5 | Builder run again while that file exists with **different** content (an older reviewed file) | Exit 5; SHA-256, inode, size and modification time unchanged; no temporary file left |
+
+**Results: 26 / 26 on both `supabase/postgres:17.12.0.002` and `17.12.0.006`, two runs at the
+same time:**
+- the 24 revision 2 cases (the 18 original ones plus M8, N1, N1b, N2, N3 and N4);
+- B4 and B5.
+
+No containers, `/tmp/clh-*` folders or generated files were left.
+
+**Not tested:** the race path, where the file appears between the existence check and `ln`. It is
+covered by `ln`'s documented refusal to replace an existing name, not by a test.
+
 ### Revision 2 (after the independent review of `0de7487`)
 
 **Changes to `00_mark_development_project.sql`:**
