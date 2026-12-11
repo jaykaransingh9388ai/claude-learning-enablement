@@ -2,8 +2,8 @@
 # Claude Learning Hub: restore a backup made by scripts/supabase-backup.sh into a LOCAL, EMPTY
 # Supabase database and prove what was (and was not) recovered.
 #
-# It refuses any target that is not on this computer (127.0.0.1 or localhost), and any target that
-# already holds data. It never connects to a Supabase project.
+# It refuses any target that is not on this computer (127.0.0.1 or localhost), and any target that is
+# not fresh (scripts/sql/restore_target_preflight.sql). It never connects to a Supabase project.
 #
 # Usage:
 #   scripts/supabase-restore-verify.sh <backup-dir> [--target-url URL] [--auth-url URL]
@@ -92,8 +92,21 @@ if [[ "${R[1]}" != PASS ]]; then echo; echo "RESULT: FAIL (backup files are dama
 
 # ------------------------------------------------------------------ 2. restore
 echo; echo "2. Local restore"
-fresh="$(T -c "select (select count(*) from pg_class where relnamespace = 'public'::regnamespace) || ',' || (select count(*) from auth.users)")" || { clh_err "cannot connect to the local target"; exit 4; }
-[[ "$fresh" == "0,0" ]] || { clh_err "the local target is not empty (public objects, auth users = $fresh). Use a fresh local stack."; exit 4; }
+# The target must be FRESH before anything is written to it: no rows in any public, auth or storage
+# table (other than the services' own migration records), no objects at all in public, no extra
+# schemas, triggers or policies on auth/storage tables, and no custom roles. See
+# scripts/sql/restore_target_preflight.sql for the exact list. Anything found is listed and nothing is
+# restored. (Later checks would usually fail too, but only after the restore had been attempted, and
+# with less obvious messages.)
+if ! PGOPTIONS="-c row_security=off -c search_path=" T -F $'\t' -f "$here/sql/restore_target_preflight.sql" > "$work/preflight.tsv" 2> "$work/preflight.err"; then
+  clh_err "cannot check the local target: $(head -1 "$work/preflight.err")"; exit 4
+fi
+if [[ -s "$work/preflight.tsv" ]]; then
+  clh_err "the local target is not fresh ($(wc -l < "$work/preflight.tsv") findings); nothing was restored:"
+  head -20 "$work/preflight.tsv" | sed 's/\t/  /g; s/^/      /' >&2
+  clh_err "Use a fresh local stack: supabase stop --no-backup && supabase start"; exit 4
+fi
+note "target is fresh (no data, no public objects, no extra schemas, triggers, policies or roles)"
 if [[ "$method" == "cli" ]]; then
   restore=(-f "$dir/roles.sql" -f "$dir/schema.sql" -f "$dir/auth_data.sql" -f "$dir/storage_data.sql" -f "$dir/public_data.sql" -f "$dir/auth_storage_customizations.sql" -f "$dir/public_privileges.sql")
 else

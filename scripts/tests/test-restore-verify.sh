@@ -16,6 +16,13 @@
 #   A4  profile and role row of a non-existent user        -> must FAIL (rules A4, A5)
 #   A7  admin allowlisted but its role row is 'learner'    -> must FAIL (rule A7)
 #   A7b role row 'admin' without an allowlist entry        -> must FAIL (rule A7)
+# Target-freshness cases: a good backup, but the local TARGET already holds something. Each must be
+# REFUSED before anything is restored (exit 4, no RESULT line, target left without public.profiles):
+#   F1 a row in auth.audit_log_entries         F6 an empty extra schema (clh_env)
+#   F2 a row in auth.identities (no user)      F7 an extra trigger on auth.users
+#   F3 a row in storage.buckets                F8 a policy on storage.objects
+#   F4 a function in public (no tables)        F9 a custom role
+#   F5 an enum type in public (no tables)
 # R1-R3 edit the manifests and then regenerate SHA256SUMS, as someone who edits the files would:
 # checksums detect accidental damage, not deliberate edits, so section 3 must catch these itself.
 #
@@ -50,7 +57,7 @@ read -r SRC_PORT SRC_AUTH TGT_PORT TGT_AUTH <<<"$(free_ports)" || { echo "no fre
 PW=localtestpw
 SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
-cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b)
+cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b F1 F2 F3 F4 F5 F6 F7 F8 F9)
 SRCN="clh-rvtest-src-$RUN_ID"; TGTN="clh-rvtest-tgt-$RUN_ID"
 run="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test.XXXXXXXX")" || exit 1
 log="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test-logs.XXXXXXXX")" || exit 1
@@ -97,6 +104,37 @@ backup() {  # backup <label> -> prints the folder (inside this run's own tempora
   local found=("$run/backups/$1"-*)
   [[ ${#found[@]} -eq 1 && -d "${found[0]}" ]] || { echo "backup $1: expected exactly one folder" >&2; exit 1; }
   echo "${found[0]}"
+}
+
+# Freshness cases: what to put into the target before the verifier runs, and what it must report.
+declare -A FSQL FMUST
+FSQL[F1]="insert into auth.audit_log_entries (id, payload) values (gen_random_uuid(), '{}')"; FMUST[F1]="rows  auth.audit_log_entries  1 rows"
+FSQL[F2]="set session_replication_role = replica; insert into auth.identities (provider_id, user_id, identity_data, provider) values ('x', gen_random_uuid(), '{}', 'email')"; FMUST[F2]="rows  auth.identities  1 rows"
+FSQL[F3]="insert into storage.buckets (id, name) values ('leftover', 'leftover')"; FMUST[F3]="rows  storage.buckets  1 rows"
+FSQL[F4]="create function public.leftover() returns int language sql as 'select 1'"; FMUST[F4]="public  public.leftover()  function"
+FSQL[F5]="create type public.leftover_kind as enum ('a')"; FMUST[F5]="public  public.leftover_kind  type (typtype e)"
+FSQL[F6]="create schema clh_env"; FMUST[F6]="schema  clh_env  non-platform schema"
+FSQL[F7]="create function auth.leftover_trg() returns trigger language plpgsql as 'begin return new; end'; create trigger leftover_trigger after insert on auth.users for each row execute function auth.leftover_trg()"; FMUST[F7]="trigger  auth.users: leftover_trigger"
+FSQL[F8]="create policy leftover_policy on storage.objects for select using (true)"; FMUST[F8]="policy  storage.objects: leftover_policy"
+FSQL[F9]="create role leftover_role"; FMUST[F9]="role  leftover_role  not a Supabase role"
+
+verify_refused() {  # verify_refused <case> <backup dir>
+  local c="$1" d="$2"
+  "$stack" down "$TGTN" >/dev/null; timeout 300 "$stack" up "$TGTN" $TGT_PORT $TGT_AUTH --emulate-storage >/dev/null || exit 1
+  docker exec -i "$TGTN-db" psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "${FSQL[$c]}" >/dev/null \
+    || { echo "SETUP FAILED: target $c" >&2; exit 1; }
+  "$VERIFIER" "$d" --target-url "$TGT" > "$log/$c.out" 2>&1; rc=$?
+  local got s3 restored ok=1
+  got="$(grep -m1 '^RESULT:' "$log/$c.out")"; s3="$(awk '/^3\./{f=1} f&&/=> /{print $2; exit}' "$log/$c.out")"
+  restored="$(docker exec "$TGTN-db" psql -X -tA -U supabase_admin -d postgres -c "select to_regclass('public.profiles') is not null")"
+  [[ $rc -eq 4 && -z "$got" && "$restored" == f ]] || ok=0
+  grep -qF -- "not fresh" "$log/$c.out" && grep -qF -- "${FMUST[$c]}" "$log/$c.out" || ok=0
+  if [[ $ok -eq 1 ]]; then pass=$((pass+1)); st=PASS; else fail=$((fail+1)); st="TEST FAILED"; fi
+  printf '%-4s %-11s section 3: %-5s exit %s  %s  (backup restored into target: %s)\n' "$c" "$st" "${s3:-none}" "$rc" "${got:-no RESULT}" "$( [[ $restored == t ]] && echo yes || echo no )"
+  [[ $rc -eq 4 ]] && grep -E 'not fresh|^      ' "$log/$c.out" | sed 's/^ */        /'
+  local actual; if [[ -n "$got" ]]; then actual="${got#RESULT: } (restored into the non-fresh target)"
+  elif [[ $rc -eq 4 && "$restored" == f ]]; then actual="refused, nothing restored"; else actual="no RESULT line"; fi
+  RESULTS+=("$c|REFUSED (exit 4)|$actual|$rc|${s3:-none}|$st")
 }
 
 resum() { (cd "$1" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name MANIFEST.txt -printf '%f\n' | LC_ALL=C sort | xargs sha256sum -- > SHA256SUMS); }
@@ -183,6 +221,7 @@ SQL
         d="$(backup t-a7b)" || { echo "SETUP FAILED: backup t-a7b" >&2; exit 1; }
         admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
         verify A7b "$d" FAIL "FAIL: A7: 2 mismatches" ;;
+    F[1-9]) verify_refused "$c" "$base" ;;
     *) echo "unknown case $c"; fail=$((fail+1)) ;;
   esac
 done
