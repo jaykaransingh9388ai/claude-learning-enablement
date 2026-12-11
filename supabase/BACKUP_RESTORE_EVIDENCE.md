@@ -124,6 +124,33 @@ The two verifiers were:
 - R1–R3 edit the manifests and then regenerate `SHA256SUMS`. Checksums detect accidental damage, not
   deliberate edits, so section 3 has to catch these itself.
 
+### Simultaneous runs (commit `ce6b42e`: per-run container names and ports)
+
+Each run now names its containers `clh-rvtest-src-<run id>-*` and `clh-rvtest-tgt-<run id>-*`, where
+the run id is the process id plus 8 random characters, and picks its own free ports on 127.0.0.1.
+
+**Setup:**
+- Two full runs (all 9 cases) were started at the same moment, using the corrected verifier and the
+  CLI method.
+- A **decoy** container was created first, named with the old fixed name, `clh-rvtest-src-db`.
+- Running container names were sampled every 3 seconds throughout.
+
+| | Run A | Run B |
+|---|---|---|
+| Run id | `31439-ouw6eai3` | `31441-4uwxuj7f` |
+| Ports (source db/auth, target db/auth) | 45893/40713, 46795/52599 | 46315/49209, 38075/59051 |
+| P0 (clean backup) | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED, exit 0, section 3 PASS | Same |
+| R1, R2, R3, A2, A3, A4, A7, A7b | Each FAIL, exit 1, section 3 FAIL, as expected | Same |
+| Total | 9 passed, 0 failed (exit 0) | 9 passed, 0 failed (exit 0) |
+
+**What was checked:**
+- **Names:** the only names seen during the runs were each run's own four containers and the decoy.
+- **Decoy:** still running afterwards (started 17:59:33Z, 0 restarts). It was then removed by hand.
+- **Cleanup:** no test containers and no `clh-restore-test.*` run folders were left. `backups/` was
+  empty before and after.
+- **Unexpected output:** neither output contains any warning or error apart from the deliberate FAIL
+  lines of the negative cases.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |
