@@ -2,16 +2,18 @@
 
 | Area | Status |
 |---|---|
-| React/Vite application scaffold | Included |
-| Responsive sign-in/sign-up UI | Included |
-| Supabase email/password calls | Included |
-| Password reset request | Included |
-| Learner dashboard shell | Included |
+| React/Vite application with page routing | Done (Phase 1) |
+| Public home, catalogue and course preview pages | Done (Phase 1) — preview data in `src/data/courses.js` |
+| Email sign-up with verification, resend and expired-link handling | Done (Phase 1) |
+| Sign-in with friendly error messages | Done (Phase 1) |
+| Password recovery (request link → set new password) | Done (Phase 1) |
+| Protected learner and admin routes (interface only) | Done (Phase 1) |
+| Repo housekeeping (`.gitignore`, `.env.example`, lockfile, Node 22) | Done (Phase 1) |
 | Netlify build and SPA routing | Included |
 | Supabase project connection | Awaiting your project URL and public key in deployment configuration |
-| Database schema and RLS policies | To be applied/validated from the approved schema package |
-| Single-admin promotion workflow | To be configured after first verified admin signup |
-| Course content and lesson player | Next development phase |
-| Quiz and progress persistence | Next development phase |
-| Certificate generation | Next development phase |
-| Netlify production deployment | Awaiting repository connection and environment variables |
+| Database hardening: single admin locked to the approved email, tightened grants, server-side quiz scoring | Phase 2 |
+| Lessons in the database, lesson player, seed content | Phase 3 |
+| Quiz and progress persistence | Phase 4 |
+| Certificate generation and verification | Phase 5 |
+| Admin console | Phase 6 |
+| Security headers, production checklist, end-to-end tests | Phase 7 |
