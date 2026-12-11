@@ -64,7 +64,7 @@ rand() { python3 -I -c 'import secrets, string, sys; a = string.ascii_letters + 
 export CLH_LOCAL_DB_PASSWORD="$(rand 24)" CLH_LOCAL_JWT_SECRET="$(rand 48)"
 # Per-run identity: unique container names and free local ports, so simultaneous runs cannot
 # collide with, or stop, each other's containers.
-RUN_ID="$$-$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 8)"
+RUN_ID="$$-$(python3 -I -c 'import secrets, string; a = string.ascii_lowercase + string.digits; print("".join(secrets.choice(a) for _ in range(8)))')"
 [[ "$RUN_ID" =~ ^[0-9]+-[a-z0-9]{8}$ ]] || { echo "could not create a run id" >&2; exit 1; }
 free_ports() {  # prints 4 distinct free TCP ports on 127.0.0.1
   python3 -I -c '

@@ -5,7 +5,9 @@
 >   `supabase/gotrue:v2.199.0`, bound to 127.0.0.1, with seeded test users and data.
 > - **No Supabase project, development or production, was contacted.**
 > - These results are **not** Supabase validation. The hosted platform is validated only by
->   `DEV_ENVIRONMENT_PLAN.md`, stages B–H.
+>   `DEV_ENVIRONMENT_PLAN.md`, stages B–H. **Section 6 lists what is still pending on hosted Supabase**
+>   (including `pg_control_system()` availability and actual Storage behaviour). Section 7 lists the
+>   known limitations of these local tests (including: no valid-administrator restore test).
 >
 > **What the stacks didn't include:** PostgREST, Storage API, Realtime and the gateway. Their images
 > couldn't be downloaded in this sandbox. Storage tables were emulated with the minimal
@@ -466,6 +468,33 @@ are ever deleted.
 - **Scope of the scan:** apart from deliberately malformed connection strings in the parser unit
   tests, no test script contains a fixed password or personal address.
 
+## 2f. Run IDs generated with Python `secrets` (review follow-up)
+
+**Change:**
+- Both test scripts now build `RUN_ID` as `<shell PID>-<8 characters>`.
+- The 8 characters (a–z, 0–9) come from Python's `secrets` module (`python3 -I`).
+- The previous `tr -dc … </dev/urandom | head -c 8` pipeline is gone. Under `set -o pipefail`,
+  `tr` can exit non-zero when `head` closes the pipe early. This made the old line depend on timing.
+- The ID is still checked against `^[0-9]+-[a-z0-9]{8}$` before any container name or folder is built
+  from it.
+- No `tr -dc` or `/dev/urandom` remains anywhere under `scripts/`. All random values (run IDs, the
+  database password, the JWT secret, user passwords) now come from `secrets`.
+
+**Results (local containers only, three runs at the same time):** 
+- **Restore-verifier test, default retention:** 20 / 20 as expected.
+  - P0 and F0 verified.
+  - R1–R3, A2–A4, A7 and A7b fail.
+  - F1–F10 refused with exit 4.
+- **Schema-comparison test, default retention:** 35 / 35 as expected.
+- **Restore test P0 with `CLH_TEST_RETAIN=logs`:** passed. The log folder was kept and its path
+  printed. A scan of it found no e-mail address at all. It was then deleted by hand.
+- **`CLH_TEST_RETAIN=bogus`:** refused before anything started (exit 2).
+- **Cleanup:**
+  - no `/tmp/clh-*` folders before the runs;
+  - after the runs, only the deliberately kept log folder;
+  - no containers left;
+  - `backups/` empty before and after.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |
@@ -508,13 +537,41 @@ Inside a transaction that was rolled back afterwards, we changed:
 comparisons gave the expected results: the same database against itself gave 0 DIFF, and two separate
 databases gave 1 expected DIFF (a Storage policy).
 
-## 6. Not tested (needs the hosted project or your machine)
+## 6. PENDING: hosted Supabase validation (nothing below has been validated)
 
-- **Any hosted Supabase project.** This includes whether `pg_control_system()` can be read there:
-  stage B proves or disproves it.
-- **REST API, Storage API and Realtime:** stage E on dev; `supabase start` on your machine.
-- **Storage file backup and restore** (`supabase storage cp`).
-- **The SQL Editor itself:** it was emulated with a single-query psql run (G11).
-- **The website against a restored stack** (plan §4.6, manual).
-- **Supabase CLI 2.x:** the script requires CLI 3 or later.
-- **Restore into a new hosted project (recovery R-C).**
+Every result in this report comes from local containers. Each item below can only be settled on the
+real hosted projects, in the stages named, and each stage needs its own approval.
+
+| # | Pending item | Why it matters | Where it gets settled |
+|---|---|---|---|
+| H1 | **Whether `pg_control_system()` can be read on hosted Supabase**, by the `postgres` role in the SQL Editor | The development marker and guard depend on it. If it can't be read, the marker isn't created (fail closed) and the guard design must be revisited | Stage B (marker), on the dev project only |
+| H2 | **Actual Storage service behaviour:** its own triggers, functions, ownership, any default policies, and the real `storage.*` table set | The preflight and schema-comparison exemption assumes the Storage service's triggers have their function in schema `storage`, owned by `supabase_storage_admin`, on tables it owns. This hasn't been checked against the real service (image unavailable here) | Stage C/D schema report on dev; Stage H (`supabase start` on your machine) |
+| H3 | **Storage file backup and restore** (`supabase storage cp`, bucket settings) | Database backups contain only object metadata. A verified database restore says nothing about files | Stage P1 only if production has Storage objects (snapshot `counts_storage.objects`) |
+| H4 | **Hosted Postgres and Auth versions vs the tested images** (Postgres 17.12.0.006, Auth v2.199.0) | Schema, privileges and Auth tables may differ by platform version | Stage A (version noted), Stages C/D |
+| H5 | **Whether the hosted Auth service creates triggers on auth tables** | The report lists every auth trigger. Locally the Auth service creates none | Stage C/D schema report on dev |
+| H6 | **REST API (PostgREST), Realtime, gateway** | Not available locally. API-level permission behaviour is untested | Stage E (V-tests on dev) |
+| H7 | **SQL Editor execution of the generated files** | Emulated locally with a single-query psql run (G11) | Stages B–D on dev |
+| H8 | **Restore into a new hosted project** (recovery R-C) | Not tested at all; the verifier deliberately refuses non-local targets | Separate approval, if ever needed |
+| H9 | **The website against a restored stack** | Manual check only (plan §4.6) | Stage H, on your machine |
+| H10 | **Supabase CLI 2.x** | The backup script requires CLI 3 or later | — |
+
+## 7. Known limitations of the local tests (kept deliberately)
+
+- **No valid administrator in the restore fixture.**
+  - The restore test fixture has no administrator, so **restoring a valid administrator (allowlist
+    entry + mirrored admin role + the designated address) is NOT tested**.
+  - Phase 2 accepts only the one designated real address as administrator: `bootstrap_admin()`
+    refuses any other account, and verification check 16 compares against that literal address.
+  - The fixture uses reserved `.test` addresses instead of a real one, so a valid admin can't be
+    created. The reviewed Phase 2 admin policy was deliberately **not** changed to accommodate the
+    test.
+  - What is tested: inconsistent admin states fail the restore (A7, A7b). The admin rules themselves
+    are covered by the Phase 2 security suite (97 tests).
+  - Valid-admin restore is first exercised for real in Stage H (dev backup rehearsal), after the dev
+    admin exists (Stage E).
+- **Storage is emulated.** Only minimal `storage.buckets` / `storage.objects` / `storage.migrations`
+  tables, created by the test helper, not by the Storage service.
+- **Platform-managed functions aren't compared.** Supabase's own functions (e.g. `auth.uid()`) are
+  excluded from the schema comparison by design.
+- **Indirectly called functions.** A function called by a trigger function is covered only if it's in
+  `public`.

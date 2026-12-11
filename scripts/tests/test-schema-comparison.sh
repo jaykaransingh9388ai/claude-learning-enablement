@@ -56,7 +56,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; cmp="$root/scripts/compare-schema-reports.sh"
 report_sql="${REPORT_SQL:-$root/supabase/reports/schema_comparison.sql}"   # REPORT_SQL=<file> tests another version
-RUN_ID="$$-$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 8)"
+RUN_ID="$$-$(python3 -I -c 'import secrets, string; a = string.ascii_lowercase + string.digits; print("".join(secrets.choice(a) for _ in range(8)))')"
 [[ "$RUN_ID" =~ ^[0-9]+-[a-z0-9]{8}$ ]] || { echo "could not create a run id" >&2; exit 1; }
 read -r DB_PORT AUTH_PORT <<<"$(python3 -I -c '
 import socket
