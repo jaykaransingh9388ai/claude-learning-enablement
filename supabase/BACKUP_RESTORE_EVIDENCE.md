@@ -151,6 +151,83 @@ the run id is the process id plus 8 random characters, and picks its own free po
 - **Unexpected output:** neither output contains any warning or error apart from the deliberate FAIL
   lines of the negative cases.
 
+## 2b. Restore-target freshness check (commits `075a92a`, `0e5593e`)
+
+**The gap.**
+- **What it checked:** before restoring, the verifier looked only at relations in `public` and rows in
+  `auth.users`.
+- **What it missed:** a local target holding rows in other Auth or Storage tables, functions or types
+  in `public`, extra schemas, extra triggers or policies on Auth or Storage tables, or custom roles was
+  treated as empty. The backup was then restored on top of those leftovers.
+- **Effect:** later checks sometimes failed, but after the restore had already run. Four kinds of
+  leftover were **reported as verified** (table below).
+
+**The fix.** `scripts/sql/restore_target_preflight.sql` is a read-only SELECT run before anything is
+restored. Every line it outputs is a leftover. If there are any, the verifier lists them, restores
+nothing and exits with code 4.
+
+| # | Leftover in the target | How the preflight detects it |
+|---|---|---|
+| F1 | A row in `auth.audit_log_entries` | `rows`: counts every table in auth, storage, public and any other non-platform schema, except `auth.schema_migrations` and `storage.migrations` |
+| F2 | A row in `auth.identities` with no user | `rows` (as F1) |
+| F3 | A row in `storage.buckets` | `rows` (as F1) |
+| F4 | A function in `public`, no tables | `public`: any relation, function or type in public that no extension owns |
+| F5 | An enum type in `public`, no tables | `public` (as F4) |
+| F6 | An empty extra schema (`clh_env`) | `schema`: any schema not in the platform list and not public, auth or storage |
+| F7 | An extra trigger on `auth.users` (function in `auth`) | `trigger`: any non-internal trigger on an auth table |
+| F8 | A policy on `storage.objects` | `policy`: any policy on an auth or storage table |
+| F9 | A custom role | `role`: any role that isn't one of Supabase's own (same list as the backup script) |
+| F10 | A trigger on `storage.objects` whose function isn't owned by `supabase_storage_admin` | `trigger`: on storage tables, only the Storage service's own are exempt |
+
+**The exemption, and F0.**
+- The Storage service creates triggers on its own tables. Their functions are in schema `storage`,
+  owned by `supabase_storage_admin`, on tables it owns, and the preflight exempts exactly that shape.
+- **F0** puts such a trigger into a fresh target. The restore is accepted and verified.
+- **Not tested here:** the real Storage service image couldn't be downloaded in this sandbox. If a
+  real `supabase start` stack holds anything else, the check refuses it and lists it, so it fails
+  closed and we'd review it.
+
+**A genuinely fresh local stack is still accepted.**
+- On a newly started stack the preflight prints nothing.
+- P0 and F0 restore into fresh targets and both report `DATABASE VERIFIED - STORAGE FILES NOT VERIFIED`.
+
+### Final run: corrected verifier, all 20 cases (commit `0e5593e`), 20 / 20 as expected
+
+| Case | Expected | Actual | Exit | Section 3 |
+|---|---|---|---|---|
+| P0 | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS |
+| R1, R2, R3, A2, A3, A4, A7, A7b | FAIL | FAIL (each) | 1 | FAIL |
+| F0 | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS |
+| F1 … F10 | REFUSED, exit 4 | Refused, nothing restored (`public.profiles` absent afterwards), each listing exactly its leftover | 4 | not reached |
+
+### Previous verifier (commit `29ce07e`) on P0, F0–F10
+
+| Case | Actual | Exit | Section 3 | Note |
+|---|---|---|---|---|
+| P0 | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | Same as corrected |
+| F0 | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | Same result. The harness marks it "test failed" only because the old output has no "target is fresh" line |
+| F1, F2, F3 | FAIL, after restoring into the non-fresh target | 1 | FAIL | Caught late, by checksum mismatches |
+| F4, F5, F8 | FAIL, after restoring | 1 | PASS | Caught late, by the schema comparison in section 5 |
+| F6 (extra schema) | **DATABASE VERIFIED** | 0 | PASS | Not caught |
+| F7 (extra trigger on `auth.users`) | **DATABASE VERIFIED** | 0 | PASS | Not caught: the schema comparison lists only auth triggers whose function is outside auth and storage |
+| F9 (custom role) | **DATABASE VERIFIED** | 0 | PASS | Not caught |
+| F10 (non-service trigger on `storage.objects`) | **DATABASE VERIFIED** | 0 | PASS | Not caught (same reason as F7) |
+
+**Cleanup after both runs:**
+- no test containers left;
+- no `clh-restore-test.*` run folder;
+- `backups/` empty before and after;
+- no warnings or errors in the corrected run apart from the deliberate FAIL and refusal lines.
+
+**Open point (not changed, for your decision).** F7 and F10 show a limitation of
+`supabase/reports/schema_comparison.sql`: it lists triggers on auth and storage tables only when
+their function lives outside those schemas.
+- **For restores:** the preflight now closes this.
+- **For comparing two live databases** (stage P2, production against dev): such a trigger would
+  still not be listed.
+- **Recommended fix:** list every non-internal trigger on auth tables, and every trigger on storage
+  tables other than the Storage service's own.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |

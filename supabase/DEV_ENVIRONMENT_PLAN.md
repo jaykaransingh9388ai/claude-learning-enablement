@@ -263,7 +263,7 @@ Bucket settings and Storage policies are recorded from the dashboard. Policies a
 ### 4.5 Restore procedures (tested locally for both methods)
 
 `scripts/supabase-restore-verify.sh <backup-dir> [--target-url …] [--auth-url …] [--login-email …] [--signup-test]`
-performs these steps and **refuses any target other than an empty database on 127.0.0.1 or localhost**.
+performs these steps and **refuses any target other than a fresh database on 127.0.0.1 or localhost** (`scripts/sql/restore_target_preflight.sql` lists any leftover data, objects, schemas, triggers, policies or roles, and nothing is restored).
 
 **CLI method.** One transaction, in this order:
 1. `roles.sql`
