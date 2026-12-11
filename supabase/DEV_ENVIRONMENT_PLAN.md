@@ -12,7 +12,8 @@
   - B3 marker created (cluster identifier `7709921036448056681`);
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
-- **Stage C prepared for review** (build commit `5fd5322`). It hasn't been run. Stages C onward
+- **Stage C prepared for review** (build commit `5fd5322`; tests revised in `cd435d7`). It hasn't
+  been run. Stages C onward
   have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
@@ -45,7 +46,8 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
 | `supabase/rollback/202612100001_initial_schema_down.sql` | Undo of the initial schema on an **empty development** database (Stage C rollback); built with `build-dev-sql.sh initial-schema-down` | Dev only, with its own approval |
-| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback (13 cases) | Local only |
+| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback, plus snapshot-checker cases (26 cases) | Local only |
+| `scripts/check-stage-c-snapshots.py` | Checks C1 and C3 snapshot exports (pgcrypto schema, exact permissions for both documented variants) | Reads files only; connects to nothing |
 | `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B5) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
@@ -279,6 +281,21 @@ cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql d
 | `counts_auth.*`, `counts_public.*` (the 8 tables) | `0`. The other `counts_public.*` stay `table not present` |
 | `browser_role_table_grants` | **Depends on C1's `default_privileges_in_public`.** If it shows `postgres r: …anon=arwdDxtm…,authenticated=arwdDxtm…` (Supabase's usual default, as locally): every one of the 8 tables shows `anon` and `authenticated` with `DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE`. If it shows no such entry: only the migration's explicit grants (listed in evidence section 9). **Stop** if it is neither |
 | `function_execute_grants …` | With Supabase's usual defaults: `current_user_is_admin anon,authenticated; handle_new_user PUBLIC,anon,authenticated; set_updated_at PUBLIC,anon,authenticated` |
+
+**Optional automatic check of C1 and C3** (read-only; it reads the exported CSV files on your computer
+and connects to nothing). This adds to the stop conditions above; it doesn't replace them:
+
+```bash
+python3 scripts/check-stage-c-snapshots.py c1 "dev before initial schema.csv"
+```
+
+```bash
+python3 scripts/check-stage-c-snapshots.py c3 "dev before initial schema.csv" "dev after initial schema.csv"
+```
+
+- The first command must end `C1 OK (pgcrypto in extensions; default privileges: …)`.
+- The second must end `C3 OK (permissions: variant …)` with the same variant.
+- Any `FAIL:` line is a stop.
 
 **C3 schema report.** Optionally compare it with the C1 schema report:
 

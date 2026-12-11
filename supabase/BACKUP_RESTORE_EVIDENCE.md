@@ -866,10 +866,13 @@ named, and each stage needs its own approval.
 - **Phase 2 section 7** (Stage D) revokes all of these from `anon` and `authenticated` and grants
   least privilege. Hence the plan's instruction to keep the gap between C and D short and empty.
 - If the hosted project was created without Supabase's automatic grants, C1's
-  `default_privileges_in_public` shows it, and C3 shows only the explicit grants above. That variant
-  was **not** tested locally.
+  `default_privileges_in_public` shows it, and C3 shows only the explicit grants above.
+  - This **explicit-only** variant was tested locally in revision 2 (section 9.5, B1–B2), by removing
+    the default privileges for `anon` and `authenticated` before applying the schema.
+  - The resulting C3 grants were exactly the explicit grants, plus `current_user_is_admin
+    anon,authenticated; handle_new_user PUBLIC; set_updated_at PUBLIC`.
 
-### 9.3 Local rehearsal: `scripts/tests/test-stage-c.sh`, 13 / 13 on both images
+### 9.3 Local rehearsal (revision 1): `scripts/tests/test-stage-c.sh`, 13 / 13 on both images (now 26 / 26, see 9.5)
 
 Images `supabase/postgres:17.12.0.002` and `17.12.0.006`, run at the same time. All SQL was run as
 `postgres`, from generated files sent as **one query** (as the SQL Editor does).
@@ -899,13 +902,79 @@ Images `supabase/postgres:17.12.0.002` and `17.12.0.006`, run at the same time. 
 - The Stage B files that had already been run were moved out of `dev-run/` into an archive, unchanged
   (hashes `ec1dcec7…` and `2f629429…`), because the builder correctly refused to overwrite them.
 
+### 9.5 Revision 2: pgcrypto and permission assertions (after the independent review)
+
+**What changed:**
+- **Implementation commit `cd435d7add3db74ca1bc46e22cea165d262c23f9`. Tests only:**
+  - new `scripts/check-stage-c-snapshots.py`;
+  - 13 new cases in `scripts/tests/test-stage-c.sh`.
+- **Unchanged since `5fd5322`:** all SQL and the builder (`git diff` over `supabase/dev`,
+  `supabase/migrations`, `supabase/rollback`, `supabase/tests`, `scripts/build-dev-sql.sh` and
+  `scripts/lib` is empty).
+- **Unchanged since `a975ddf`:** the Stage B marker, the guard and the migrations.
+- **The Stage C files are still built from `5fd5322`.** A fresh GitHub clone gave the same SHA-256
+  values (`8436903…92ee9a`, `e6ba6a2…e3b0b8`), and the files are byte-identical to the ones reviewed
+  in revision 1.
+
+**The checker** (`scripts/check-stage-c-snapshots.py`) reads saved snapshot files only (SQL Editor
+CSV or psql output) and never connects to a database.
+- **`c1` checks:**
+  - pgcrypto **must be installed in schema `extensions`**: missing fails, and any other schema fails;
+  - every other "C1 expected" value in the plan;
+  - that `default_privileges_in_public` is one of the two documented variants for role `postgres`.
+- **`c3` checks:** the 8 tables, the column fingerprint, the 3 functions, the 19 policies exactly,
+  RLS, the trigger and the counts, plus exact permission assertions.
+- **Permission variants.** The variant is fixed by C1 and must be unchanged in C3:
+  - **supabase-defaults:** C1 has `postgres r` and `postgres f` defaults for `anon` and
+    `authenticated` (`arwdDxtm`, `X`). C3 must show all 8 table privileges for both roles on all 8
+    tables, and function EXECUTE `current_user_is_admin anon,authenticated; handle_new_user
+    PUBLIC,anon,authenticated; set_updated_at PUBLIC,anon,authenticated`.
+  - **explicit-only:** C1 has no `r` or `f` defaults for `anon`/`authenticated`. C3 must show exactly
+    the migration's grants (section 9.2) and function EXECUTE `current_user_is_admin
+    anon,authenticated; handle_new_user PUBLIC; set_updated_at PUBLIC`.
+  - **Everything else fails:**
+    - a missing or extra grant;
+    - a mixed or partial default;
+    - C3 not matching C1's variant.
+- **Comparison method.** Entries are compared as sets, so ordering that depends on collation or role
+  OIDs can't cause a false result.
+- **The hosted C1 stop condition in the plan is unchanged.** Running the checker on the exported CSV
+  files is an optional extra.
+
+**New cases:** 13, all passing on both images.
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| C1p | Checker `c1` on the real C1 snapshot | OK: pgcrypto in `extensions`; variant supabase-defaults |
+| C3p | Checker `c3` on C1 + C3 | OK: variant supabase-defaults |
+| G1 | C3 state with TRUNCATE on `courses` revoked from `anon` (rolled back) | **Fails**: missing `courses anon …` entry |
+| G2 | C3 state with SELECT on `profiles` granted to PUBLIC (rolled back) | **Fails**: unexpected `profiles PUBLIC SELECT` |
+| G3 | C3 state with EXECUTE on `handle_new_user` revoked from `anon` (rolled back) | **Fails**: function grants don't match |
+| P1 | C1 state with pgcrypto moved to `public` (rolled back) | **Fails**: "pgcrypto is installed in schema public, not extensions" |
+| P2 | C1 state with pgcrypto dropped (rolled back) | **Fails**: "pgcrypto is NOT installed" |
+| P3 | C1 snapshot converted to SQL Editor CSV format | OK (CSV input works) |
+| B1 | Default privileges for `anon`/`authenticated` removed, then C1 | OK: variant explicit-only |
+| B2 | Initial schema applied in that variant, then C3 | OK: exactly the explicit grants |
+| B3 | Explicit-only with INSERT on `courses` granted to `anon` (rolled back) | **Fails**: unexpected `courses anon INSERT,SELECT` |
+| B4 | Mixed: table defaults present, function defaults absent (rolled back) | **Fails**: "neither the Supabase defaults nor absent" |
+| B5 | C1 from the defaults run with C3 from the explicit-only run | **Fails**: variant mismatch |
+
+**Results: 26 / 26 on `supabase/postgres:17.12.0.002` and on `17.12.0.006`, run at the same time.**
+- These are the 13 revision 1 cases (unchanged) plus the 13 above.
+- The explicit-only C3 snapshots of the two images are identical apart from the timestamp.
+- No containers, `/tmp/clh-*` folders or generated test files were left. The reviewed Stage C files
+  were archived unchanged during the run and rebuilt afterwards from `5fd5322`, byte-identical.
+
+**Not tested:** any hosted project. Whether hosted shows the supabase-defaults or the explicit-only
+variant is only known from the real C1.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |
 |---|---|---|
 | C-H1 | `postgres` may create a trigger on `auth.users` and foreign keys to `auth.users` (Supabase documents this pattern; not yet run on this project) | Error; the transaction rolls back; nothing is created. Stop and redesign |
 | C-H2 | `pgcrypto` is already installed in schema `extensions` | C1 shows it. If not, stop before C2 (otherwise it would be installed into `public`) |
-| C-H3 | Supabase's default privileges in `public` decide the effective grants (section 9.2) | C3's grant row differs. Both variants are acceptable; anything else is a stop |
+| C-H3 | Supabase's default privileges in `public` decide the effective grants (section 9.2) | C3's grant row differs. Both variants are acceptable and both were tested locally (section 9.5); anything else is a stop, enforced by `scripts/check-stage-c-snapshots.py` |
 | C-H4 | No users or data are added between C and D | Otherwise the C-rollback refuses (by design), and Phase 2 meets real data in development |
 | C-H5 | Hosted has more extensions than the local image (e.g. `pg_graphql`). GraphQL exposes the same tables under the same grants and RLS | Covered by D (grants) and E (API tests) |
 | C-H6 | The hosted Auth version uses `raw_user_meta_data` (C1 row) | C1 stops if it's missing |
