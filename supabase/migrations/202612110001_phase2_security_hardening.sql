@@ -342,6 +342,11 @@ alter table public.admin_role_events enable row level security;
 -- needs the database owner (SQL Editor or a migration), never an API key.
 revoke all on public.admin_allowlist, public.admin_role_events from anon, authenticated, service_role;
 grant select on public.admin_allowlist, public.admin_role_events to authenticated, service_role;
+-- Supabase's default privileges also grant USAGE/SELECT/UPDATE on new
+-- sequences to anon, authenticated and service_role. Audit rows are only
+-- written by owner-run SECURITY DEFINER functions, so no API role needs the
+-- identity sequence (an API role could otherwise burn or reset its values).
+revoke all on sequence public.admin_role_events_id_seq from anon, authenticated, service_role;
 
 drop policy if exists "admin_allowlist_admin_read" on public.admin_allowlist;
 create policy "admin_allowlist_admin_read" on public.admin_allowlist

@@ -111,7 +111,24 @@ removes those privileges on the tables it touches and grants only the following:
 - **`anon`:** read published content only.
 - **`authenticated`:** the same, plus its own profile, role, progress, attempts and certificates, and editing its own name and avatar. Content writes are granted but limited to the admin by policy.
 - **`service_role`:** only **read** access to the allowlist and audit log.
+- **Sequence `admin_role_events_id_seq`:** Supabase's default privileges also give `anon`, `authenticated`
+  and `service_role` USAGE, SELECT and UPDATE on every new sequence. Phase 2 revokes all of them: audit
+  rows are written only by owner-run functions. (Added after the Stage 2 review; found by the privilege
+  inspection for the post-migration checklist.)
 - **Functions:** each is closed to everyone, then opened only as listed in section 4.
+
+**Before Phase 2** (Supabase defaults, confirmed by pre-flight key `05_P4`): `anon` and `authenticated`
+hold `SELECT, INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES` on all 8 original tables.
+- `TRUNCATE` is not subject to RLS: a holder could empty a table outright if it could issue it.
+  PostgREST exposes no TRUNCATE endpoint, so the realistic path is a leaked database login or a future
+  SQL-executing function, but the grant should not exist.
+- `TRIGGER` and `REFERENCES` are never needed by browser roles.
+- `INSERT`, `UPDATE` and `DELETE` are limited only by RLS. The original insert-own policies on
+  `lesson_progress` and `quiz_attempts` let any learner write their own progress, scores and attempts
+  directly from the browser.
+
+**After Phase 2** the exact matrix is checked by `supabase/reports/phase2_postmigration_verification.sql`
+(section 7, step 4a).
 
 ## 4. Functions
 
@@ -284,7 +301,9 @@ where p.display_name = '' and char_length(btrim(coalesce(u.raw_user_meta_data ->
 ## 7. Apply instructions (only after your approval; development project first)
 
 1. **Back up.** Dashboard → Database → Backups, or `pg_dump`.
-2. **Read-only reports.** Run sections 6.1, 6.2 and 6.3 and keep the output.
+2. **Read-only reports.** Run sections 6.1, 6.2 and 6.3 (or `supabase/reports/phase2_preflight_report.sql`)
+   and keep the output. Optionally run `supabase/reports/phase2_backfill_preview.sql`, which lists each
+   empty profile name and what the migration will do to it (lengths only, no names).
 3. **Apply the migration**, using one of these:
    - **SQL Editor:** a new query with `begin;` on the first line, the **entire** migration file, and `commit;` on the last line. Then click **Run**.
    - **Supabase CLI:** `supabase link --project-ref <dev-ref>`, then `supabase db push`.
@@ -301,6 +320,12 @@ where p.display_name = '' and char_length(btrim(coalesce(u.raw_user_meta_data ->
    ```
    Or paste the file into the SQL Editor. **Expected:** about 97 `PASS` lines (P5 may report `SKIP` if long
    names exist), ending with `ALL PHASE 2 SECURITY TESTS PASSED (rolling back)`.
+4a. **Read-only verification:** run `supabase/reports/phase2_postmigration_verification.sql`. **Expected:**
+   row 0 `OVERALL` = `PASS`; rows 1–18 `PASS`; compare INFO row 20 with the pre-flight counts. It checks:
+   the exact table, column, sequence and function privileges for `anon`, `authenticated` and PUBLIC (no
+   TRUNCATE, TRIGGER, REFERENCES or direct learner-record writes); `service_role` limits on the admin
+   tables and functions; RLS on all 14 tables; the exact 22 policies; 14 triggers; single-admin indexes;
+   admin consistency; and the name back-fill. Run it again after step 6.
 5. **Check the admin:** run P1. If it shows `admin`, go to step 7.
 6. **Allowlist the admin**, if needed. The account must have signed up and verified first:
    ```sql
@@ -311,7 +336,7 @@ where p.display_name = '' and char_length(btrim(coalesce(u.raw_user_meta_data ->
 8. **Production** only after a separate approval:
    - Repeat steps 1, 2, 3, 5 and 6.
    - **Don't run the automated test file on production.** It temporarily edits accounts and table settings inside a rolled-back transaction.
-   - Instead, run the read-only post-checks in section 11.
+   - Instead, run the read-only post-checks in section 11, including the verification query from step 4a.
 
 ---
 
@@ -390,6 +415,7 @@ Taken from a PostgreSQL catalog comparison of a database before and after the mi
 | Rollback, then re-migration, twice | Catalog inventory and schema dump identical to never-migrated; data as described in 8.2; suite passes after each re-migration |
 | Rollback with an unknown leftover object | Self-check refused to commit; nothing changed |
 | Rollback failing halfway | Nothing changed (catalog inventory identical) |
+| Post-migration verification query | Before the migration: `FAIL` on 14 checks, listing every excess grant. After: all `PASS`, with and without a bootstrapped admin. Deliberate faults (TRUNCATE re-granted, sequence USAGE to anon, extra learner INSERT policy, `service_role` given `bootstrap_admin` or allowlist INSERT) each produce `FAIL`. The migration as first reviewed (without the sequence revoke) fails check 5 |
 
 ## 10. Supabase validation procedure (not yet run)
 
@@ -485,6 +511,7 @@ select event, email, reason, actor, created_at from public.admin_role_events ord
 | 13 | Rollback: exact schema restore, data as in 8.2, re-migration works | ✅ | ☐ (optional rehearsal) | not planned |
 | 14 | Rollback self-check and all-or-nothing behaviour | ✅ | ☐ (optional) | n/a |
 | 15 | Backup taken immediately before apply | n/a | ☐ | ☐ |
+| 16a | Verification query (step 4a): `OVERALL` = `PASS`; counts equal pre-flight | ✅ | ☐ | ☐ |
 | 16 | Production post-checks (read-only): P1 shows a single `admin` = designated; `select count(*) from public.admin_allowlist` = 1; V1 trigger query; L1 counts unchanged | n/a | n/a | ☐ |
 
 ## 12. Remaining risks and open decisions
