@@ -22,8 +22,9 @@
 # Files: every backup and every edited copy is written inside ONE new temporary folder made for this
 # run (mktemp -d, mode 700). Only that folder is deleted at the end (KEEP=1 keeps it). The repository's
 # backups/ folder is never read, written or deleted. The verifier output logs are kept in a separate
-# folder, printed at the end. Containers are named clh-rvtest-src-* and clh-rvtest-tgt-*; only those
-# two are removed.
+# folder, printed at the end. Containers are named clh-rvtest-src-<run id>-* and
+# clh-rvtest-tgt-<run id>-* (run id = process id + 8 random characters), on free local ports chosen
+# per run; only this run's containers are removed, so simultaneous runs do not interfere.
 #
 # Requirements: Docker, psql, curl, python3, Supabase CLI >= 3 on PATH (backup method cli; set
 # METHOD=pgdump to use pg_dump/pg_restore instead). VERIFIER=<path> tests another copy of the script.
@@ -33,11 +34,24 @@ here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"
 VERIFIER="${VERIFIER:-$root/scripts/supabase-restore-verify.sh}"
 METHOD="${METHOD:-cli}"
-SRC_PORT=55432; SRC_AUTH=59999; TGT_PORT=57432; TGT_AUTH=59997; PW=localtestpw
+# Per-run identity: unique container names and free local ports, so simultaneous runs cannot
+# collide with, or stop, each other's containers.
+RUN_ID="$$-$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 8)"
+[[ "$RUN_ID" =~ ^[0-9]+-[a-z0-9]{8}$ ]] || { echo "could not create a run id" >&2; exit 1; }
+free_ports() {  # prints 4 distinct free TCP ports on 127.0.0.1
+  python3 -I -c '
+import socket
+socks = []
+for _ in range(4):
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); socks.append(s)
+print(" ".join(str(s.getsockname()[1]) for s in socks))'
+}
+read -r SRC_PORT SRC_AUTH TGT_PORT TGT_AUTH <<<"$(free_ports)" || { echo "no free ports" >&2; exit 1; }
+PW=localtestpw
 SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
 cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b)
-SRCN=clh-rvtest-src; TGTN=clh-rvtest-tgt
+SRCN="clh-rvtest-src-$RUN_ID"; TGTN="clh-rvtest-tgt-$RUN_ID"
 run="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test.XXXXXXXX")" || exit 1
 log="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test-logs.XXXXXXXX")" || exit 1
 mkdir -m 700 "$run/backups"
@@ -129,6 +143,7 @@ verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that 
 }
 
 echo "Local tests only (containers on 127.0.0.1). Verifier: $VERIFIER  method: $METHOD"
+echo "Run $RUN_ID: containers $SRCN-*, $TGTN-*; ports src $SRC_PORT/$SRC_AUTH, target $TGT_PORT/$TGT_AUTH"
 setup_source
 base="$(backup t-base)" || { echo "SETUP FAILED: backup t-base" >&2; exit 1; }
 for c in "${cases[@]}"; do
