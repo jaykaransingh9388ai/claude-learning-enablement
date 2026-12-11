@@ -156,23 +156,26 @@ The guard raises an error, and so nothing commits, unless **all** of these hold:
 | B3 | **Execute only the hash-matched mark file.** Open the SQL Editor from that dev dashboard. Copy the **entire** content of the file verified in B1 (no edits, no partial selection) and run it once | **Before COMMIT** the file refuses (nothing created) unless the role is `postgres` and the project is empty. It then creates the marker, revokes API access and checks effective permissions; if `anon`, `authenticated` or `service_role` can still reach the schema, table or a column, it raises an error and the **whole transaction rolls back** (no marker). On success: `NOTICE: API-role permission check passed`, then **after COMMIT** one read-only row: `development marker created`, your reference, a cluster identifier, `marked_by` = `postgres`, `server_version`, `schema_api_access` = **false**, `table_api_access` = **false** |
 | B4 | **Execute only the hash-matched check file**, the same way. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project efvgqmkjscwwmosathan, database cluster …` |
 
-Commands for B0 and B1, run in your clone of the repository. They only read the repository and write
-local files; they contact no database:
+Commands for B0 and B1: **one** command, run from the top folder of your clone of the repository.
+It only reads the repository and writes local files; it contacts no database. Each step runs only if
+the previous one succeeded, and the working folder is kept from `cd` to `sha256sum`:
 
 ```bash
-git fetch origin claude/beautiful-hypatia-d5zt76
+git fetch origin claude/beautiful-hypatia-d5zt76 \
+  && git worktree add --detach ../clh-stage-b a975ddfdf5317cfab3f7e55170a9a647bee97280 \
+  && cd ../clh-stage-b \
+  && scripts/build-dev-sql.sh mark efvgqmkjscwwmosathan \
+  && scripts/build-dev-sql.sh check efvgqmkjscwwmosathan \
+  && sha256sum dev-run/mark-efvgqmkjscwwmosathan.sql dev-run/check-efvgqmkjscwwmosathan.sql
 ```
 
-```bash
-git worktree add --detach ../clh-stage-b a975ddfdf5317cfab3f7e55170a9a647bee97280
-```
+- **If `git worktree add` fails** because `../clh-stage-b` already exists, the command stops there.
+  Use a new folder name instead of deleting the old one.
+- **To re-check the hashes later**, for example just before pasting in B3/B4, run from the same top
+  folder:
 
 ```bash
-cd ../clh-stage-b && scripts/build-dev-sql.sh mark efvgqmkjscwwmosathan && scripts/build-dev-sql.sh check efvgqmkjscwwmosathan
-```
-
-```bash
-sha256sum dev-run/mark-efvgqmkjscwwmosathan.sql dev-run/check-efvgqmkjscwwmosathan.sql
+cd ../clh-stage-b && sha256sum dev-run/mark-efvgqmkjscwwmosathan.sql dev-run/check-efvgqmkjscwwmosathan.sql
 ```
 
 If you use the files shared in the review instead of building them, B1 and B2 still apply to them
