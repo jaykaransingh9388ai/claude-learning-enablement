@@ -968,6 +968,75 @@ CSV or psql output) and never connects to a database.
 **Not tested:** any hosted project. Whether hosted shows the supabase-defaults or the explicit-only
 variant is only known from the real C1.
 
+### 9.6 Revision 3: every snapshot row is mandatory (after the independent review)
+
+**Finding.** A C1 snapshot with these rows deleted was accepted by the revision 2 checker:
+- `public_tables`, `public_columns`, `public_columns_fingerprint`;
+- all `counts_auth.*` rows;
+- all `counts_public.*` rows.
+
+Revision 2 checked only the values of rows that were present.
+
+**Fix:**
+- **Implementation commit `4ec20d7e22fd6de42560bd32a8e55ef71ae19541`**, changing the checker and the
+  test only.
+- **Unchanged:** the SQL and the builder (unchanged since `5fd5322`); the Stage B marker, guard and
+  migrations (unchanged since `a975ddf`).
+- **Hashes:** the Stage C files rebuilt from `5fd5322` in a fresh GitHub clone are byte-identical,
+  SHA-256 `8436903…92ee9a` and `e6ba6a2…e3b0b8`.
+
+**What the checker now does:**
+- **Mandatory rows.** `MANDATORY_ROWS` lists every row `environment_snapshot.sql` produces:
+  - 19 items;
+  - 20 counts: 4 `auth`, 14 `public`, 2 `storage`.
+
+  All are mandatory in both C1 and C3.
+- **Failures:**
+  - a missing row fails with `missing row: <name>`;
+  - a duplicated row fails;
+  - a row the query doesn't produce fails (`unexpected row`).
+- **Missing vs empty.** A row that is present but empty is a different case. It is judged on its
+  value and is never reported as missing.
+  - In C1, `public_tables`, `public_columns` and `public_columns_fingerprint` must be present and
+    empty. In C3, an empty `public_tables` fails on its value.
+  - SQL NULL counts as empty whether written as an empty field (psql) or as `NULL`/`null` (possible
+    in a CSV export).
+- **C3 counts.** C3 now also requires the 6 Phase 2 count rows to read `table not present`.
+- **Exit codes:**
+  - 1 for any failed check;
+  - 2 only for a file that isn't a snapshot at all (no known row), or isn't readable.
+- **Input formats.** CSV and pipe-delimited input are both still supported. Both CSV line endings
+  are covered by tests: `\r\n` (P3) and `\n` (M5, E2).
+
+**New cases** (files derived from the real snapshots; each failing case asserted to exit with code
+1):
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| M1 | C1 without `public_tables` | Exit 1: `missing row: public_tables` |
+| M2 | C1 without `counts_auth.users` | Exit 1: `missing row: counts_auth.users` |
+| M3 | C1 without any `counts_public.*` row | Exit 1: all 14 named as missing |
+| M4 | C1 without the reviewer's rows (3 + 4 auth counts + 14 public counts) | Exit 1: exactly 21 missing rows, "21 check(s) failed" |
+| M5 | M4 as SQL Editor CSV | Exit 1: the same 21 missing rows |
+| M6 | C3 without `public_tables` | Exit 1: `missing row: public_tables` |
+| M7 | C3 without `counts_auth.users` | Exit 1: `missing row: counts_auth.users` |
+| M8 | C3 without `counts_public.courses` and `counts_public.quizzes` | Exit 1: both named |
+| E1 | C3 with `public_tables` present but empty | Exit 1 on the value (`public_tables is ''`), and **not** reported as missing |
+| E2 | C1 as CSV with the empty rows written as `NULL` | OK |
+| D1 | C1 with a duplicated row | Exit 1: `duplicated row: phase2_applied` |
+| U1 | C1 with an extra row | Exit 1: `unexpected row …` |
+
+**Results: 38 / 38 on `supabase/postgres:17.12.0.002` and on `17.12.0.006`, run at the same time.**
+- These are the 26 revision 2 cases, unchanged, plus the 12 above.
+- All revision 2 positive and negative cases still pass with the stricter checker.
+- No containers, `/tmp/clh-*` folders or generated test files were left.
+
+**Mistakes in the test, not the checker, found while writing these cases:**
+- **Row count.** I first expected 16 `counts_public` rows. The snapshot has 14, so the reviewer's case
+  removes 21 rows, not 23. The expectations were corrected to match the snapshot query.
+- **Line ending.** The E2 setup check first failed because Python's CSV writer ends lines with `\r\n`.
+  The new converter now writes `\n`; P3's converter still writes `\r\n`.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |

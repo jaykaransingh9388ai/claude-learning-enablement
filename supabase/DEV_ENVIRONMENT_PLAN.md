@@ -12,7 +12,7 @@
   - B3 marker created (cluster identifier `7709921036448056681`);
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
-- **Stage C prepared for review** (build commit `5fd5322`; tests revised in `cd435d7`). It hasn't
+- **Stage C prepared for review** (build commit `5fd5322`; tests and checker revised in `cd435d7` and `4ec20d7`). It hasn't
   been run. Stages C onward
   have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
@@ -46,8 +46,8 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
 | `supabase/rollback/202612100001_initial_schema_down.sql` | Undo of the initial schema on an **empty development** database (Stage C rollback); built with `build-dev-sql.sh initial-schema-down` | Dev only, with its own approval |
-| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback, plus snapshot-checker cases (26 cases) | Local only |
-| `scripts/check-stage-c-snapshots.py` | Checks C1 and C3 snapshot exports (pgcrypto schema, exact permissions for both documented variants) | Reads files only; connects to nothing |
+| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback, plus snapshot-checker cases (38 cases) | Local only |
+| `scripts/check-stage-c-snapshots.py` | Checks C1 and C3 snapshot exports: every row present, pgcrypto schema, exact permissions for both documented variants | Reads files only; connects to nothing |
 | `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B5) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
@@ -293,6 +293,8 @@ python3 scripts/check-stage-c-snapshots.py c1 "dev before initial schema.csv"
 python3 scripts/check-stage-c-snapshots.py c3 "dev before initial schema.csv" "dev after initial schema.csv"
 ```
 
+- Every row of the snapshot must be in the export: the checker fails with `missing row: …` if any
+  row is absent, for example if only part of the result grid was exported.
 - The first command must end `C1 OK (pgcrypto in extensions; default privileges: …)`.
 - The second must end `C3 OK (permissions: variant …)` with the same variant.
 - Any `FAIL:` line is a stop.
