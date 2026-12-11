@@ -7,21 +7,34 @@
 -- BEFORE RUNNING: take a backup (Dashboard → Database → Backups, or pg_dump).
 --
 -- PERMANENT DATA LOSS on rollback:
+--   * the admin allowlist and the admin_role_events audit log (tables are dropped;
+--     export admin_role_events first if you want to keep the history)
 --   * every quiz, question, option and answer key (tables are dropped)
 --   * quiz_attempts.quiz_id links (attempts are kept, but no longer tied to a quiz)
 --   * certificates' recipient_name, course_title and revocation details
+-- KEPT: the current administrator stays admin. Their user_roles row is still
+--   'admin', which is what the pre-Phase-2 schema uses.
 -- NOT undone (deliberately):
 --   * accounts demoted from admin by Phase 2 stay learners
 --   * display names back-filled from full_name stay filled in
 --   * progress rows, attempts and certificates created through the Phase 2
 --     functions stay (they are valid rows under the old schema)
 --
--- Run the whole file in one go (SQL Editor or `psql -1 -f`): it is all-or-nothing.
+-- The file has its own BEGIN/COMMIT, so it is all-or-nothing: if any statement
+-- fails, nothing is changed. Run the whole file (SQL Editor, or `psql -f`, without -1).
 -- =============================================================================
 
--- 1. Triggers and quiz tables
-drop trigger if exists on_auth_user_updated_sync_role on auth.users;
+begin;
+
+-- 1. Triggers, admin allowlist and quiz tables
+drop trigger if exists on_auth_user_updated_check_admin on auth.users;
+drop trigger if exists on_auth_user_updated_sync_role on auth.users;  -- name used by an earlier draft
 drop trigger if exists user_roles_enforce_single_admin on public.user_roles;
+
+-- Dropping the table does not fire its delete trigger, so user_roles keeps the
+-- current admin's 'admin' row.
+drop table if exists public.admin_allowlist;
+drop table if exists public.admin_role_events;
 
 alter table public.quiz_attempts drop column if exists quiz_id;  -- also drops quiz_attempts_user_quiz_idx
 drop table if exists public.quiz_answer_keys;
@@ -85,7 +98,11 @@ drop function if exists public.validate_answer_key();
 drop function if exists public.validate_quiz();
 drop function if exists public.lesson_is_published(uuid);
 drop function if exists public.handle_user_updated();
-drop function if exists public.sync_user_role(uuid);
+drop function if exists public.revoke_admin(uuid, text);
+drop function if exists public.bootstrap_admin(uuid);
+drop function if exists public.mirror_admin_allowlist();
+drop function if exists public.validate_admin_allowlist();
+drop function if exists public.sync_user_role(uuid);  -- name used by an earlier draft
 drop function if exists public.enforce_single_admin();
 
 create or replace function public.current_user_is_admin()
@@ -141,3 +158,5 @@ begin
   end if;
 end;
 $$;
+
+commit;

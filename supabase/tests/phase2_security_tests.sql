@@ -10,8 +10,8 @@
 -- with "FAIL ...".
 --
 -- If jaykaransingh9388@gmail.com is already registered in the project, the tests
--- use that account. It must be verified, and it gets the test-only changes
--- that are rolled back at the end.
+-- use that account (it must be verified) and allowlist it if it isn't already.
+-- Every change to it is test-only and rolled back at the end.
 -- =============================================================================
 
 begin;
@@ -20,10 +20,10 @@ begin;
 -- Test helpers (in a temporary schema, rolled back at the end)
 -- ---------------------------------------------------------------------------
 create schema phase2_tests;
-grant usage on schema phase2_tests to anon, authenticated;
+grant usage on schema phase2_tests to anon, authenticated, service_role;
 
 create table phase2_tests.ids (name text primary key, id uuid not null);
-grant select on phase2_tests.ids to anon, authenticated;
+grant select on phase2_tests.ids to anon, authenticated, service_role;
 create table phase2_tests.vars (name text primary key, value text);
 grant select, insert, update on phase2_tests.vars to anon, authenticated;
 
@@ -41,6 +41,13 @@ begin
       json_build_object('sub', phase2_tests.id(p_name), 'role', 'authenticated')::text, true);
     perform set_config('role', 'authenticated', true);
   end if;
+end;
+$$;
+
+create function phase2_tests.as_service_role() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'service_role', true);
 end;
 $$;
 
@@ -77,7 +84,7 @@ begin
 end;
 $$;
 
-grant execute on all functions in schema phase2_tests to anon, authenticated;
+grant execute on all functions in schema phase2_tests to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as the database owner)
@@ -93,6 +100,10 @@ begin
     values (v_admin, 'authenticated', 'authenticated', public.admin_email(), now(), '{"display_name":"Site Admin"}');
   end if;
   insert into phase2_tests.ids values ('admin', v_admin);
+  -- Admin access comes only from the UUID allowlist.
+  if not exists (select 1 from public.admin_allowlist where user_id = v_admin) then
+    perform public.bootstrap_admin(v_admin);
+  end if;
 end;
 $$;
 
@@ -151,11 +162,13 @@ insert into public.quiz_answer_keys (question_id, correct_option_ids, explanatio
 -- A. Single administrator (as the database owner)
 -- ---------------------------------------------------------------------------
 select phase2_tests.check(
-  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin',
-  'A1 designated, verified email holds the admin role');
+  (select count(*) from public.admin_allowlist) = 1
+  and (select user_id from public.admin_allowlist) = phase2_tests.id('admin')
+  and (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin',
+  'A1 the allowlisted UUID is the only administrator, mirrored in user_roles');
 select phase2_tests.check(
   (select count(*) from public.user_roles where role = 'admin') = 1,
-  'A2 exactly one admin row exists');
+  'A2 exactly one admin row exists in user_roles');
 select phase2_tests.check(
   (select bool_and(role = 'learner') from public.user_roles
    where user_id in (phase2_tests.id('learner_a'), phase2_tests.id('learner_b'), phase2_tests.id('impostor'))),
@@ -166,60 +179,102 @@ select phase2_tests.check(
 
 select phase2_tests.fails(
   format('update public.user_roles set role = ''admin'' where user_id = %L', phase2_tests.id('impostor')),
-  '42501', 'A5 even the database owner cannot promote another account');
+  '42501', 'A5 even the database owner cannot set admin in user_roles for a non-allowlisted account');
 select phase2_tests.fails(
   format('delete from public.user_roles where user_id = %L; insert into public.user_roles (user_id, role) values (%L, ''admin'')',
          phase2_tests.id('impostor'), phase2_tests.id('impostor')),
   '42501', 'A6 inserting an admin row for another account is refused');
+select phase2_tests.fails(
+  format('insert into public.admin_allowlist (user_id) values (%L)', phase2_tests.id('impostor')),
+  null, 'A7 another account cannot be added to the allowlist directly');
+select phase2_tests.fails(
+  format('select public.bootstrap_admin(%L)', phase2_tests.id('impostor')),
+  '42501', 'A8 bootstrap_admin refuses an account that is not the verified designated email');
 
--- Un-verifying the admin email removes admin; verifying again restores it.
-update auth.users set email_confirmed_at = null where id = phase2_tests.id('admin');
+-- An email match alone never grants admin: the UUID must be allowlisted.
+select public.revoke_admin(phase2_tests.id('admin'), 'phase 2 test');
 select phase2_tests.check(
-  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
-  'A7 an unverified designated email does not hold admin');
-update auth.users set email_confirmed_at = now() where id = phase2_tests.id('admin');
+  (select count(*) from public.admin_allowlist) = 0
+  and (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
+  'A9 revoke_admin removes admin');
+select phase2_tests.login('admin');
+select phase2_tests.check(not public.current_user_is_admin(),
+  'A10 the designated, verified email WITHOUT an allowlisted UUID is not admin');
+reset role;
+select public.bootstrap_admin(phase2_tests.id('admin'));
 select phase2_tests.check(
   (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin',
-  'A8 verifying the designated email grants admin automatically');
+  'A11 bootstrap_admin(uuid) by the database owner grants admin');
 
--- Changing the admin account's email away from the designated address demotes it.
+-- Un-verifying the email removes admin automatically, and it does not come back by itself.
+update auth.users set email_confirmed_at = null where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select count(*) from public.admin_allowlist) = 0
+  and (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
+  'A12 an unverified email removes the account from the allowlist');
+update auth.users set email_confirmed_at = now() where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
+  'A13 re-verifying does NOT restore admin automatically');
+select public.bootstrap_admin(phase2_tests.id('admin'));
+
+-- Moving the designated address to a different account does not move admin.
 insert into phase2_tests.vars values ('admin_email', (select email from auth.users where id = phase2_tests.id('admin')));
 update auth.users set email = 'phase2-moved-away@example.com' where id = phase2_tests.id('admin');
 select phase2_tests.check(
-  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
-  'A9 changing the admin email to another address removes admin');
--- The freed designated address, taken by ANOTHER verified account, becomes the admin.
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner'
+  and (select count(*) from public.admin_allowlist) = 0,
+  'A14 changing the admin account''s email removes admin');
 update auth.users set email = public.admin_email() where id = phase2_tests.id('impostor');
+select phase2_tests.login('impostor');
+select phase2_tests.check(not public.current_user_is_admin(),
+  'A15 another account that takes over the designated address is NOT admin');
+reset role;
 select phase2_tests.check(
-  (select role from public.user_roles where user_id = phase2_tests.id('impostor')) = 'admin'
-  and (select count(*) from public.user_roles where role = 'admin') = 1,
-  'A10 admin follows the verified designated address, still only one admin');
+  (select role from public.user_roles where user_id = phase2_tests.id('impostor')) = 'learner',
+  'A16 ...and its role stays learner');
 update auth.users set email = 'phase2-impostor@example.com' where id = phase2_tests.id('impostor');
 update auth.users set email = (select value from phase2_tests.vars where name = 'admin_email') where id = phase2_tests.id('admin');
+select public.bootstrap_admin(phase2_tests.id('admin'));
 select phase2_tests.check(
-  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin'
-  and (select role from public.user_roles where user_id = phase2_tests.id('impostor')) = 'learner',
-  'A11 roles return to normal when the addresses are restored');
+  (select count(*) from public.admin_role_events
+   where user_id = phase2_tests.id('admin') and event in ('granted', 'revoked', 'revoked_automatically')) >= 5,
+  'A17 every grant and revocation is recorded in admin_role_events');
 
--- Defence in depth: even with the guard trigger switched off and a forged admin row,
--- the policies do not treat the forged row as admin.
+-- Defence in depth: switch the guard triggers off and forge both the allowlist row
+-- and the role row for another account. The email safety check still refuses it.
 alter table public.user_roles disable trigger user_roles_enforce_single_admin;
+alter table public.admin_allowlist disable trigger user;
 update public.user_roles set role = 'learner' where user_id = phase2_tests.id('admin');
+update public.admin_allowlist set user_id = phase2_tests.id('impostor');
 update public.user_roles set role = 'admin' where user_id = phase2_tests.id('impostor');
-alter table public.user_roles enable trigger user_roles_enforce_single_admin;
 select phase2_tests.login('impostor');
-select phase2_tests.check(not public.current_user_is_admin(), 'A12 forged admin row is not recognised as admin');
+select phase2_tests.check(not public.current_user_is_admin(), 'A18 forged allowlist + role rows are not recognised as admin');
 select phase2_tests.fails(
   'insert into public.courses (slug, title) values (''forged'', ''Forged'')',
-  '42501', 'A13 forged admin row cannot write content');
+  '42501', 'A19 forged rows cannot write content');
 select phase2_tests.check(
   (select count(*) from public.lessons where id = phase2_tests.id('lesson_draft')) = 0,
-  'A14 forged admin row cannot read draft content');
+  'A20 forged rows cannot read draft content');
 reset role;
-alter table public.user_roles disable trigger user_roles_enforce_single_admin;
 update public.user_roles set role = 'learner' where user_id = phase2_tests.id('impostor');
-alter table public.user_roles enable trigger user_roles_enforce_single_admin;
+update public.admin_allowlist set user_id = phase2_tests.id('admin');
 update public.user_roles set role = 'admin' where user_id = phase2_tests.id('admin');
+alter table public.admin_allowlist enable trigger user;
+alter table public.user_roles enable trigger user_roles_enforce_single_admin;
+
+-- The server key (service_role) cannot change who is admin either.
+select phase2_tests.as_service_role();
+select phase2_tests.fails(
+  format('select public.bootstrap_admin(%L)', phase2_tests.id('impostor')),
+  '42501', 'A21 service_role cannot call bootstrap_admin');
+select phase2_tests.fails(
+  format('select public.revoke_admin(%L)', phase2_tests.id('admin')),
+  '42501', 'A22 service_role cannot call revoke_admin');
+select phase2_tests.fails(
+  format('insert into public.admin_allowlist (user_id) values (%L)', phase2_tests.id('impostor')),
+  '42501', 'A23 service_role cannot write the allowlist');
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- B. Anonymous visitor
@@ -242,8 +297,10 @@ select phase2_tests.fails('select * from public.lesson_progress', '42501', 'B6 a
 select phase2_tests.fails('insert into public.courses (slug, title) values (''x'', ''x'')', '42501', 'B7 anon cannot write content');
 select phase2_tests.fails(format('select public.complete_lesson(%L)', phase2_tests.id('lesson1')), '42501', 'B8 anon cannot call learner functions');
 select phase2_tests.fails('select * from public.admin_list_learners()', '42501', 'B9 anon cannot call admin functions');
-select phase2_tests.fails(format('select public.sync_user_role(%L)', phase2_tests.id('impostor')), '42501', 'B10 anon cannot call role sync');
+select phase2_tests.fails(format('select public.revoke_admin(%L)', phase2_tests.id('admin')), '42501', 'B10 anon cannot call revoke_admin');
 select phase2_tests.fails('select public.admin_email()', '42501', 'B11 admin email is not exposed as an RPC');
+select phase2_tests.fails(format('select public.bootstrap_admin(%L)', phase2_tests.id('impostor')), '42501', 'B12 anon cannot call bootstrap_admin');
+select phase2_tests.fails('select * from public.admin_allowlist', '42501', 'B13 anon cannot read the allowlist');
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -292,6 +349,13 @@ select phase2_tests.fails(
   '22023', 'C13 cannot answer a question outside the quiz');
 select phase2_tests.fails(
   format('select * from public.admin_list_learners()'), '42501', 'C14 learner cannot list learners');
+select phase2_tests.fails(
+  format('select public.bootstrap_admin(%L)', phase2_tests.id('learner_a')), '42501', 'C15 learner cannot call bootstrap_admin');
+select phase2_tests.fails(
+  format('insert into public.admin_allowlist (user_id) values (%L)', phase2_tests.id('learner_a')), '42501', 'C16 learner cannot write the allowlist');
+select phase2_tests.check(
+  (select count(*) from public.admin_allowlist) = 0 and (select count(*) from public.admin_role_events) = 0,
+  'C17 learner sees no allowlist or admin-event rows');
 
 -- ---------------------------------------------------------------------------
 -- D. Learner A: the legitimate path to a certificate
@@ -407,6 +471,15 @@ select phase2_tests.fails(
 select phase2_tests.fails(
   format('update public.user_roles set role = ''learner'' where user_id = %L', phase2_tests.id('admin')),
   '42501', 'G8 admin cannot remove own admin role from the app');
+select phase2_tests.fails(
+  format('delete from public.admin_allowlist where user_id = %L', phase2_tests.id('admin')),
+  '42501', 'G8b admin cannot edit the allowlist from the app');
+select phase2_tests.fails(
+  format('select public.revoke_admin(%L)', phase2_tests.id('admin')),
+  '42501', 'G8c admin cannot call revoke_admin from the app');
+select phase2_tests.check(
+  (select count(*) from public.admin_allowlist) = 1 and (select count(*) from public.admin_role_events) >= 1,
+  'G8d admin can read the allowlist and the admin-event log');
 select phase2_tests.fails(
   format('insert into public.certificates (user_id, course_id, certificate_code) values (%L, %L, ''CLH-MANUAL'')',
          phase2_tests.id('learner_b'), phase2_tests.id('course')),

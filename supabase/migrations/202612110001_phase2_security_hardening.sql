@@ -5,12 +5,18 @@
 -- Requires: 202612100001_initial_schema.sql to be applied first.
 -- Rollback: supabase/rollback/202612110001_phase2_security_hardening_down.sql
 --
--- Run it with the Supabase CLI (each migration runs in one transaction), or paste
--- the whole file into the SQL Editor and run it in one go. Do not add BEGIN/COMMIT.
+-- How to run (see PHASE2_REVIEW.md, section 7):
+--   * Supabase CLI: `supabase db push` (the CLI wraps each migration in a transaction)
+--   * psql:         psql "<connection string>" -1 -f <this file>
+--   * SQL Editor:   paste the file between a first line `begin;` and a last line
+--                   `commit;`, so that it is all-or-nothing
+-- The file itself has no BEGIN/COMMIT, because the CLI adds its own.
 --
 -- What this migration does:
---   1. Locks the administrator role to ONE account: jaykaransingh9388@gmail.com,
---      and only after that address is verified.
+--   1. Administrator = ONE allowlisted Supabase account UUID (admin_allowlist),
+--      added only by the database owner with bootstrap_admin(uuid). As a safety
+--      check, that account must also be the verified jaykaransingh9388@gmail.com.
+--      An existing admin with that verified email is carried over automatically.
 --   2. Replaces Supabase's broad default table grants with explicit grants.
 --   3. Stops learners writing their own progress, quiz scores and certificates:
 --      those are now written only by database functions that check the rules.
@@ -35,10 +41,19 @@ $$;
 
 
 -- -----------------------------------------------------------------------------
--- 1. Single administrator
+-- 1. Single administrator: UUID allowlist controlled by the database owner
 -- -----------------------------------------------------------------------------
--- The one address allowed to hold the admin role. To change the administrator,
--- write a new migration that replaces this function. Nothing in the app can change it.
+-- Who is admin is decided by ONE row in public.admin_allowlist, keyed by the
+-- account's Supabase UUID (auth.users.id). Nothing in the website, no learner and
+-- not even the admin can add that row; only the database owner can, by running
+-- public.bootstrap_admin('<uuid>') in the SQL Editor (see PHASE2_REVIEW.md).
+--
+-- The designated email is a second safety check, not the source of access:
+-- the allowlisted UUID only counts while that account's email is still the
+-- verified designated address. An email match on its own never grants admin.
+
+-- The only address whose account may be allowlisted. Changing the administrator to
+-- someone else requires a new migration that replaces this function.
 create or replace function public.admin_email()
 returns text
 language sql
@@ -48,7 +63,8 @@ as $$
   select 'jaykaransingh9388@gmail.com'::text
 $$;
 
--- True when the given account is the verified, active administrator account.
+-- Safety check: the account's email is exactly the designated address
+-- (case-insensitive), verified, and the account is not soft-deleted.
 create or replace function public.is_designated_admin(p_user_id uuid)
 returns boolean
 language sql
@@ -66,10 +82,29 @@ as $$
   );
 $$;
 
--- Admin check used by every policy. Requires BOTH the admin role row AND the
--- account to still be the verified designated email: if either is missing,
--- the user is not an admin. Re-checked on every request, so a change takes effect
--- immediately, even while an old login token is still valid.
+-- The allowlist itself: at most one row (unique index below).
+create table if not exists public.admin_allowlist (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  granted_at timestamptz not null default now(),
+  granted_by text not null default session_user
+);
+create unique index if not exists admin_allowlist_single_row_idx
+on public.admin_allowlist ((true));
+
+-- Permanent record of every grant and revocation of admin access.
+create table if not exists public.admin_role_events (
+  id bigint generated always as identity primary key,
+  event text not null check (event in ('granted', 'revoked', 'revoked_automatically', 'demoted_by_migration')),
+  user_id uuid not null,
+  email text,
+  reason text not null default '',
+  actor text not null default session_user,
+  created_at timestamptz not null default now()
+);
+
+-- Admin check used by every policy: the caller's UUID is allowlisted AND the
+-- account still passes the email safety check. Re-evaluated on every request, so
+-- revocation is immediate, even while the user's old login token is still valid.
 create or replace function public.current_user_is_admin()
 returns boolean
 language sql
@@ -79,15 +114,65 @@ set search_path = ''
 as $$
   select exists (
     select 1
-    from public.user_roles r
-    where r.user_id = (select auth.uid())
-      and r.role = 'admin'
-      and public.is_designated_admin(r.user_id)
+    from public.admin_allowlist a
+    where a.user_id = (select auth.uid())
+      and public.is_designated_admin(a.user_id)
   );
 $$;
 
--- Enforced for EVERY writer (browser, service role, SQL editor): an admin row
--- may only exist for the designated account.
+-- Allowlist guard (fires for EVERY writer, including the database owner):
+-- only the verified designated account can be added.
+create or replace function public.validate_admin_allowlist()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_designated_admin(new.user_id) then
+    raise exception 'Only the verified designated administrator account can be allowlisted.'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists admin_allowlist_validate on public.admin_allowlist;
+create trigger admin_allowlist_validate
+before insert or update on public.admin_allowlist
+for each row execute function public.validate_admin_allowlist();
+
+-- Keep user_roles (which the website reads to show the Admin link) a mirror of
+-- the allowlist, and record the change.
+create or replace function public.mirror_admin_allowlist()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    insert into public.user_roles (user_id, role) values (new.user_id, 'admin')
+    on conflict (user_id) do update set role = 'admin';
+    insert into public.admin_role_events (event, user_id, email)
+    select 'granted', new.user_id, u.email from auth.users u where u.id = new.user_id;
+    return new;
+  else
+    update public.user_roles set role = 'learner' where user_id = old.user_id and role = 'admin';
+    insert into public.admin_role_events (event, user_id, email, reason)
+    select coalesce(nullif(current_setting('clh.admin_revoke_event', true), ''), 'revoked'), old.user_id, u.email,
+           coalesce(current_setting('clh.admin_revoke_reason', true), '')
+    from (select old.user_id as id) x left join auth.users u on u.id = x.id;
+    return old;
+  end if;
+end;
+$$;
+drop trigger if exists admin_allowlist_mirror on public.admin_allowlist;
+create trigger admin_allowlist_mirror
+after insert or delete on public.admin_allowlist
+for each row execute function public.mirror_admin_allowlist();
+
+-- user_roles guard (fires for EVERY writer): an 'admin' row may only exist for
+-- the allowlisted account.
 create or replace function public.enforce_single_admin()
 returns trigger
 language plpgsql
@@ -95,73 +180,107 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.role = 'admin' and not public.is_designated_admin(new.user_id) then
-    raise exception 'The admin role is reserved for the designated administrator account.'
+  if new.role = 'admin'
+     and not exists (select 1 from public.admin_allowlist a where a.user_id = new.user_id) then
+    raise exception 'The admin role is reserved for the allowlisted administrator account.'
       using errcode = '42501';
   end if;
   return new;
 end;
 $$;
-
 drop trigger if exists user_roles_enforce_single_admin on public.user_roles;
+
+-- Carry-over and clean-up of admin rows that exist before this migration.
+-- The account that is ALREADY admin keeps admin (no gap in access) only if it
+-- is the verified designated email. Every other admin row is demoted.
+do $$
+declare
+  v_carried integer;
+  v_demoted integer;
+begin
+  insert into public.admin_allowlist (user_id, granted_by)
+  select r.user_id, 'migration 202612110001 (existing admin carried over)'
+  from public.user_roles r
+  where r.role = 'admin' and public.is_designated_admin(r.user_id)
+  on conflict do nothing;
+  get diagnostics v_carried = row_count;
+
+  with demoted as (
+    update public.user_roles r
+    set role = 'learner'
+    where r.role = 'admin'
+      and not exists (select 1 from public.admin_allowlist a where a.user_id = r.user_id)
+    returning r.user_id
+  )
+  insert into public.admin_role_events (event, user_id, email, reason)
+  select 'demoted_by_migration', d.user_id, u.email, 'held admin without being the designated administrator'
+  from demoted d left join auth.users u on u.id = d.user_id;
+  get diagnostics v_demoted = row_count;
+
+  raise notice 'Phase 2: existing admin carried over to the allowlist: %. Other admin rows demoted to learner: %.',
+    v_carried, v_demoted;
+  if v_carried = 0 then
+    raise notice 'Phase 2: NO administrator is set. After the designated account has signed up and verified its email, run: select public.bootstrap_admin(''<its auth.users UUID>'');';
+  end if;
+end;
+$$;
+
 create trigger user_roles_enforce_single_admin
 before insert or update on public.user_roles
 for each row execute function public.enforce_single_admin();
 
--- Gives the account the role its email allows: admin for the verified designated
--- email, learner for everyone else.
-create or replace function public.sync_user_role(p_user_id uuid)
-returns void
+-- At most one admin row can ever exist in user_roles too.
+create unique index if not exists user_roles_single_admin_idx
+on public.user_roles ((true)) where role = 'admin';
+
+-- Owner-only: grant admin to an account by UUID. Refuses any account that is
+-- not the verified designated email, and refuses while another account is admin.
+create or replace function public.bootstrap_admin(p_user_id uuid)
+returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_role public.app_role;
+  v_email text;
 begin
-  if not exists (select 1 from auth.users where id = p_user_id) then
-    return;
+  select email into v_email from auth.users where id = p_user_id;
+  if v_email is null then
+    raise exception 'No account with id %.', p_user_id using errcode = 'P0002';
   end if;
-  v_role := case when public.is_designated_admin(p_user_id) then 'admin' else 'learner' end;
-  insert into public.user_roles (user_id, role)
-  values (p_user_id, v_role)
-  on conflict (user_id) do update
-    set role = excluded.role
-    where public.user_roles.role is distinct from excluded.role;
-end;
-$$;
-
--- Demote any account that holds admin but is not the designated, verified one.
--- (Must run before the unique index and trigger checks below.)
-do $$
-declare
-  v_demoted integer;
-begin
-  update public.user_roles r
-  set role = 'learner'
-  where r.role = 'admin' and not public.is_designated_admin(r.user_id);
-  get diagnostics v_demoted = row_count;
-  if v_demoted > 0 then
-    raise notice 'Phase 2: demoted % account(s) that held admin without being the designated administrator.', v_demoted;
+  if not public.is_designated_admin(p_user_id) then
+    raise exception 'Account % is not the verified designated administrator email.', p_user_id
+      using errcode = '42501';
   end if;
+  if exists (select 1 from public.admin_allowlist where user_id <> p_user_id) then
+    raise exception 'Another account is already the administrator. Run public.revoke_admin(<uuid>) first.'
+      using errcode = '42501';
+  end if;
+  insert into public.admin_allowlist (user_id, granted_by) values (p_user_id, session_user)
+  on conflict (user_id) do nothing;
+  return format('Administrator access granted to %s (%s).', v_email, p_user_id);
 end;
 $$;
 
--- At most one admin row can ever exist.
-create unique index if not exists user_roles_single_admin_idx
-on public.user_roles ((true)) where role = 'admin';
-
--- Promote the designated account now if it is already registered and verified.
-do $$
+-- Owner-only: remove admin from an account.
+create or replace function public.revoke_admin(p_user_id uuid, p_reason text default '')
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
 begin
-  perform public.sync_user_role(u.id)
-  from auth.users u
-  where lower(u.email) = public.admin_email();
+  perform set_config('clh.admin_revoke_reason', coalesce(p_reason, ''), true);
+  delete from public.admin_allowlist where user_id = p_user_id;
+  if not found then
+    return format('Account %s was not the administrator.', p_user_id);
+  end if;
+  return format('Administrator access removed from %s.', p_user_id);
 end;
 $$;
 
--- Sign-up: create the profile, then give the role. Reads display_name, and
--- falls back to full_name (sent by the earlier version of the app).
+-- New sign-ups: profile + learner role. Never admin (admin needs the allowlist).
+-- Reads display_name, falling back to full_name sent by the earlier app version.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -184,13 +303,13 @@ begin
   values (new.id, 'learner')
   on conflict (user_id) do nothing;
 
-  perform public.sync_user_role(new.id);
   return new;
 end;
 $$;
 
--- Email verified, email changed, account soft-deleted: recalculate the role.
--- Verifying the designated email promotes it. Changing it away demotes it.
+-- If the allowlisted account's email changes away from the designated address,
+-- becomes unverified, or the account is soft-deleted, remove it from the allowlist.
+-- Access never comes back by itself: the owner must run bootstrap_admin again.
 create or replace function public.handle_user_updated()
 returns trigger
 language plpgsql
@@ -198,15 +317,41 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform public.sync_user_role(new.id);
+  if exists (select 1 from public.admin_allowlist where user_id = new.id)
+     and not public.is_designated_admin(new.id) then
+    perform set_config('clh.admin_revoke_event', 'revoked_automatically', true);
+    perform set_config('clh.admin_revoke_reason', 'account email changed, unverified or deleted', true);
+    delete from public.admin_allowlist where user_id = new.id;
+    perform set_config('clh.admin_revoke_event', '', true);
+    perform set_config('clh.admin_revoke_reason', '', true);
+  end if;
   return new;
 end;
 $$;
 
 drop trigger if exists on_auth_user_updated_sync_role on auth.users;
-create trigger on_auth_user_updated_sync_role
+drop trigger if exists on_auth_user_updated_check_admin on auth.users;
+create trigger on_auth_user_updated_check_admin
 after update of email, email_confirmed_at, deleted_at on auth.users
 for each row execute function public.handle_user_updated();
+
+-- Allowlist and audit log: readable by the admin only; nobody writes from the app.
+alter table public.admin_allowlist enable row level security;
+alter table public.admin_role_events enable row level security;
+-- service_role (the server key) is excluded too: changing the administrator
+-- needs the database owner (SQL Editor or a migration), never an API key.
+revoke all on public.admin_allowlist, public.admin_role_events from anon, authenticated, service_role;
+grant select on public.admin_allowlist, public.admin_role_events to authenticated, service_role;
+
+drop policy if exists "admin_allowlist_admin_read" on public.admin_allowlist;
+create policy "admin_allowlist_admin_read" on public.admin_allowlist
+for select to authenticated
+using ((select public.current_user_is_admin()));
+
+drop policy if exists "admin_role_events_admin_read" on public.admin_role_events;
+create policy "admin_role_events_admin_read" on public.admin_role_events
+for select to authenticated
+using ((select public.current_user_is_admin()));
 
 -- Role changes are never made from the browser, not even by the admin.
 drop policy if exists "roles_admin_manage" on public.user_roles;
@@ -868,7 +1013,10 @@ revoke execute on function
   public.is_designated_admin(uuid),
   public.current_user_is_admin(),
   public.enforce_single_admin(),
-  public.sync_user_role(uuid),
+  public.validate_admin_allowlist(),
+  public.mirror_admin_allowlist(),
+  public.bootstrap_admin(uuid),
+  public.revoke_admin(uuid, text),
   public.handle_new_user(),
   public.handle_user_updated(),
   public.set_updated_at(),
@@ -884,6 +1032,10 @@ revoke execute on function
   public.verify_certificate(text),
   public.admin_list_learners()
 from public, anon, authenticated;
+
+-- Changing the administrator: database owner only (not even the service_role key).
+revoke execute on function public.bootstrap_admin(uuid), public.revoke_admin(uuid, text)
+from service_role;
 
 -- Used inside the policies, so policy checks need it (returns booleans only).
 grant execute on function
