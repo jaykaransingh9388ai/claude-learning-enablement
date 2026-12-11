@@ -7,7 +7,7 @@
 -- Rows to compare between production and development:
 --   server_version, extensions, public_columns_fingerprint (+ public_columns), auth_users_columns,
 --   triggers_on_auth_users, policies, browser_role_table_grants, function_execute_grants.
--- Rows that are expected to differ: is_development_marker_present, counts_*.
+-- Rows that are expected to differ: is_development_marker_present, development_marker, counts_*.
 --
 -- LIMITATIONS (use the other tools for these):
 --   * It is a quick fingerprint, not a schema comparison. It does not show indexes, constraints,
@@ -18,8 +18,23 @@
 --     scripts/supabase-restore-verify.sh (restore + per-table checksums).
 --   * It sees only the database: not Auth settings, API keys, Storage files, Edge Functions,
 --     Netlify, or cluster-wide roles.
---   * is_development_marker_present only says the marker schema exists; the development guard
---     (supabase/dev/01_assert_development_project.sql) is what establishes identity.
+--   * Development marker (Stage B, schema clh_env, table clh_env.environment_marker), two rows:
+--       development_marker             what the marker says, e.g.
+--                                      'environment=development; project_ref=efvgqmkjscwwmosathan;
+--                                       cluster_system_identifier matches this database'
+--                                      or 'no clh_env schema', 'clh_env schema without marker table',
+--                                      'marker rows: N (expected exactly 1)', 'marker table not readable
+--                                      by <role>', 'cluster identifier not readable by <role>'.
+--       is_development_marker_present  true ONLY when that row is exactly the text above for the
+--                                      development project efvgqmkjscwwmosathan: one marker row,
+--                                      environment development, that project_ref, and the recorded
+--                                      cluster_system_identifier equal to this database's
+--                                      pg_control_system().system_identifier. Anything else is false.
+--     It reads the marker only through checks that cannot fail, so the snapshot still runs in a
+--     project without a marker (production: 'no clh_env schema', false). The snapshot cannot read
+--     the project reference of the database it runs in; the cluster identifier recorded at Stage B is
+--     what ties the marker to this database. The guard
+--     (supabase/dev/01_assert_development_project.sql) remains what protects each write.
 --   * Last run results are not stored anywhere; export and keep the CSV.
 with
 cnt as (
@@ -42,6 +57,23 @@ cols as (
   from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped
 ),
+mk as (
+  -- The Stage B marker, described without ever failing (see LIMITATIONS above).
+  select case
+    when to_regnamespace('clh_env') is null then 'no clh_env schema'
+    when to_regclass('clh_env.environment_marker') is null then 'clh_env schema without marker table'
+    when not has_table_privilege('clh_env.environment_marker', 'SELECT') then 'marker table not readable by ' || current_user
+    when not has_function_privilege('pg_catalog.pg_control_system()', 'EXECUTE') then 'cluster identifier not readable by ' || current_user
+    else (xpath('/row/d/text()', query_to_xml(
+      'select case when count(*) <> 1 then ''marker rows: '' || count(*) || '' (expected exactly 1)''
+                   else ''environment='' || min(environment) || ''; project_ref='' || min(project_ref)
+                        || ''; cluster_system_identifier ''
+                        || case when min(cluster_system_identifier) = (select system_identifier from pg_control_system())
+                                then ''matches this database'' else ''DOES NOT MATCH this database'' end
+              end as d
+       from clh_env.environment_marker', false, true, '')))[1]::text
+  end as d
+),
 mig as (
   select case when to_regclass('supabase_migrations.schema_migrations') is null then 'no CLI migration history table'
               else coalesce(array_to_string(xpath('/table/row/version/text()',
@@ -52,7 +84,8 @@ select n, item, value from (
   select 1 as n, 'snapshot_taken_at' as item, now()::text as value
   union all select 2, 'server_version', current_setting('server_version')
   union all select 3, 'current_user (SQL Editor runs as postgres)', current_user::text
-  union all select 4, 'is_development_marker_present', (to_regnamespace('clh_env') is not null)::text
+  union all select 4, 'is_development_marker_present', coalesce((select d from mk)
+              = 'environment=development; project_ref=efvgqmkjscwwmosathan; cluster_system_identifier matches this database', false)::text
   union all select 5, 'phase2_applied', (to_regclass('public.admin_allowlist') is not null)::text
   union all select 6, 'cli_migration_history', (select v from mig)
   union all select 7, 'extensions', (select string_agg(extname || ' ' || extversion || ' in ' || extnamespace::regnamespace::text, '; ' order by extname) from pg_extension)
@@ -87,6 +120,7 @@ select n, item, value from (
   union all select 19, 'storage_buckets', (select case when to_regclass('storage.buckets') is null then 'no storage schema'
               else coalesce(array_to_string(xpath('/table/row/b/text()',
                      query_to_xml('select name || case when public then '' (public)'' else '' (private)'' end as b from storage.buckets order by name', false, false, ''))::text[], ', '), 'none') end)
+  union all select 20, 'development_marker', coalesce((select d from mk), 'unknown')
   union all select 100 + row_number() over (order by name), 'counts_' || name, coalesce(n::text, 'table not present') from cnt
 ) r
 order by n;

@@ -5,12 +5,16 @@
 # It never connects to a Supabase project. Results are NOT hosted-Supabase validation.
 #
 # Usage: scripts/tests/test-stage-c.sh [dev-project-ref]
-#   The reference is only used as text inside the generated files (default: a made-up one).
+#   The reference is only used as text inside the generated files and the local marker (default: the
+#   Development reference efvgqmkjscwwmosathan, because environment_snapshot.sql reports the marker as
+#   present only for that project; with any other reference C1/C3 fail by design). Nothing connects
+#   to that project.
 #   PG_IMAGE=supabase/postgres:<version> selects the Postgres image.
 #   CLH_STAGE_C_OUT=<folder> also copies the C1/C3 snapshots and schema reports there (expected values).
 #
 # Stack D = marked "development" database (Stage B done); stack U = unmarked database.
-#   C1   snapshot before Stage C: marker true, Phase 2 false, no public tables/functions/policies,
+#   C1   snapshot before Stage C: marker true and development_marker names efvgqmkjscwwmosathan with
+#        a matching cluster identifier, Phase 2 false, no public tables/functions/policies,
 #        no trigger on auth.users, all counts 0 or "table not present"
 #   C2   initial-schema file sent as ONE query (SQL Editor style)    -> success, GUARD PASSED
 #   C3   snapshot after: the 8 tables, 3 functions, 19 policies, RLS on every table, trigger
@@ -59,10 +63,25 @@
 #   E2   C1 as CSV with the empty rows written as NULL                    -> OK (NULL counts as empty)
 #   D1   C1 with a duplicated row                                         -> FAILS "duplicated row"
 #   U1   C1 with a row the snapshot query does not produce                -> FAILS "unexpected row"
+# Development marker identity (snapshots taken by the real query; every change is rolled back):
+#   K1   unmarked stack U (no clh_env schema)                    -> marker false, 'no clh_env schema'; checker FAILS
+#   K2   D, marker table dropped (schema clh_env still exists)   -> false, 'clh_env schema without marker table'; FAILS
+#   K3   D, marker project_ref changed to another reference       -> false, names the other ref; FAILS
+#   K4   D, recorded cluster identifier changed                   -> false, 'DOES NOT MATCH this database'; FAILS
+#   K5   D, marker row deleted                                     -> false, 'marker rows: 0'; FAILS
+#   K6   D, a second marker row (singleton key dropped)            -> false, 'marker rows: 2'; FAILS
+#   K7   D, environment changed to production (check dropped)      -> false, 'environment=production'; FAILS
+#   K8   D, SELECT on the marker revoked from postgres AND postgres removed from pg_read_all_data
+#        (postgres is a member of pg_read_all_data, so revoking SELECT alone changes nothing)
+#                                                                  -> false, 'not readable by postgres'; no error
+#   K9   C1 file edited: is_development_marker_present false, development_marker correct -> FAILS
+#   K10  C1 file edited: is_development_marker_present true, development_marker for another ref -> FAILS
+#   K11  C1 without the development_marker row                     -> FAILS "missing row: development_marker"
+#   K12  C3 snapshot with the marker table dropped (C3 state)      -> checker c3 FAILS
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"; cmp_sh="$root/scripts/compare-schema-reports.sh"
-DEV_REF="${1:-qwertyuiopasdfghjklz}"; PROD_REF="mxnwudtbfzytphxkcsvv"
+DEV_REF="${1:-efvgqmkjscwwmosathan}"; PROD_REF="mxnwudtbfzytphxkcsvv"
 [[ "$DEV_REF" =~ ^[a-z]{20}$ && "$DEV_REF" != "$PROD_REF" ]] || { echo "reference must be 20 lowercase letters and not production" >&2; exit 2; }
 RUN_ID="$$-$(python3 -I -c 'import secrets, string; a = string.ascii_lowercase + string.digits; print("".join(secrets.choice(a) for _ in range(8)))')"
 [[ "$RUN_ID" =~ ^[0-9]+-[a-z0-9]{8}$ ]] || { echo "could not create a run id" >&2; exit 1; }
@@ -131,11 +150,12 @@ psql "$UD" -X -q -v ON_ERROR_STOP=1 -f "$MARK" >/dev/null 2>&1 || die "Stage B m
 snap "$UD" "$work/c1.txt" || die "C1 snapshot"; srep "$UD" "$work/rep_c1.tsv" || die "C1 report"
 c1_ok=1
 [[ "$(row "$work/c1.txt" is_development_marker_present)" == true ]] || c1_ok=0
+[[ "$(row "$work/c1.txt" development_marker)" == "environment=development; project_ref=$DEV_REF; cluster_system_identifier matches this database" ]] || c1_ok=0
 [[ "$(row "$work/c1.txt" phase2_applied)" == false ]] || c1_ok=0
 [[ -z "$(row "$work/c1.txt" public_tables)" ]] || c1_ok=0
 for k in triggers_on_auth_users public_functions policies; do [[ "$(row "$work/c1.txt" "$k")" == none ]] || c1_ok=0; done
 grep '|counts_' "$work/c1.txt" | cut -d'|' -f3 | grep -qvE '^(0|table not present)$' && c1_ok=0
-if [[ $c1_ok -eq 1 ]]; then ok C1 "marker true; phase2 false; no public tables, functions, policies; no auth.users trigger; counts 0 / not present"; else bad C1 "see c1.txt"; fi
+if [[ $c1_ok -eq 1 ]]; then ok C1 "marker true for $DEV_REF, cluster identifier matches; phase2 false; no public tables, functions, policies; no auth.users trigger; counts 0 / not present"; else bad C1 "see c1.txt"; fi
 
 # C2
 one "$UD" "$INIT" "$work/c2.out"; rc=$?
@@ -285,6 +305,50 @@ expect_ok E2 "C1 as CSV with empty rows written as NULL" "C1 OK (pgcrypto in ext
 expect_fail D1 "C1 with a duplicated row" "duplicated row: phase2_applied" c1 "$work/d1.txt"
 { cat "$work/c1.txt"; echo "999|counts_public.unknown_table|0"; } >"$work/u1.txt"
 expect_fail U1 "C1 with an extra row" "unexpected row (not produced by environment_snapshot.sql): counts_public.unknown_table" c1 "$work/u1.txt"
+
+# ---- Development marker identity. Roll D back to the C1 state (explicit-only defaults from B1), so in
+# every K case the marker rows are the ONLY failures (exactly 2: development_marker and
+# is_development_marker_present).
+one "$UD" "$DOWN" "$work/k0.out" || die "K rollback to the C1 state"
+# kcase <case> <description> <snapshot file> <expected development_marker value (prefix)>
+kcase() {
+  local c="$1" d="$2" f="$3" want="$4" got p
+  got="$(row "$f" development_marker)"; p="$(row "$f" is_development_marker_present)"
+  if [[ "$p" == false && "$got" == "$want"* ]]; then
+    expect_fail "$c" "$d (marker false: '$got')" "development_marker is" c1 "$f"
+    [[ "$(tail -1 "$work/$c.chk")" == "2 check(s) failed" ]] || bad "${c}b" "expected exactly the 2 marker failures: $(tr '\n' ' ' <"$work/$c.chk")"
+  else bad "$c" "$d -> present='$p' development_marker='$got' (expected false and '$want')"; fi
+}
+snap "$UU" "$work/k1.txt" || die "K1 snapshot"
+kcase K1 "unmarked database" "$work/k1.txt" "no clh_env schema"
+snapt "$D" "$work/k2.txt" "drop table clh_env.environment_marker" || die "K2 snapshot"
+kcase K2 "marker table dropped, schema kept" "$work/k2.txt" "clh_env schema without marker table"
+snapt "$D" "$work/k3.txt" "update clh_env.environment_marker set project_ref = 'abcdefghijklmnopqrst'" || die "K3 snapshot"
+kcase K3 "marker for another project" "$work/k3.txt" "environment=development; project_ref=abcdefghijklmnopqrst; cluster_system_identifier matches"
+snapt "$D" "$work/k4.txt" "update clh_env.environment_marker set cluster_system_identifier = cluster_system_identifier + 1" || die "K4 snapshot"
+kcase K4 "marker copied from another database" "$work/k4.txt" "environment=development; project_ref=$DEV_REF; cluster_system_identifier DOES NOT MATCH this database"
+snapt "$D" "$work/k5.txt" "delete from clh_env.environment_marker" || die "K5 snapshot"
+kcase K5 "marker row deleted" "$work/k5.txt" "marker rows: 0 (expected exactly 1)"
+snapt "$D" "$work/k6.txt" "alter table clh_env.environment_marker drop constraint environment_marker_pkey, drop constraint environment_marker_singleton_check;
+  insert into clh_env.environment_marker (singleton, environment, project_ref, cluster_system_identifier) select false, environment, project_ref, cluster_system_identifier from clh_env.environment_marker" || die "K6 snapshot"
+kcase K6 "two marker rows" "$work/k6.txt" "marker rows: 2 (expected exactly 1)"
+snapt "$D" "$work/k7.txt" "alter table clh_env.environment_marker drop constraint environment_marker_environment_check;
+  update clh_env.environment_marker set environment = 'production'" || die "K7 snapshot"
+kcase K7 "environment production" "$work/k7.txt" "environment=production;"
+snapt "$D" "$work/k8.txt" "revoke all on clh_env.environment_marker from postgres; revoke pg_read_all_data from postgres" || die "K8 snapshot (the query must not fail)"
+kcase K8 "marker not readable by postgres" "$work/k8.txt" "marker table not readable by postgres"
+sed -E 's/^([0-9]+\|is_development_marker_present\|).*/\1false/' "$work/c1.txt" >"$work/k9.txt"
+expect_fail K9 "present false, detail correct" "is_development_marker_present is 'false'" c1 "$work/k9.txt"
+sed -E 's/^([0-9]+\|development_marker\|.*project_ref=)[a-z]{20}/\1abcdefghijklmnopqrst/' "$work/c1.txt" >"$work/k10.txt"
+grep -q 'project_ref=abcdefghijklmnopqrst' "$work/k10.txt" || die "K10 setup"
+expect_fail K10 "present true, detail for another project" "development_marker is 'environment=development; project_ref=abcdefghijklmnopqrst" c1 "$work/k10.txt"
+dropr "$work/c1.txt" 'development_marker' "$work/k11.txt"
+expect_fail K11 "C1 without development_marker" "missing row: development_marker" c1 "$work/k11.txt"
+[[ "$(nfail K11 'missing row:')" == 1 ]] || bad K11b "expected exactly 1 missing row: $(tail -1 "$work/K11.chk")"
+one "$UD" "$INIT" "$work/k12.out" || die "K12 apply initial schema"
+snapt "$D" "$work/k12.txt" "drop table clh_env.environment_marker" || die "K12 snapshot"
+expect_fail K12 "C3 state, marker table dropped" "development_marker is 'clh_env schema without marker table'" c3 "$work/c1b.txt" "$work/k12.txt"
+[[ "$(tail -1 "$work/K12.chk")" == "2 check(s) failed" ]] || bad K12b "expected exactly the 2 marker failures: $(tr '\n' ' ' <"$work/K12.chk")"
 
 if [[ -n "${CLH_STAGE_C_OUT:-}" ]]; then
   mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/c1b.txt" "$work/c3b.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"

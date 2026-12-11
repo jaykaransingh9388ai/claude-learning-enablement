@@ -19,13 +19,17 @@ empty field or as NULL/null, and all three count as empty.
 
 c1 checks (before Stage C), as in DEV_ENVIRONMENT_PLAN.md "C1 expected":
   * pgcrypto is installed AND its schema is exactly `extensions` (fails if missing or elsewhere);
-  * marker present, Phase 2 absent, current_user postgres;
+  * the Development marker identifies development project efvgqmkjscwwmosathan and this database:
+    development_marker is exactly DEV_MARKER below (one row, environment development, that
+    project_ref, recorded cluster identifier equal to the live one) AND is_development_marker_present
+    is true; both are checked, so a file where they disagree fails;
+  * Phase 2 absent, current_user postgres;
   * no public tables/columns/functions/policies, no trigger on auth.users, no browser grants;
   * auth counts 0, public counts "table not present";
   * auth.users has the columns the app uses;
   * the default privileges in public are one of the two documented variants (see below).
 
-c3 checks (after Stage C): the 8 tables, the column fingerprint, the 3 functions, the 19 policies,
+c3 checks (after Stage C): the same Development marker checks, the 8 tables, the column fingerprint, the 3 functions, the 19 policies,
 RLS on all, the auth.users trigger, counts 0, and the permissions:
   Variant "supabase-defaults": C1 shows Supabase's default privileges for role postgres in public
     (tables: anon and authenticated arwdDxtm; functions: anon and authenticated X). Then C3 must show
@@ -84,6 +88,8 @@ EXPECTED_POLICIES = {
     'user_roles.roles_select_self_or_admin SELECT authenticated',
 }
 FINGERPRINT = '81ee7a17a76a7263fa911120a32ab1ae'
+DEV_REF = 'efvgqmkjscwwmosathan'
+DEV_MARKER = f'environment=development; project_ref={DEV_REF}; cluster_system_identifier matches this database'
 AUTH_COLS = 'deleted_at, email, email_confirmed_at, id, raw_user_meta_data'
 GRANTS_ITEM = 'browser_role_table_grants'
 FUNCS_ITEM = 'function_execute_grants (anon, authenticated, PUBLIC)'
@@ -98,7 +104,7 @@ MANDATORY_ROWS = ['snapshot_taken_at', 'server_version', 'current_user (SQL Edit
                   'public_tables', 'public_columns_fingerprint', 'public_columns',
                   'auth_users_columns_used_by_app', 'triggers_on_auth_users', 'public_functions', 'policies',
                   'rls_disabled_tables', GRANTS_ITEM, FUNCS_ITEM, 'default_privileges_in_public',
-                  'storage_buckets'] + ['counts_' + t for t in COUNT_TABLES]
+                  'storage_buckets', 'development_marker'] + ['counts_' + t for t in COUNT_TABLES]
 MANDATORY_C1 = MANDATORY_C3 = MANDATORY_ROWS
 EMPTY = ('', 'NULL', 'null')
 MISSING = object()   # marker for "row not present", never equal to any string
@@ -190,13 +196,23 @@ def default_variant(rows):
     return None
 
 
+def check_marker(rows, fails):
+    """The Stage B marker must name development project DEV_REF and match this database's cluster."""
+    d, p = get(rows, 'development_marker'), get(rows, 'is_development_marker_present')
+    if d is not MISSING and d != DEV_MARKER:
+        fails.append(f'development_marker is {d!r}, expected {DEV_MARKER!r}')
+    if p is not MISSING and p != 'true':
+        fails.append(f'is_development_marker_present is {p!r}, expected \'true\' (marker for {DEV_REF} on this database)')
+
+
 def check_c1(rows, fails):
+    check_marker(rows, fails)
     s = pgcrypto_schema(rows)
     if s is None:
         fails.append('pgcrypto is NOT installed (required in schema extensions)')
     elif s != 'extensions':
         fails.append(f'pgcrypto is installed in schema {s}, not extensions')
-    want = {'is_development_marker_present': 'true', 'phase2_applied': 'false',
+    want = {'phase2_applied': 'false',
             'current_user (SQL Editor runs as postgres)': 'postgres',
             'triggers_on_auth_users': 'none', 'public_functions': 'none', 'policies': 'none',
             'rls_disabled_tables': 'none', GRANTS_ITEM: 'none', FUNCS_ITEM: 'none',
@@ -223,7 +239,8 @@ def check_c1(rows, fails):
 
 
 def check_c3(c1, c3, fails):
-    want = {'is_development_marker_present': 'true', 'phase2_applied': 'false',
+    check_marker(c3, fails)
+    want = {'phase2_applied': 'false',
             'public_tables': ', '.join(TABLES), 'public_columns_fingerprint': FINGERPRINT,
             'triggers_on_auth_users': 'on_auth_user_created -> handle_new_user',
             'public_functions': 'current_user_is_admin(); handle_new_user(); set_updated_at()',
