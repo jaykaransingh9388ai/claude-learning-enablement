@@ -7,6 +7,8 @@
 #   mark            create the development marker (supabase/dev/00_mark_development_project.sql)
 #   check           guard only, then ROLLBACK (proves the guard passes; changes nothing)
 #   initial-schema  begin; guard; 202612100001_initial_schema.sql; commit;
+#   initial-schema-down  begin; guard; rollback/202612100001_initial_schema_down.sql; commit;
+#                   (undo Stage C on an empty development project; refuses if users, rows or Phase 2 exist)
 #   phase2          begin; guard; 202612110001_phase2_security_hardening.sql; commit;
 #   tests           the Phase 2 test suite with the guard after its own begin; (it ends in ROLLBACK)
 #   rollback        the Phase 2 rollback with the guard after its own begin; (it ends in COMMIT)
@@ -26,7 +28,7 @@ PRODUCTION_REF="mxnwudtbfzytphxkcsvv"
 PLACEHOLDER="REPLACE_WITH_DEV_PROJECT_REF"
 
 action="${1:-}"; ref="${2:-}"
-[[ -n "$action" && -n "$ref" ]] || { sed -n '2,15p' "$0" >&2; exit 2; }
+[[ -n "$action" && -n "$ref" ]] || { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
 clh_valid_ref "$ref" || { clh_err "the development reference must be exactly 20 lowercase letters"; exit 2; }
 [[ "$ref" != "$PRODUCTION_REF" ]] || { clh_err "$ref is the PRODUCTION project; refusing"; exit 3; }
 
@@ -35,7 +37,7 @@ guard_file="$root/supabase/dev/01_assert_development_project.sql"
 guard="$(sed "s/$PLACEHOLDER/$ref/" "$guard_file")"
 
 case "$action" in
-  mark|check|initial-schema|phase2|tests|rollback) ;;
+  mark|check|initial-schema|initial-schema-down|phase2|tests|rollback) ;;
   *) clh_err "unknown action '$action'"; exit 2 ;;
 esac
 out_dir="$root/dev-run"; mkdir -p "$out_dir"; out="$out_dir/$action-$ref.sql"
@@ -87,6 +89,7 @@ case "$action" in
   check)
     { printf '%s\n\nbegin;\n\n%s\n\nrollback;\n' "$header" "$guard"; } > "$tmp" ;;
   initial-schema) wrap "$root/supabase/migrations/202612100001_initial_schema.sql" > "$tmp" ;;
+  initial-schema-down) wrap "$root/supabase/rollback/202612100001_initial_schema_down.sql" > "$tmp" ;;
   phase2)         wrap "$root/supabase/migrations/202612110001_phase2_security_hardening.sql" > "$tmp" ;;
   tests)          inject "$root/supabase/tests/phase2_security_tests.sql" > "$tmp" ;;
   rollback)       inject "$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql" > "$tmp" ;;
