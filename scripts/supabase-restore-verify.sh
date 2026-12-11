@@ -143,14 +143,16 @@ while IFS=$'\t' read -r cls qname n h _; do
   [[ "$cls" == covered ]] || continue
   src="$n:$h"; tgt="${TGT[$qname]:-missing}"
   if [[ "$src" != "${AFTER[$qname]:-}" ]]; then
-    changed_n=$((changed_n+1)); note "$qname: changed during the backup (before ${n} rows, after ${AFTER[$qname]%%:*}); restored ${tgt%%:*} rows - not asserted"
+    av="${AFTER[$qname]:-missing}"
+    changed_n=$((changed_n+1)); note "$qname: changed during the backup (before ${n} rows, after ${av%%:*}); restored ${tgt%%:*} rows - not asserted"
   elif [[ "$tgt" == "$src" ]]; then asserted=$((asserted+1))
   else fail3 "$qname: MISMATCH source ${n} rows / restored ${tgt%%:*} rows (checksum $( [[ "${tgt#*:}" == "$h" ]] && echo equal || echo different ))"; fi
 done < "$dir/manifest_before.tsv"
 note "$asserted tables identical (row count and checksum), $changed_n not asserted (changed during backup)"
 [[ $covered_n -gt 0 && $asserted -eq 0 ]] && fail3 "no table could be asserted"
 for t in auth.users auth.identities public.profiles public.user_roles; do
-  note "$(printf '%-18s' "$t") source $(awk -F'\t' -v t="$t" '$2==t{print $3}' "$dir/manifest_before.tsv") / restored ${TGT[$t]%%:*} rows, checksum $( [[ "${TGT[$t]:-}" == "$(awk -F'\t' -v t="$t" '$2==t{print $3":"$4}' "$dir/manifest_before.tsv")" ]] && echo identical || echo DIFFERENT)"
+  tv="${TGT[$t]:-not read}"
+  note "$(printf '%-18s' "$t") source $(awk -F'\t' -v t="$t" '$2==t{print $3}' "$dir/manifest_before.tsv") / restored ${tv%%:*} rows, checksum $( [[ "${TGT[$t]:-}" == "$(awk -F'\t' -v t="$t" '$2==t{print $3":"$4}' "$dir/manifest_before.tsv")" ]] && echo identical || echo DIFFERENT)"
 done
 
 # Application rules for accounts (they hold whether or not they also held in the source: a restore
