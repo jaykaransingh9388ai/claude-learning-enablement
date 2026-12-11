@@ -44,6 +44,21 @@
 #   B4   mixed defaults: table defaults back but function defaults absent (rolled back) -> checker FAILS
 #        (default privileges are neither documented variant)
 #   B5   C1 from the supabase-defaults run with C3 from the explicit-only run -> checker FAILS (variant mismatch)
+# Snapshot completeness (files derived from the real snapshots; every case must exit with code 1):
+#   M1   C1 without the public_tables row                                 -> FAILS "missing row: public_tables"
+#   M2   C1 without counts_auth.users                                     -> FAILS "missing row: counts_auth.users"
+#   M3   C1 without any counts_public.* row                               -> FAILS, all 14 named as missing
+#   M4   C1 without public_tables, public_columns, public_columns_fingerprint, all counts_auth.*, all
+#        counts_public.* (the reviewer's case)                            -> FAILS, 21 missing rows
+#   M5   M4 as SQL Editor CSV                                             -> FAILS, 21 missing rows
+#   M6   C3 without public_tables                                         -> FAILS "missing row: public_tables"
+#   M7   C3 without counts_auth.users                                     -> FAILS "missing row: counts_auth.users"
+#   M8   C3 without counts_public.courses and counts_public.quizzes       -> FAILS, both named
+#   E1   C3 with public_tables PRESENT but EMPTY                          -> FAILS on the value, and is NOT
+#        reported as a missing row
+#   E2   C1 as CSV with the empty rows written as NULL                    -> OK (NULL counts as empty)
+#   D1   C1 with a duplicated row                                         -> FAILS "duplicated row"
+#   U1   C1 with a row the snapshot query does not produce                -> FAILS "unexpected row"
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"; cmp_sh="$root/scripts/compare-schema-reports.sh"
@@ -226,6 +241,50 @@ expect_fail B3 "INSERT on courses granted to anon (explicit-only)" "unexpected [
 snapt "$D" "$work/b4.txt" "alter default privileges for role postgres in schema public grant all on tables to anon, authenticated" || die "B4 snapshot"
 expect_fail B4 "table defaults present, function defaults absent" "default_privileges_in_public is neither the Supabase defaults nor absent" c1 "$work/b4.txt"
 expect_fail B5 "C1 says supabase-defaults, C3 is explicit-only" "does not match variant supabase-defaults" c3 "$work/c1.txt" "$work/c3b.txt"
+
+# ---- snapshot completeness
+dropr() { grep -vE "^[0-9]+\|($2)\|" "$1" >"$3"; }   # dropr <in> <row-name regex> <out>
+tocsv() { python3 -I -c '
+import csv, sys
+w = csv.writer(open(sys.argv[2], "w", newline=""), lineterminator="\n")
+w.writerow(["n", "item", "value"])
+nullify = len(sys.argv) > 3
+for l in open(sys.argv[1]):
+    l = l.rstrip("\n")
+    if l:
+        n, k, v = l.split("|", 2)
+        w.writerow([n, k, "NULL" if (nullify and v == "") else v])' "$@"; }
+nfail() { grep -c "^FAIL: .*$2" "$work/$1.chk"; }
+dropr "$work/c1.txt" 'public_tables' "$work/m1.txt"
+expect_fail M1 "C1 without public_tables" "missing row: public_tables" c1 "$work/m1.txt"
+dropr "$work/c1.txt" 'counts_auth\.users' "$work/m2.txt"
+expect_fail M2 "C1 without counts_auth.users" "missing row: counts_auth.users" c1 "$work/m2.txt"
+dropr "$work/c1.txt" 'counts_public\.[a-z_]+' "$work/m3.txt"
+expect_fail M3 "C1 without any counts_public.*" "missing row: counts_public.profiles" c1 "$work/m3.txt"
+[[ "$(nfail M3 'missing row: counts_public\.')" == 14 ]] || bad M3b "expected 14 counts_public rows reported missing, got $(nfail M3 'missing row: counts_public\.')"
+dropr "$work/c1.txt" 'public_tables|public_columns|public_columns_fingerprint|counts_auth\.[a-z_]+|counts_public\.[a-z_]+' "$work/m4.txt"
+expect_fail M4 "C1 without the reviewer's 21 rows" "missing row: public_columns_fingerprint" c1 "$work/m4.txt"
+[[ "$(nfail M4 'missing row:')" == 21 && "$(tail -1 "$work/M4.chk")" == "21 check(s) failed" ]] || bad M4b "expected 21 missing rows: $(tail -1 "$work/M4.chk")"
+tocsv "$work/m4.txt" "$work/m5.csv"
+expect_fail M5 "M4 as SQL Editor CSV" "missing row: counts_auth.users" c1 "$work/m5.csv"
+[[ "$(nfail M5 'missing row:')" == 21 ]] || bad M5b "expected 21 missing rows (CSV): $(tail -1 "$work/M5.chk")"
+dropr "$work/c3.txt" 'public_tables' "$work/m6.txt"
+expect_fail M6 "C3 without public_tables" "missing row: public_tables" c3 "$work/c1.txt" "$work/m6.txt"
+dropr "$work/c3.txt" 'counts_auth\.users' "$work/m7.txt"
+expect_fail M7 "C3 without counts_auth.users" "missing row: counts_auth.users" c3 "$work/c1.txt" "$work/m7.txt"
+dropr "$work/c3.txt" 'counts_public\.courses|counts_public\.quizzes' "$work/m8.txt"
+expect_fail M8 "C3 without counts_public.courses and counts_public.quizzes" "missing row: counts_public.courses" c3 "$work/c1.txt" "$work/m8.txt"
+[[ "$(nfail M8 'missing row: counts_public\.quizzes')" == 1 ]] || bad M8b "counts_public.quizzes not reported missing"
+sed -E 's/^([0-9]+\|public_tables\|).*/\1/' "$work/c3.txt" >"$work/e1.txt"
+expect_fail E1 "C3 with public_tables present but empty" "public_tables is '', expected" c3 "$work/c1.txt" "$work/e1.txt"
+[[ "$(nfail E1 'missing row')" == 0 ]] || bad E1b "an empty public_tables row was reported as missing"
+tocsv "$work/c1.txt" "$work/e2.csv" nullify
+grep -q '^8,public_tables,NULL$' "$work/e2.csv" || die "E2 setup (NULL not written)"
+expect_ok E2 "C1 as CSV with empty rows written as NULL" "C1 OK (pgcrypto in extensions" c1 "$work/e2.csv"
+{ cat "$work/c1.txt"; grep '|phase2_applied|' "$work/c1.txt"; } >"$work/d1.txt"
+expect_fail D1 "C1 with a duplicated row" "duplicated row: phase2_applied" c1 "$work/d1.txt"
+{ cat "$work/c1.txt"; echo "999|counts_public.unknown_table|0"; } >"$work/u1.txt"
+expect_fail U1 "C1 with an extra row" "unexpected row (not produced by environment_snapshot.sql): counts_public.unknown_table" c1 "$work/u1.txt"
 
 if [[ -n "${CLH_STAGE_C_OUT:-}" ]]; then
   mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/c1b.txt" "$work/c3b.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"

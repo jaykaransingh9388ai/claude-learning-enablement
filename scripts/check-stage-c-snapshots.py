@@ -10,6 +10,13 @@ Usage:
   scripts/check-stage-c-snapshots.py c3 <C1 snapshot> <C3 snapshot>
 Exit code 0 = all checks passed, 1 = at least one check failed, 2 = usage or unreadable file.
 
+Row completeness (both c1 and c3): every row of MANDATORY_ROWS must be present exactly once; a
+missing row fails with "missing row: <name>", a duplicated row fails, and a row the snapshot query
+does not produce fails ("unexpected row"). A row that is present with an empty value is different
+from a missing row: some rows are required to be present AND empty in C1 (for example
+public_tables). psql prints SQL NULL as an empty field; a SQL Editor CSV export may print it as an
+empty field or as NULL/null, and all three count as empty.
+
 c1 checks (before Stage C), as in DEV_ENVIRONMENT_PLAN.md "C1 expected":
   * pgcrypto is installed AND its schema is exactly `extensions` (fails if missing or elsewhere);
   * marker present, Phase 2 absent, current_user postgres;
@@ -80,6 +87,21 @@ FINGERPRINT = '81ee7a17a76a7263fa911120a32ab1ae'
 AUTH_COLS = 'deleted_at, email, email_confirmed_at, id, raw_user_meta_data'
 GRANTS_ITEM = 'browser_role_table_grants'
 FUNCS_ITEM = 'function_execute_grants (anon, authenticated, PUBLIC)'
+# Every row supabase/reports/environment_snapshot.sql produces. All are mandatory in C1 and C3.
+COUNT_TABLES = ['auth.users', 'auth.identities', 'auth.sessions', 'auth.mfa_factors',
+                'public.profiles', 'public.user_roles', 'public.courses', 'public.modules', 'public.lessons',
+                'public.lesson_progress', 'public.quiz_attempts', 'public.certificates',
+                'public.admin_allowlist', 'public.admin_role_events', 'public.quizzes', 'public.quiz_questions',
+                'public.quiz_options', 'public.quiz_answer_keys', 'storage.buckets', 'storage.objects']
+MANDATORY_ROWS = ['snapshot_taken_at', 'server_version', 'current_user (SQL Editor runs as postgres)',
+                  'is_development_marker_present', 'phase2_applied', 'cli_migration_history', 'extensions',
+                  'public_tables', 'public_columns_fingerprint', 'public_columns',
+                  'auth_users_columns_used_by_app', 'triggers_on_auth_users', 'public_functions', 'policies',
+                  'rls_disabled_tables', GRANTS_ITEM, FUNCS_ITEM, 'default_privileges_in_public',
+                  'storage_buckets'] + ['counts_' + t for t in COUNT_TABLES]
+MANDATORY_C1 = MANDATORY_C3 = MANDATORY_ROWS
+EMPTY = ('', 'NULL', 'null')
+MISSING = object()   # marker for "row not present", never equal to any string
 
 
 def load(path):
@@ -88,21 +110,41 @@ def load(path):
     except OSError as e:
         print(f'cannot read {path}: {e}', file=sys.stderr)
         sys.exit(2)
-    rows = {}
+    pairs = []
     lines = [l for l in text.splitlines() if l.strip()]
     if lines and re.match(r'^\d+\|', lines[0]):
         for l in lines:
             parts = l.split('|', 2)
             if len(parts) == 3:
-                rows[parts[1]] = parts[2]
+                pairs.append((parts[1], parts[2]))
     else:
         for r in csv.reader(lines):
             if len(r) >= 3 and r[0] != 'n':
-                rows[r[1]] = r[2]
-    if 'is_development_marker_present' not in rows:
-        print(f'{path}: not an environment_snapshot.sql output', file=sys.stderr)
+                pairs.append((r[1], r[2]))
+    if not any(k in MANDATORY_ROWS for k, _ in pairs):
+        print(f'{path}: not an environment_snapshot.sql output (no known row)', file=sys.stderr)
         sys.exit(2)
-    return rows
+    rows, problems = {}, []
+    for k, v in pairs:
+        if k in rows:
+            problems.append(f'{path}: duplicated row: {k}')
+        rows[k] = v
+    for k in rows:
+        if k not in MANDATORY_ROWS:
+            problems.append(f'{path}: unexpected row (not produced by environment_snapshot.sql): {k}')
+    for k in MANDATORY_ROWS:
+        if k not in rows:
+            problems.append(f'{path}: missing row: {k}')
+    return rows, problems
+
+
+def get(rows, key):
+    """Value of a row, or MISSING if the row is absent (absence is reported by load())."""
+    return rows.get(key, MISSING)
+
+
+def is_empty(v):
+    return v is not MISSING and v in EMPTY
 
 
 def entries(value):
@@ -119,7 +161,8 @@ def entries(value):
 
 
 def pgcrypto_schema(rows):
-    exts = [e for e in (rows.get('extensions') or '').split('; ') if e.startswith('pgcrypto ')]
+    val = get(rows, 'extensions')
+    exts = [e for e in ('' if val is MISSING else val).split('; ') if e.startswith('pgcrypto ')]
     if not exts:
         return None
     m = re.match(r'^pgcrypto \S+ in (\S+)$', exts[0])
@@ -128,7 +171,10 @@ def pgcrypto_schema(rows):
 
 def default_variant(rows):
     """Classify default_privileges_in_public for role postgres: supabase-defaults, explicit-only or None."""
-    val = rows.get('default_privileges_in_public') or 'none'
+    val = get(rows, 'default_privileges_in_public')
+    if val is MISSING:
+        return None
+    val = val or 'none'
     acl = {}
     for e in ([] if val == 'none' else val.split('; ')):
         m = re.match(r'^(\S+) (\S): (.*)$', e)
@@ -156,17 +202,22 @@ def check_c1(rows, fails):
             'rls_disabled_tables': 'none', GRANTS_ITEM: 'none', FUNCS_ITEM: 'none',
             'auth_users_columns_used_by_app': AUTH_COLS}
     for k, v in want.items():
-        if rows.get(k) != v:
-            fails.append(f'{k} is {rows.get(k)!r}, expected {v!r}')
+        got = get(rows, k)
+        if got is not MISSING and got != v:
+            fails.append(f'{k} is {got!r}, expected {v!r}')
     for k in ('public_tables', 'public_columns', 'public_columns_fingerprint'):
-        if rows.get(k) not in ('', None):
-            fails.append(f'{k} is not empty')
-    for k, v in rows.items():
-        if k.startswith('counts_auth.') and v != '0':
-            fails.append(f'{k} is {v}, expected 0')
-        if k.startswith('counts_public.') and v != 'table not present':
-            fails.append(f'{k} is {v}, expected table not present')
-    if default_variant(rows) is None:
+        got = get(rows, k)
+        if got is not MISSING and not is_empty(got):
+            fails.append(f'{k} is present but not empty: {got[:80]!r}')
+    for t in COUNT_TABLES:
+        got = get(rows, 'counts_' + t)
+        if got is MISSING:
+            continue
+        if t.startswith('auth.') and got != '0':
+            fails.append(f'counts_{t} is {got!r}, expected 0')
+        if t.startswith('public.') and got != 'table not present':
+            fails.append(f'counts_{t} is {got!r}, expected table not present')
+    if get(rows, 'default_privileges_in_public') is not MISSING and default_variant(rows) is None:
         fails.append('default_privileges_in_public is neither the Supabase defaults nor absent for anon/authenticated: '
                      + repr(rows.get('default_privileges_in_public')))
 
@@ -178,17 +229,24 @@ def check_c3(c1, c3, fails):
             'public_functions': 'current_user_is_admin(); handle_new_user(); set_updated_at()',
             'rls_disabled_tables': 'none'}
     for k, v in want.items():
-        if c3.get(k) != v:
-            fails.append(f'{k} is {c3.get(k)!r}, expected {v!r}')
+        got = get(c3, k)
+        if got is not MISSING and got != v:
+            fails.append(f'{k} is {got!r}, expected {v!r}')
     pol = entries(c3.get('policies'))
     if pol != EXPECTED_POLICIES:
         fails.append(f'policies differ: missing {sorted(EXPECTED_POLICIES - pol)}, unexpected {sorted(pol - EXPECTED_POLICIES)}')
-    for t in TABLES:
-        if c3.get(f'counts_public.{t}') != '0':
-            fails.append(f'counts_public.{t} is {c3.get("counts_public." + t)!r}, expected 0')
-    for k, v in c3.items():
-        if k.startswith('counts_auth.') and v != '0':
-            fails.append(f'{k} is {v}, expected 0')
+    for t in COUNT_TABLES:
+        got = get(c3, 'counts_' + t)
+        if got is MISSING or t.startswith('storage.'):
+            continue
+        if t.startswith('auth.') or t[len('public.'):] in TABLES:
+            if got != '0':
+                fails.append(f'counts_{t} is {got!r}, expected 0')
+        elif got != 'table not present':
+            fails.append(f'counts_{t} is {got!r}, expected table not present')
+    if get(c1, 'default_privileges_in_public') is MISSING or get(c3, 'default_privileges_in_public') is MISSING:
+        fails.append('permissions cannot be checked: default_privileges_in_public is missing from C1 or C3')
+        return None
     variant = default_variant(c1)
     if variant is None:
         fails.append('C1 default privileges are not one of the two documented variants; C3 permissions cannot be accepted')
@@ -197,6 +255,9 @@ def check_c3(c1, c3, fails):
         fails.append(f'default privileges changed between C1 ({variant}) and C3 ({default_variant(c3)})')
     tables_exp, funcs_exp = ((SUPABASE_DEFAULTS_TABLES, SUPABASE_DEFAULTS_FUNCS) if variant == 'supabase-defaults'
                              else (EXPLICIT_TABLES, EXPLICIT_FUNCS))
+    if get(c3, GRANTS_ITEM) is MISSING or get(c3, FUNCS_ITEM) is MISSING:
+        fails.append('permissions cannot be checked: a grant row is missing from C3')
+        return None
     g = entries(c3.get(GRANTS_ITEM))
     if g != tables_exp:
         fails.append(f'{GRANTS_ITEM} does not match variant {variant}: missing {sorted(tables_exp - g)}, unexpected {sorted(g - tables_exp)}')
@@ -208,13 +269,14 @@ def check_c3(c1, c3, fails):
 
 def main(argv):
     if len(argv) == 3 and argv[1] == 'c1':
-        fails = []
-        c1 = load(argv[2])
+        c1, fails = load(argv[2])
         check_c1(c1, fails)
         ok = f'C1 OK (pgcrypto in extensions; default privileges: {default_variant(c1)})'
     elif len(argv) == 4 and argv[1] == 'c3':
-        fails = []
-        variant = check_c3(load(argv[2]), load(argv[3]), fails)
+        c1, f1 = load(argv[2])
+        c3, f3 = load(argv[3])
+        fails = f1 + f3
+        variant = check_c3(c1, c3, fails)
         ok = f'C3 OK (permissions: variant {variant})'
     else:
         print(__doc__.split('\n\n')[1], file=sys.stderr)
