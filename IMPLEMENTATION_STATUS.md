@@ -11,7 +11,7 @@
 | Repo housekeeping (`.gitignore`, `.env.example`, lockfile, Node 22) | Done (Phase 1) |
 | Netlify build and SPA routing | Included |
 | Supabase project connection | Awaiting your project URL and public key in deployment configuration |
-| Database hardening: single admin locked to the approved email, tightened grants, server-side quiz scoring | Phase 2 |
+| Database hardening: single admin locked to the approved email, tightened grants, server-side quiz scoring | Phase 2: migration written and tested locally, **awaiting review; not applied** (see `supabase/PHASE2_REVIEW.md`) |
 | Lessons in the database, lesson player, seed content | Phase 3 |
 | Quiz and progress persistence | Phase 4 |
 | Certificate generation and verification | Phase 5 |

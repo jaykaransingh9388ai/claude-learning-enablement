@@ -1,0 +1,447 @@
+-- =============================================================================
+-- Phase 2 security tests
+-- =============================================================================
+-- Run on a DEVELOPMENT project only (never production), after applying
+-- 202612110001_phase2_security_hardening.sql. Paste the whole file into the
+-- Supabase SQL Editor (or run `psql -q -t -f`). Everything runs in one transaction that
+-- ends in ROLLBACK, so no test users, content or changes are kept.
+--
+-- Every check prints "PASS ..." as a notice. The first failure stops the script
+-- with "FAIL ...".
+--
+-- If jaykaransingh9388@gmail.com is already registered in the project, the tests
+-- use that account. It must be verified, and it gets the test-only changes
+-- that are rolled back at the end.
+-- =============================================================================
+
+begin;
+
+-- ---------------------------------------------------------------------------
+-- Test helpers (in a temporary schema, rolled back at the end)
+-- ---------------------------------------------------------------------------
+create schema phase2_tests;
+grant usage on schema phase2_tests to anon, authenticated;
+
+create table phase2_tests.ids (name text primary key, id uuid not null);
+grant select on phase2_tests.ids to anon, authenticated;
+create table phase2_tests.vars (name text primary key, value text);
+grant select, insert, update on phase2_tests.vars to anon, authenticated;
+
+create function phase2_tests.id(p_name text) returns uuid language sql stable as
+$$ select id from phase2_tests.ids where name = p_name $$;
+
+-- Act as a signed-in user (or anon when p_name is null), as PostgREST would.
+create function phase2_tests.login(p_name text) returns void language plpgsql as $$
+begin
+  if p_name is null then
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    perform set_config('role', 'anon', true);
+  else
+    perform set_config('request.jwt.claims',
+      json_build_object('sub', phase2_tests.id(p_name), 'role', 'authenticated')::text, true);
+    perform set_config('role', 'authenticated', true);
+  end if;
+end;
+$$;
+
+create function phase2_tests.check(p_ok boolean, p_label text) returns void language plpgsql as $$
+begin
+  if coalesce(p_ok, false) then raise notice 'PASS  %', p_label;
+  else raise exception 'FAIL  %', p_label; end if;
+end;
+$$;
+
+-- Expect the statement to fail (optionally with a specific SQLSTATE).
+create function phase2_tests.fails(p_sql text, p_sqlstate text, p_label text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if p_sqlstate is null or sqlstate = p_sqlstate then
+      raise notice 'PASS  % (% %)', p_label, sqlstate, sqlerrm;
+      return;
+    end if;
+    raise exception 'FAIL  %: expected SQLSTATE %, got % (%)', p_label, p_sqlstate, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAIL  %: expected an error, but the statement succeeded', p_label;
+end;
+$$;
+
+-- Number of rows a statement affects (for RLS-filtered updates/deletes).
+create function phase2_tests.affected(p_sql text) returns integer language plpgsql as $$
+declare n integer;
+begin
+  execute p_sql;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+grant execute on all functions in schema phase2_tests to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Fixtures (as the database owner)
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  v_admin uuid;
+begin
+  select id into v_admin from auth.users where lower(email) = public.admin_email();
+  if v_admin is null then
+    v_admin := '00000000-0000-4000-8000-0000000000ad';
+    insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data)
+    values (v_admin, 'authenticated', 'authenticated', public.admin_email(), now(), '{"display_name":"Site Admin"}');
+  end if;
+  insert into phase2_tests.ids values ('admin', v_admin);
+end;
+$$;
+
+insert into phase2_tests.ids values
+  ('learner_a', '00000000-0000-4000-8000-0000000000a1'),
+  ('learner_b', '00000000-0000-4000-8000-0000000000b1'),
+  ('impostor',  '00000000-0000-4000-8000-0000000000c1'),
+  ('course',    '00000000-0000-4000-8000-00000000c001'),
+  ('draft_course', '00000000-0000-4000-8000-00000000c002'),
+  ('module',    '00000000-0000-4000-8000-00000000d001'),
+  ('lesson1',   '00000000-0000-4000-8000-00000000e001'),
+  ('lesson2',   '00000000-0000-4000-8000-00000000e002'),
+  ('lesson_draft', '00000000-0000-4000-8000-00000000e003'),
+  ('quiz',      '00000000-0000-4000-8000-00000000f001'),
+  ('quiz_draft','00000000-0000-4000-8000-00000000f002'),
+  ('q1',        '00000000-0000-4000-8000-0000000a0001'),
+  ('q2',        '00000000-0000-4000-8000-0000000a0002'),
+  ('q1_right',  '00000000-0000-4000-8000-0000000b0011'),
+  ('q1_wrong',  '00000000-0000-4000-8000-0000000b0012'),
+  ('q2_right1', '00000000-0000-4000-8000-0000000b0021'),
+  ('q2_right2', '00000000-0000-4000-8000-0000000b0022'),
+  ('q2_wrong',  '00000000-0000-4000-8000-0000000b0023');
+
+-- Learner A signs up the way the previous app version did (full_name).
+insert into auth.users (id, aud, role, email, email_confirmed_at, raw_user_meta_data) values
+  (phase2_tests.id('learner_a'), 'authenticated', 'authenticated', 'phase2-learner-a@example.com', now(), '{"full_name":"Learner A"}'),
+  (phase2_tests.id('learner_b'), 'authenticated', 'authenticated', 'phase2-learner-b@example.com', now(), '{"display_name":"Learner B"}'),
+  (phase2_tests.id('impostor'),  'authenticated', 'authenticated', 'phase2-impostor@example.com', now(), '{"display_name":"Impostor"}');
+
+insert into public.courses (id, slug, title, status) values
+  (phase2_tests.id('course'), 'phase2-test-course', 'Phase 2 Test Course', 'published'),
+  (phase2_tests.id('draft_course'), 'phase2-draft-course', 'Draft Course', 'draft');
+insert into public.modules (id, course_id, slug, title, status) values
+  (phase2_tests.id('module'), phase2_tests.id('course'), 'm1', 'Module 1', 'published');
+insert into public.lessons (id, module_id, slug, title, status, content_md) values
+  (phase2_tests.id('lesson1'), phase2_tests.id('module'), 'l1', 'Lesson 1', 'published', 'One'),
+  (phase2_tests.id('lesson2'), phase2_tests.id('module'), 'l2', 'Lesson 2', 'published', 'Two'),
+  (phase2_tests.id('lesson_draft'), phase2_tests.id('module'), 'l3', 'Draft lesson', 'draft', 'Secret');
+insert into public.quizzes (id, course_id, slug, title, status, pass_mark) values
+  (phase2_tests.id('quiz'), phase2_tests.id('course'), 'final', 'Final quiz', 'published', 70),
+  (phase2_tests.id('quiz_draft'), phase2_tests.id('course'), 'draft-quiz', 'Draft quiz', 'draft', 70);
+insert into public.quiz_questions (id, quiz_id, prompt, question_type, sort_order) values
+  (phase2_tests.id('q1'), phase2_tests.id('quiz'), 'Pick the right one', 'single', 1),
+  (phase2_tests.id('q2'), phase2_tests.id('quiz'), 'Pick both right ones', 'multiple', 2);
+insert into public.quiz_options (id, question_id, label) values
+  (phase2_tests.id('q1_right'), phase2_tests.id('q1'), 'Right'),
+  (phase2_tests.id('q1_wrong'), phase2_tests.id('q1'), 'Wrong'),
+  (phase2_tests.id('q2_right1'), phase2_tests.id('q2'), 'Right 1'),
+  (phase2_tests.id('q2_right2'), phase2_tests.id('q2'), 'Right 2'),
+  (phase2_tests.id('q2_wrong'), phase2_tests.id('q2'), 'Wrong');
+insert into public.quiz_answer_keys (question_id, correct_option_ids, explanation) values
+  (phase2_tests.id('q1'), array[phase2_tests.id('q1_right')], 'Because it is right.'),
+  (phase2_tests.id('q2'), array[phase2_tests.id('q2_right1'), phase2_tests.id('q2_right2')], 'Both are right.');
+
+-- ---------------------------------------------------------------------------
+-- A. Single administrator (as the database owner)
+-- ---------------------------------------------------------------------------
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin',
+  'A1 designated, verified email holds the admin role');
+select phase2_tests.check(
+  (select count(*) from public.user_roles where role = 'admin') = 1,
+  'A2 exactly one admin row exists');
+select phase2_tests.check(
+  (select bool_and(role = 'learner') from public.user_roles
+   where user_id in (phase2_tests.id('learner_a'), phase2_tests.id('learner_b'), phase2_tests.id('impostor'))),
+  'A3 new sign-ups get the learner role');
+select phase2_tests.check(
+  (select display_name from public.profiles where id = phase2_tests.id('learner_a')) = 'Learner A',
+  'A4 sign-up name sent as full_name is stored as display_name');
+
+select phase2_tests.fails(
+  format('update public.user_roles set role = ''admin'' where user_id = %L', phase2_tests.id('impostor')),
+  '42501', 'A5 even the database owner cannot promote another account');
+select phase2_tests.fails(
+  format('delete from public.user_roles where user_id = %L; insert into public.user_roles (user_id, role) values (%L, ''admin'')',
+         phase2_tests.id('impostor'), phase2_tests.id('impostor')),
+  '42501', 'A6 inserting an admin row for another account is refused');
+
+-- Un-verifying the admin email removes admin; verifying again restores it.
+update auth.users set email_confirmed_at = null where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
+  'A7 an unverified designated email does not hold admin');
+update auth.users set email_confirmed_at = now() where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin',
+  'A8 verifying the designated email grants admin automatically');
+
+-- Changing the admin account's email away from the designated address demotes it.
+insert into phase2_tests.vars values ('admin_email', (select email from auth.users where id = phase2_tests.id('admin')));
+update auth.users set email = 'phase2-moved-away@example.com' where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'learner',
+  'A9 changing the admin email to another address removes admin');
+-- The freed designated address, taken by ANOTHER verified account, becomes the admin.
+update auth.users set email = public.admin_email() where id = phase2_tests.id('impostor');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('impostor')) = 'admin'
+  and (select count(*) from public.user_roles where role = 'admin') = 1,
+  'A10 admin follows the verified designated address, still only one admin');
+update auth.users set email = 'phase2-impostor@example.com' where id = phase2_tests.id('impostor');
+update auth.users set email = (select value from phase2_tests.vars where name = 'admin_email') where id = phase2_tests.id('admin');
+select phase2_tests.check(
+  (select role from public.user_roles where user_id = phase2_tests.id('admin')) = 'admin'
+  and (select role from public.user_roles where user_id = phase2_tests.id('impostor')) = 'learner',
+  'A11 roles return to normal when the addresses are restored');
+
+-- Defence in depth: even with the guard trigger switched off and a forged admin row,
+-- the policies do not treat the forged row as admin.
+alter table public.user_roles disable trigger user_roles_enforce_single_admin;
+update public.user_roles set role = 'learner' where user_id = phase2_tests.id('admin');
+update public.user_roles set role = 'admin' where user_id = phase2_tests.id('impostor');
+alter table public.user_roles enable trigger user_roles_enforce_single_admin;
+select phase2_tests.login('impostor');
+select phase2_tests.check(not public.current_user_is_admin(), 'A12 forged admin row is not recognised as admin');
+select phase2_tests.fails(
+  'insert into public.courses (slug, title) values (''forged'', ''Forged'')',
+  '42501', 'A13 forged admin row cannot write content');
+select phase2_tests.check(
+  (select count(*) from public.lessons where id = phase2_tests.id('lesson_draft')) = 0,
+  'A14 forged admin row cannot read draft content');
+reset role;
+alter table public.user_roles disable trigger user_roles_enforce_single_admin;
+update public.user_roles set role = 'learner' where user_id = phase2_tests.id('impostor');
+alter table public.user_roles enable trigger user_roles_enforce_single_admin;
+update public.user_roles set role = 'admin' where user_id = phase2_tests.id('admin');
+
+-- ---------------------------------------------------------------------------
+-- B. Anonymous visitor
+-- ---------------------------------------------------------------------------
+select phase2_tests.login(null);
+select phase2_tests.check(
+  (select count(*) from public.courses where id in (phase2_tests.id('course'), phase2_tests.id('draft_course'))) = 1,
+  'B1 anon sees published courses only');
+select phase2_tests.check(
+  (select count(*) from public.lessons where module_id = phase2_tests.id('module')) = 2,
+  'B2 anon sees published lessons, not drafts');
+select phase2_tests.check(
+  (select count(*) from public.quizzes where course_id = phase2_tests.id('course')) = 1
+  and (select count(*) from public.quiz_options o join public.quiz_questions q on q.id = o.question_id
+       where q.quiz_id = phase2_tests.id('quiz')) = 5,
+  'B3 anon sees the published quiz with its questions and options');
+select phase2_tests.fails('select * from public.quiz_answer_keys', '42501', 'B4 anon cannot read the answer key');
+select phase2_tests.fails('select * from public.profiles', '42501', 'B5 anon cannot read profiles');
+select phase2_tests.fails('select * from public.lesson_progress', '42501', 'B6 anon cannot read progress');
+select phase2_tests.fails('insert into public.courses (slug, title) values (''x'', ''x'')', '42501', 'B7 anon cannot write content');
+select phase2_tests.fails(format('select public.complete_lesson(%L)', phase2_tests.id('lesson1')), '42501', 'B8 anon cannot call learner functions');
+select phase2_tests.fails('select * from public.admin_list_learners()', '42501', 'B9 anon cannot call admin functions');
+select phase2_tests.fails(format('select public.sync_user_role(%L)', phase2_tests.id('impostor')), '42501', 'B10 anon cannot call role sync');
+select phase2_tests.fails('select public.admin_email()', '42501', 'B11 admin email is not exposed as an RPC');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- C. Learner A: direct writes are blocked
+-- ---------------------------------------------------------------------------
+select phase2_tests.login('learner_a');
+select phase2_tests.check(not public.current_user_is_admin(), 'C1 learner is not admin');
+select phase2_tests.fails(
+  format('update public.user_roles set role = ''admin'' where user_id = %L', phase2_tests.id('learner_a')),
+  '42501', 'C2 learner cannot change own role');
+select phase2_tests.fails(
+  format('insert into public.lesson_progress (user_id, lesson_id, status, completed_at) values (%L, %L, ''completed'', now())',
+         phase2_tests.id('learner_a'), phase2_tests.id('lesson1')),
+  '42501', 'C3 learner cannot write progress directly');
+select phase2_tests.fails(
+  format('insert into public.quiz_attempts (user_id, assessment_key, score, passed) values (%L, ''x'', 100, true)', phase2_tests.id('learner_a')),
+  '42501', 'C4 learner cannot record a quiz score directly');
+select phase2_tests.fails(
+  format('insert into public.certificates (user_id, course_id, certificate_code) values (%L, %L, ''FAKE'')',
+         phase2_tests.id('learner_a'), phase2_tests.id('course')),
+  '42501', 'C5 learner cannot create a certificate');
+select phase2_tests.check(
+  (select count(*) from public.quiz_answer_keys) = 0, 'C6 learner sees no answer-key rows');
+select phase2_tests.check(
+  phase2_tests.affected(format('update public.profiles set display_name = ''Learner A2'' where id = %L', phase2_tests.id('learner_a'))) = 1,
+  'C7 learner can edit own display name');
+select phase2_tests.check(
+  phase2_tests.affected(format('update public.profiles set display_name = ''Hacked'' where id = %L', phase2_tests.id('learner_b'))) = 0,
+  'C8 learner cannot edit another profile');
+select phase2_tests.fails(
+  format('update public.profiles set created_at = now() where id = %L', phase2_tests.id('learner_a')),
+  '42501', 'C9 learner can only edit name and avatar columns');
+select phase2_tests.fails(
+  format('select public.complete_lesson(%L)', phase2_tests.id('lesson_draft')),
+  'P0002', 'C10 cannot complete a draft lesson');
+select phase2_tests.fails(
+  format('select public.submit_quiz(%L, ''{}'')', phase2_tests.id('quiz_draft')),
+  'P0002', 'C11 cannot submit a draft quiz');
+select phase2_tests.fails(
+  format('select public.submit_quiz(%L, %L)', phase2_tests.id('quiz'),
+         json_build_object(phase2_tests.id('q1'), json_build_array(phase2_tests.id('q2_right1')))),
+  '22023', 'C12 cannot answer with an option from another question');
+select phase2_tests.fails(
+  format('select public.submit_quiz(%L, %L)', phase2_tests.id('quiz'),
+         json_build_object(gen_random_uuid(), json_build_array(phase2_tests.id('q1_right')))),
+  '22023', 'C13 cannot answer a question outside the quiz');
+select phase2_tests.fails(
+  format('select * from public.admin_list_learners()'), '42501', 'C14 learner cannot list learners');
+
+-- ---------------------------------------------------------------------------
+-- D. Learner A: the legitimate path to a certificate
+-- ---------------------------------------------------------------------------
+insert into phase2_tests.vars values ('r', (select public.start_lesson(phase2_tests.id('lesson1')))::text);
+select phase2_tests.check(
+  (select status from public.lesson_progress where user_id = phase2_tests.id('learner_a') and lesson_id = phase2_tests.id('lesson1')) = 'in_progress',
+  'D1 start_lesson records in_progress');
+
+update phase2_tests.vars set value = (select public.submit_quiz(phase2_tests.id('quiz'),
+  json_build_object(phase2_tests.id('q1'), json_build_array(phase2_tests.id('q1_right')),
+                    phase2_tests.id('q2'), json_build_array(phase2_tests.id('q2_right1')))::jsonb))::text
+where name = 'r';
+select phase2_tests.check(
+  (select (value::jsonb ->> 'score')::int = 50 and (value::jsonb ->> 'passed')::boolean = false
+          and value::jsonb -> 'results' = 'null'::jsonb
+   from phase2_tests.vars where name = 'r'),
+  'D2 partly-correct quiz scores 50, fails, and does not reveal answers');
+
+update phase2_tests.vars set value = (select public.issue_certificate_if_eligible(phase2_tests.id('course')))::text where name = 'r';
+select phase2_tests.check(
+  (select (value::jsonb ->> 'eligible')::boolean = false from phase2_tests.vars where name = 'r'),
+  'D3 no certificate before completing the course');
+
+update phase2_tests.vars set value = (select public.complete_lesson(phase2_tests.id('lesson1')))::text where name = 'r';
+update phase2_tests.vars set value = (select public.complete_lesson(phase2_tests.id('lesson2')))::text where name = 'r';
+select phase2_tests.check(
+  (select (value::jsonb -> 'course' ->> 'eligible')::boolean = false
+          and (value::jsonb -> 'course' ->> 'lessons_completed')::int = 2
+   from phase2_tests.vars where name = 'r'),
+  'D4 all lessons completed but quiz not passed: still no certificate');
+
+update phase2_tests.vars set value = (select public.submit_quiz(phase2_tests.id('quiz'),
+  json_build_object(phase2_tests.id('q1'), json_build_array(phase2_tests.id('q1_right')),
+                    phase2_tests.id('q2'), json_build_array(phase2_tests.id('q2_right2'), phase2_tests.id('q2_right1')))::jsonb))::text
+where name = 'r';
+select phase2_tests.check(
+  (select (value::jsonb ->> 'score')::int = 100 and (value::jsonb ->> 'passed')::boolean
+          and jsonb_array_length(value::jsonb -> 'results') = 2
+          and (value::jsonb -> 'course' ->> 'eligible')::boolean
+          and value::jsonb -> 'course' -> 'certificate' ->> 'certificate_code' like 'CLH-%'
+   from phase2_tests.vars where name = 'r'),
+  'D5 passing the quiz scores 100, shows answers, and issues a certificate');
+insert into phase2_tests.vars values ('code', (select value::jsonb -> 'course' -> 'certificate' ->> 'certificate_code' from phase2_tests.vars where name = 'r'));
+
+select phase2_tests.check(
+  (select recipient_name = 'Learner A2' and course_title = 'Phase 2 Test Course'
+   from public.certificates where user_id = phase2_tests.id('learner_a')),
+  'D6 certificate records learner name and course title');
+update phase2_tests.vars set value = (select public.issue_certificate_if_eligible(phase2_tests.id('course')))::text where name = 'r';
+select phase2_tests.check(
+  (select value::jsonb -> 'certificate' ->> 'certificate_code' = (select value from phase2_tests.vars where name = 'code')
+   from phase2_tests.vars where name = 'r')
+  and (select count(*) from public.certificates where user_id = phase2_tests.id('learner_a')) = 1,
+  'D7 certificate is not issued twice');
+select phase2_tests.check(
+  phase2_tests.affected(format('update public.certificates set revoked_at = now() where user_id = %L', phase2_tests.id('learner_a'))) = 0,
+  'D8 learner cannot revoke (or otherwise edit) a certificate');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- E. Learner B: cannot see learner A's records
+-- ---------------------------------------------------------------------------
+select phase2_tests.login('learner_b');
+select phase2_tests.check(
+  (select count(*) from public.lesson_progress) = 0
+  and (select count(*) from public.quiz_attempts) = 0
+  and (select count(*) from public.certificates) = 0
+  and (select count(*) from public.profiles) = 1
+  and (select count(*) from public.user_roles) = 1,
+  'E1 learner B sees only their own records');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- F. Public certificate verification
+-- ---------------------------------------------------------------------------
+select phase2_tests.login(null);
+select phase2_tests.check(
+  (select is_valid and recipient_name = 'Learner A2'
+   from public.verify_certificate(lower((select value from phase2_tests.vars where name = 'code')))),
+  'F1 anyone can verify a certificate by code (case-insensitive)');
+select phase2_tests.check(
+  (select count(*) from public.verify_certificate('CLH-0000000000000000')) = 0,
+  'F2 unknown code returns nothing');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- G. Administrator
+-- ---------------------------------------------------------------------------
+select phase2_tests.login('admin');
+select phase2_tests.check(public.current_user_is_admin(), 'G1 designated admin is recognised');
+select phase2_tests.check(
+  (select count(*) from public.lessons where id = phase2_tests.id('lesson_draft')) = 1
+  and (select count(*) from public.courses where id = phase2_tests.id('draft_course')) = 1,
+  'G2 admin can read draft content');
+select phase2_tests.check(
+  (select count(*) from public.quiz_answer_keys where question_id in (phase2_tests.id('q1'), phase2_tests.id('q2'))) = 2,
+  'G3 admin can read the answer key');
+select phase2_tests.check(
+  phase2_tests.affected('insert into public.courses (slug, title) values (''phase2-admin-made'', ''Admin made'')') = 1
+  and phase2_tests.affected(format('update public.lessons set title = ''Lesson 1 (edited)'' where id = %L', phase2_tests.id('lesson1'))) = 1,
+  'G4 admin can create and edit content');
+select phase2_tests.check(
+  (select email = 'phase2-learner-a@example.com' and lessons_completed = 2 and quizzes_passed = 1 and certificates = 1
+   from public.admin_list_learners() where user_id = phase2_tests.id('learner_a')),
+  'G5 admin_list_learners returns emails and progress');
+select phase2_tests.check(
+  (select count(*) from public.lesson_progress where user_id = phase2_tests.id('learner_a')) = 2,
+  'G6 admin can read learner progress');
+select phase2_tests.fails(
+  format('update public.user_roles set role = ''admin'' where user_id = %L', phase2_tests.id('learner_b')),
+  '42501', 'G7 admin cannot grant admin to anyone from the app');
+select phase2_tests.fails(
+  format('update public.user_roles set role = ''learner'' where user_id = %L', phase2_tests.id('admin')),
+  '42501', 'G8 admin cannot remove own admin role from the app');
+select phase2_tests.fails(
+  format('insert into public.certificates (user_id, course_id, certificate_code) values (%L, %L, ''CLH-MANUAL'')',
+         phase2_tests.id('learner_b'), phase2_tests.id('course')),
+  '42501', 'G9 admin cannot hand-issue certificates (only earned ones exist)');
+select phase2_tests.check(
+  phase2_tests.affected(format('update public.certificates set revoked_at = now(), revoked_reason = ''test'' where user_id = %L', phase2_tests.id('learner_a'))) = 1,
+  'G10 admin can revoke a certificate');
+reset role;
+
+select phase2_tests.login(null);
+select phase2_tests.check(
+  (select not is_valid from public.verify_certificate((select value from phase2_tests.vars where name = 'code'))),
+  'G11 revoked certificate shows as not valid');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- H. Content integrity
+-- ---------------------------------------------------------------------------
+select phase2_tests.fails(
+  format('insert into public.quiz_answer_keys (question_id, correct_option_ids) values (%L, array[%L]::uuid[])',
+         gen_random_uuid(), phase2_tests.id('q1_right')),
+  null, 'H1 answer key must reference an existing question');
+select phase2_tests.fails(
+  format('update public.quiz_answer_keys set correct_option_ids = array[%L, %L]::uuid[] where question_id = %L',
+         phase2_tests.id('q1_right'), phase2_tests.id('q1_wrong'), phase2_tests.id('q1')),
+  '23514', 'H2 single-choice question cannot have two correct options');
+select phase2_tests.fails(
+  format('update public.quiz_answer_keys set correct_option_ids = array[%L]::uuid[] where question_id = %L',
+         phase2_tests.id('q2_wrong'), phase2_tests.id('q1')),
+  '23514', 'H3 answer key cannot use another question''s option');
+select phase2_tests.fails(
+  format('insert into public.quizzes (course_id, lesson_id, slug, title) values (%L, %L, ''mismatch'', ''x'')',
+         phase2_tests.id('draft_course'), phase2_tests.id('lesson1')),
+  '23514', 'H4 lesson quiz must belong to the same course');
+
+do $$ begin raise notice 'ALL PHASE 2 SECURITY TESTS PASSED (rolling back)'; end $$;
+
+rollback;
