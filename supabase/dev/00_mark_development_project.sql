@@ -14,6 +14,8 @@
 --                              database cluster was created (pg_control_system()). It cannot be set
 --                              from SQL and is not carried by a dump/restore, so it ties the marker
 --                              to this physical database.
+-- After COMMIT it prints one read-only row: the marker, the server version, and whether any API role
+-- (anon, authenticated, service_role) can use the clh_env schema or the marker table (expected: false).
 -- It refuses (and changes nothing) if: the reference is missing, malformed or is the production
 -- reference; the cluster identifier cannot be read; the project already has users or any table in
 -- public (production has both); or a marker already exists.
@@ -73,5 +75,16 @@ revoke all on table clh_env.environment_marker from public, anon, authenticated,
 
 commit;
 
-select 'development marker created' as result, project_ref, cluster_system_identifier, marked_at
-from clh_env.environment_marker;
+-- Read-only report (changes nothing). Expected: one row; every *_api_access column false.
+-- server_version is informational: record it with the marker result.
+select 'development marker created' as result,
+       m.project_ref,
+       m.cluster_system_identifier,
+       m.marked_at,
+       m.marked_by,
+       current_setting('server_version') as server_version,
+       (select bool_or(has_schema_privilege(r, 'clh_env', 'USAGE') or has_schema_privilege(r, 'clh_env', 'CREATE'))
+          from unnest(array['anon', 'authenticated', 'service_role']) as r) as schema_api_access,
+       (select bool_or(has_table_privilege(r, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+          from unnest(array['anon', 'authenticated', 'service_role']) as r) as table_api_access
+from clh_env.environment_marker m;

@@ -31,6 +31,7 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `supabase/reports/environment_snapshot.sql` | Quick fingerprint and row counts (limitations in its header) | No |
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
+| `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M7, G1–G8, B1–B3) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
 ---
@@ -119,9 +120,13 @@ The guard raises an error, and so nothing commits, unless **all** of these hold:
 
 | # | Step | Expected |
 |---|---|---|
-| B1 | `scripts/build-dev-sql.sh mark <dev-ref>`, then review `dev-run/mark-<dev-ref>.sql` | The file shows your reference twice: in the header and in `v_expected_ref` |
-| B2 | Paste it into the dev SQL Editor and run it | `development marker created`, with the reference and a cluster identifier |
+| B0 | Use the **reviewed** files exactly as reviewed. Before pasting, check that each file's SHA-256 matches the one recorded in the review (`sha256sum dev-run/<file>`) | Same SHA-256 |
+| B1 | `scripts/build-dev-sql.sh mark <dev-ref>`, then review `dev-run/mark-<dev-ref>.sql` | Your reference appears on 2 header comment lines and on exactly 1 code line (`v_expected_ref`). The builder prints the SHA-256; rebuilding from the same commit gives the same bytes |
+| B2 | Paste it into the dev SQL Editor and run it | One row: `development marker created`, your reference, a cluster identifier, `marked_by` (expected `postgres`, the SQL Editor's role), `server_version`, and `schema_api_access` = **false**, `table_api_access` = **false** |
 | B3 | `scripts/build-dev-sql.sh check <dev-ref>`; run the generated file. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project <ref>, database cluster …` |
+
+Report back the B2 row, with the cluster identifier, and the B3 notice. Neither contains a secret.
+**Stop** if B2 shows `true` in either access column, or anything other than one row.
 
 If B2 says it can't read the cluster identifier, **stop**: the guard can't work on hosted Supabase,
 and we'll redesign.

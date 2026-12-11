@@ -15,6 +15,16 @@
 
 ## 1. Backup and local restore (`supabase-backup.sh`, `supabase-restore-verify.sh`)
 
+> **HISTORICAL RESULTS: earlier test data, which included an administrator.**
+> - The results in this section (and in section 2a) were produced with the **earlier** test data,
+>   which used the real designated administrator address and included one valid administrator.
+> - That data was replaced in commit `101cf46` (section 2e). The current test data uses only
+>   `@clh-restore.test` learner accounts and has **no administrator**.
+> - The "admin account PASS" sign-in (row 1.6) and the "1 admin" result (section 2a, P0) are
+>   therefore **historical**. They have **not** been reproduced with the current test data.
+> - **Restoring a valid administrator is not covered by the latest test runs** (sections 2e and 2f).
+>   See section 7.
+
 The source database had the initial schema plus Phase 2, 3 users with identities, profiles, progress,
 1 Storage object row, and the triggers on `auth.users`. The target was a fresh empty stack.
 
@@ -25,7 +35,7 @@ The source database had the initial schema plus Phase 2, 3 users with identities
 | 1.3 | Restore in one transaction into an empty local database | Pass | Pass, after a fix (see note below) |
 | 1.4 | Rows: count and checksum per table, compared with the source manifest | 42 tables identical | 42 tables identical |
 | 1.5 | `auth.users` / `auth.identities` checksums; account rules A1–A7 (section 2a) | 3/3 and 3/3 identical; rules all pass | Same |
-| 1.6 | Sign-in with the original password through the Auth server after restore | learner account PASS | admin account PASS |
+| 1.6 | Sign-in with the original password through the Auth server after restore | learner account PASS | admin account PASS (**historical**: earlier test data only; no admin in the current test data) |
 | 1.7 | New sign-up after restore creates a profile and learner role (trigger restored) | PASS | PASS |
 | 1.8 | Schema report: restored vs source | 0 DIFF | 0 DIFF |
 | 1.9 | Phase 2 verification query after restore | OVERALL PASS | OVERALL PASS |
@@ -85,9 +95,21 @@ The two verifiers were:
 
 ### Corrected verifier: 9 / 9 as expected
 
+> **HISTORICAL RESULTS: earlier test data, which included an administrator.**
+> - This table comes from the earlier test data, which had one valid administrator (the real
+>   designated address).
+> - The "1 admin" result in P0 and the A7 / A7b setups described here (built around that allowlisted
+>   admin) are **historical**.
+> - In the current test data (section 2e) there is no administrator:
+>   - P0 reports 0 admin roles;
+>   - A7 allowlists a `.test` learner;
+>   - A7b gives a `.test` learner the admin role with no allowlist entry;
+>   - both A7 and A7b report "A7: 1".
+> - Valid-administrator restore is **not** covered by the latest runs (section 7).
+
 | Case | What was broken | Expected | Actual RESULT | Exit | Section 3 | Reason reported |
 |---|---|---|---|---|---|---|
-| P0 | Nothing | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | All rules 0; 1 admin |
+| P0 | Nothing | DATABASE VERIFIED | DATABASE VERIFIED - STORAGE FILES NOT VERIFIED | 0 | PASS | All rules 0; 1 admin (**historical**: earlier test data) |
 | R1 | Restored tables can't be read **and** every table marked as changed during the backup | FAIL | FAIL | 1 | FAIL | Read error; no table asserted |
 | R2 | Restored tables can't be read | FAIL | FAIL | 1 | FAIL | Read error; 42 tables missing |
 | R3 | Every table marked as changed (nothing comparable) | FAIL | FAIL | 1 | FAIL | No table asserted |
@@ -513,6 +535,62 @@ are ever deleted.
 | G12 | API roles' access to `clh_env` | None (all false) |
 | G13 | Builder with the production reference / a malformed reference | Refused, exit 3 / exit 2 |
 | G14 | Reference parser unit tests (`scripts/tests/test-supabase-target.sh`) | 30 / 30 PASS |
+
+## 3a. Stage B preparation: marker, guard and builder, retested (`scripts/tests/test-dev-guard.sh`)
+
+> Local containers only. The dev project reference (`efvgqmkjscwwmosathan`) was used only as text
+> inside the generated files. Nothing connected to any Supabase project.
+
+**Changes for Stage B:**
+- **`00_mark_development_project.sql`:** after `COMMIT` it now prints one read-only row. The row
+  adds `marked_by`, `server_version`, and two checks: whether `anon`, `authenticated` or
+  `service_role` can use the `clh_env` schema (`schema_api_access`) or the marker table
+  (`table_api_access`). Both are expected to be false. This lets Stage B confirm on the hosted
+  project what G8 shows locally. The checks, the marker table and the revokes are unchanged.
+- **`build-dev-sql.sh`:**
+  - The header no longer has a timestamp. It names the source commit instead (and marks it
+    `+uncommitted` if the sources have uncommitted changes).
+  - So the same commit and reference always give a byte-identical file, and the builder prints its
+    SHA-256 for comparison.
+  - The `mark` header says "If any check fails" (there is no guard in that file).
+- **`01_assert_development_project.sql`:** unchanged.
+- **New test script** replacing the earlier hand-run checks: 18 cases, built only from generated
+  files and run as the `postgres` role.
+
+**Results: 18 / 18 on both images, two runs at the same time:**
+- `supabase/postgres:17.12.0.002` matches the version the dev project reports.
+- `supabase/postgres:17.12.0.006` is the image used for all the other tests.
+- In both, `server_version` reports `17.12`.
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| M1 | Raw marker file, placeholder not replaced | Refused; no marker |
+| M2 | Marker file with the production reference written in by hand | Refused; no marker |
+| M3 | Database with a user in `auth.users` | Refused; no marker |
+| M4 | Database with a table in `public` | Refused; no marker |
+| M5 | Mark an empty database | Created. Reference correct; cluster identifier equals `pg_control_system()`; `marked_by` postgres; `schema_api_access` false; `table_api_access` false |
+| M6 | Mark again | Refused; still 1 row |
+| M7 | `pg_control_system()` not executable by `postgres` | Refused; no marker |
+| G1 | Check file on the marked database | `GUARD PASSED`; marker unchanged; 0 public tables |
+| G2 | Check file built for another reference | `GUARD STOP` (wrong reference) |
+| G3 | Check file on an unmarked database | `GUARD STOP` (no marker) |
+| G4 | Marker copied (pg_dump) into another database | `GUARD STOP` (cluster identifier mismatch) |
+| G5 | Initial-schema file after G4, `ON_ERROR_STOP` off | Guard failed; 58 later statements rejected; 0 public tables |
+| G6 | Initial-schema file after G4, sent as one query (SQL Editor style) | Error; 0 public tables |
+| G7 | Check with `pg_control_system()` not executable | `GUARD STOP` (fails closed) |
+| G8 | `anon`, `authenticated`, `service_role` read the marker directly | Permission denied for all 3 |
+| B1 | Builder: production ref / uppercase / short / unknown action | Exit 3 / 2 / 2 / 2; no file written |
+| B2 | Builder run twice | Byte-identical |
+| B3 | Where the reference appears in the mark file | 2 header comment lines, 1 code line (`v_expected_ref`); no placeholder |
+
+**Cleanup:** no containers, no `/tmp/clh-*` folders and no generated files left in `dev-run/`.
+
+**Still pending (section 6, H1, H2, H7):**
+- whether `pg_control_system()` can be read by the hosted SQL Editor role;
+- the hosted `public` schema actually being empty for M4's check;
+- how the hosted SQL Editor runs explicit `begin; … commit;`.
+
+Stage B itself answers these. If B2 refuses, nothing is changed.
 
 ## 4. Full development rehearsal on a local stack (generated files only)
 
