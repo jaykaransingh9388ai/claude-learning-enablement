@@ -1,6 +1,7 @@
 # Test evidence: backup, restore, guard and schema-comparison tools
 
-> **Revision 4**, matching `DEV_ENVIRONMENT_PLAN.md` revision 4 (Stage C snapshot: sections 9.7 and 9.8). The latest Stage B results are in
+> **Revision 6**, matching `DEV_ENVIRONMENT_PLAN.md` revision 5 (Stage C snapshot: sections 9.7 and 9.8;
+> default privileges observed at C1 and the C2 restriction step: section 9.9). The latest Stage B results are in
 > section 3a, "Revision 3". The approved Stage B build commit is
 > `a975ddfdf5317cfab3f7e55170a9a647bee97280`. The reviewed generated files have SHA-256
 > `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` (mark) and
@@ -1150,6 +1151,160 @@ messages are reached separately.
 **Results: 53 / 53 on `supabase/postgres:17.12.0.002` and 53 / 53 on `17.12.0.006`.** These are the
 50 revision 4 cases, unchanged and passing, plus K13p, K13s and K13. Local only, not hosted
 validation.
+
+### 9.9 Revision 6: default privileges observed at C1 (`dxtm-defaults`), and the C2 restriction step
+
+**Hosted C1 (read-only, run by the user on `efvgqmkjscwwmosathan`).**
+- Export `Supabase Snippet Untitled query.csv`, SHA-256
+  `c767c4f94b1788b34541c517f7d33c0cf739714f7624fe537cf93f5502bfea74`, 40 rows. It was reviewed
+  independently; the file itself was not passed to this session.
+- The reviewer ran an older copy of the checker (without `development_marker`). It reported:
+  - `development_marker` as an unexpected row: an old copy, fixed by using the current checker;
+  - `default_privileges_in_public` as neither documented variant. This is a real finding.
+- **Row 18 as reported by the reviewer** (role `postgres`, schema `public`):
+  - tables: `anon=Dxtm`, `authenticated=Dxtm`;
+  - functions: `postgres=X` only;
+  - sequences: `postgres=rwU` only.
+
+  Other entries in that row, for example `supabase_admin`'s or `service_role`'s table entry, were
+  not passed on. The checker reads only `postgres`'s `anon`/`authenticated` entries for tables and
+  functions.
+
+**1. How PostgreSQL applies these defaults to the Stage C tables.**
+- C2 runs as `postgres` in the SQL Editor, so every table the migration creates is owned by
+  `postgres` in `public`.
+- At `CREATE TABLE`, PostgreSQL starts from the built-in default (owner only) and **adds** the
+  schema-level entries in `pg_default_acl` for (`postgres`, `public`). Schema-level defaults can
+  only add privileges, never remove built-in ones.
+- So each of the 8 tables starts with `anon=Dxtm` and `authenticated=Dxtm`:
+  - `D` = TRUNCATE;
+  - `x` = REFERENCES;
+  - `t` = TRIGGER;
+  - `m` = MAINTAIN (PostgreSQL 17).
+- The migration's `grant` statements then add its explicit SELECT/INSERT/UPDATE grants **on top**.
+  The migration contains no `revoke` on tables; its only revoke is on `current_user_is_admin()`.
+- Functions: the schema-level entry `postgres=X` adds nothing. `handle_new_user()` and
+  `set_updated_at()` keep the built-in default, which includes PUBLIC EXECUTE.
+  `current_user_is_admin()` is set explicitly by the migration.
+- Sequences: the migration creates none.
+
+**2. Reproduced locally** (`supabase/postgres:17.12.0.002` and `.006`, identical results). The
+defaults were reproduced with `alter default privileges … revoke select, insert, update, delete on
+tables from anon, authenticated` (and functions and sequences revoked from the API roles), giving
+`r: postgres=arwdDxtm/postgres,anon=Dxtm/postgres,authenticated=Dxtm/postgres,service_role=arwdDxtm/postgres`
+and `f: postgres=X/postgres`. Then the migration ran **without** the new step:
+
+| Table | anon | authenticated |
+|---|---|---|
+| certificates | MAINTAIN,REFERENCES,TRIGGER,TRUNCATE | MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE |
+| courses, lessons, modules | MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE | MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE |
+| lesson_progress | MAINTAIN,REFERENCES,TRIGGER,TRUNCATE | INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE |
+| profiles | MAINTAIN,REFERENCES,TRIGGER,TRUNCATE | MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE |
+| quiz_attempts | MAINTAIN,REFERENCES,TRIGGER,TRUNCATE | INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE |
+| user_roles | MAINTAIN,REFERENCES,TRIGGER,TRUNCATE | MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE |
+
+**Yes: both roles hold TRUNCATE, TRIGGER, REFERENCES and MAINTAIN on all 8 tables** (64 of 64
+`has_table_privilege` checks true). Nothing in Stage C removes them. Phase 2 section 7
+(`revoke all … from anon, authenticated`) would, but only at Stage D.
+
+**3. Security implications** (each demonstrated as `anon` in a transaction that was rolled back):
+- **TRUNCATE bypasses RLS.**
+  - `anon` sees 1 of 2 `courses` rows (RLS) and is refused DELETE (no grant).
+  - Yet `TRUNCATE public.courses CASCADE` succeeded. It emptied `courses` and the 5 tables that
+    reference it (`modules`, `lessons`, `lesson_progress`, `quiz_attempts`, `certificates`): 0 rows
+    left.
+  - RLS and row policies are never consulted for TRUNCATE, and TRUNCATE fires no DELETE triggers.
+- **TRIGGER lets the role attach code to the table.**
+  - `anon` created `AFTER INSERT ON public.courses … EXECUTE FUNCTION public.handle_new_user()`. That
+    is a SECURITY DEFINER function, usable because PUBLIC has EXECUTE.
+  - From then on, every insert into `courses` by anyone would run it with its owner's rights.
+- **MAINTAIN allows LOCK TABLE, VACUUM, ANALYZE, REINDEX and CLUSTER.**
+  - `anon` held `LOCK TABLE public.profiles IN ACCESS EXCLUSIVE MODE`, which blocks every reader and
+    writer until the transaction ends. That is a denial of service.
+- **REFERENCES** was not usable: neither role can create tables (no CREATE on `public`). It stays a
+  latent privilege.
+- **Reachability.** The REST API (PostgREST) only issues SELECT/INSERT/UPDATE/DELETE and function
+  calls, and GraphQL issues no DDL or TRUNCATE. So with only the anon key these are not reachable
+  directly. They become reachable through any path that runs SQL as `anon`/`authenticated`, such as
+  a SECURITY INVOKER function with dynamic SQL, or a future bug. That is defence in depth, but the
+  privileges exist only because of the defaults, the app does not need them, and RLS cannot limit
+  them.
+
+**4. Remediation: restrict in the same transaction.**
+- **New file:** `supabase/dev/02_restrict_initial_schema_privileges.sql`, SHA-256
+  `e04e56ab840e3bd3f466f55b1ea2a9a340710bd9f2cffa7eb65ebce882c333ea`.
+- **Builder:** `build-dev-sql.sh initial-schema` now emits `begin; guard; migration; restriction;
+  commit;`. The other actions' output is unchanged.
+- **What the step does, on the 8 tables only:**
+  1. `revoke all … from anon, authenticated`;
+  2. re-grant exactly the migration's own explicit grants, copied verbatim from its last section;
+  3. a fail-closed check. If `anon`, `authenticated` or PUBLIC then hold anything other than exactly
+     those 15 privileges, at table or column level, it raises
+     `STOP: initial-schema table privileges are not exactly the explicit grants …` and the whole
+     Stage C transaction rolls back.
+- **What it doesn't touch:**
+  - default privileges, project-wide (alternative B, rejected below);
+  - RLS policies, functions, `service_role`, `clh_env`;
+  - the migration file itself, which is still byte-identical to the one applied in production.
+- **Why this option:**
+  - It closes the gap atomically: the privileges never exist after COMMIT.
+  - It produces the same end state in all three variants.
+  - It is the same end state Phase 2 section 7 already intends for these tables.
+- **Alternatives rejected:**
+  - (A) Accept the gap until Stage D: the privileges would exist on the development project.
+  - (B) Change the project's default privileges before C2: changes Development permissions beyond
+    Stage C's objects, and makes development differ from production's defaults.
+  - (C) Edit the reviewed migration: it is the production history file.
+- **Residual, by PostgreSQL design:** `authenticated` keeps the migration's explicit **table-level**
+  UPDATE on `profiles` and `lesson_progress`. Table-level UPDATE also permits `LOCK TABLE`
+  (observed for `profiles`, H5r). This is not caused by the default privileges; Phase 2 section 7
+  replaces those grants.
+- **Not covered:** the project's default privileges remain `Dxtm`. Any other table later created by
+  `postgres` in `public` would receive them. Phase 2's own tables are covered by its section 7.
+
+**5. Generated files (build commit `d6fc38525112fdbedcdc6b7f0199494c54c8eb2c`).**
+- `initial-schema-efvgqmkjscwwmosathan.sql`: SHA-256
+  `5b9e0b40fff8082db5017c81900581835db996e16a9d5a5584ae63f1548f07f8`. It was verified to equal the
+  reviewed `5fd5322` file with only two differences: line 1 (commit) and the restriction file
+  inserted before the final `commit;`.
+- `initial-schema-down-efvgqmkjscwwmosathan.sql`: SHA-256
+  `0df4ddbec751a2195b08628ad54d2267fe7eb8413b3f054effc6982664575b47`. Its body is identical; only
+  line 1 changed.
+- The `5fd5322` files are superseded, so C0/C0r must be repeated.
+
+**6. Checker** (`scripts/check-stage-c-snapshots.py`, SHA-256
+`6a2f69d40914f52c45a62cc06646afbfaf778b16f5ee0930748022dc77279a26`).
+- **Third variant `dxtm-defaults`,** recognised only when both roles have exactly `Dxtm` on tables
+  and no function entry. Mixed (H8) and partial (H8b) entries still fail. `c1` prints a `NOTE:` that
+  this variant is safe only with the restriction step.
+- **C3 table grants** must now be **exactly the 11 explicit entries in every variant.** The
+  `supabase-defaults` expectation of "all 8 privileges on every table" is removed, because the
+  restriction step makes it wrong.
+- **Function grants** remain variant-specific: `EXPLICIT_FUNCS` for `dxtm-defaults` and
+  `explicit-only`.
+
+**7. Tests:** `scripts/tests/test-stage-c.sh`, **63 / 63 on `17.12.0.002` and on `17.12.0.006`.**
+The guard suite is 26 / 26 on both images. Changes:
+- **Updated:** C2 (also requires `TABLE PRIVILEGES RESTRICTED`); G1 (now TRUNCATE *granted* → fails
+  as unexpected); B4 and B5 (new messages).
+- **New:**
+
+| Case | Test | Result (both images) |
+|---|---|---|
+| H1 | Observed defaults reproduced; C1 | `C1 OK … dxtm-defaults` + NOTE; row 18 holds `anon=Dxtm/postgres,authenticated=Dxtm/postgres` and `postgres f: postgres=X/postgres` |
+| H2 | Migration **without** the step | 64/64 privileges; anon TRUNCATE CASCADE leaves 0 rows; anon attaches `handle_new_user()`; checker `c3` FAILS naming every extra grant |
+| H3 | Real Stage C file | GUARD PASSED, TABLE PRIVILEGES RESTRICTED; `C3 OK (permissions: variant dxtm-defaults)` |
+| H4 | After H3 | 0/64; exactly 15 table privileges for anon/authenticated |
+| H5 | After H3, as anon and authenticated on `courses` | TRUNCATE, CREATE TRIGGER, LOCK TABLE, ANALYZE: 8/8 refused |
+| H5r | Residual | authenticated can LOCK `profiles` via its explicit table UPDATE (recorded, by design) |
+| H6 | After H3 | Sign-up creates profile + learner; authenticated updates own profile; `set_updated_at` fires |
+| H7 | An event trigger re-grants TRUNCATE during the file | `STOP … Unexpected: {"courses anon TRUNCATE"}`; whole file rolled back; 0 public relations |
+| H8 / H8b | Mixed (tables Dxtm + functions X) / partial (tables Dx) | `c1` FAILS: not a documented variant |
+
+**8. Rerun against the exact hosted CSV: not done here.** The file never reached this session. The
+command is in the plan (C1, optional check). With row 18 as reported, the current checker should
+print `C1 OK (pgcrypto in extensions; default privileges: dxtm-defaults)` and the NOTE. That
+expectation is shown only on the locally reproduced equivalent (H1), not on the hosted file.
 
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 

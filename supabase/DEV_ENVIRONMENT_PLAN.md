@@ -1,4 +1,4 @@
-# Development environment plan: `claude-learning-hub-dev` (revision 4)
+# Development environment plan: `claude-learning-hub-dev` (revision 5)
 
 > **Revision 3**, matching `BACKUP_RESTORE_EVIDENCE.md` revision 3 (section 3a, Stage B revision 3).
 > Approved Stage B build commit: `a975ddfdf5317cfab3f7e55170a9a647bee97280`. Revision 3 changes
@@ -8,6 +8,12 @@
 > **Revision 4** (Stage C, before C1): the read-only snapshot now verifies the Development marker's
 > identity, not only that schema `clh_env` exists (commits `2a633dd` and `b7b3d75`; evidence sections 9.7 and 9.8). The
 > Stage C build files and their hashes are unchanged.
+>
+> **Revision 5** (Stage C, after C1): C1 showed default privileges that give `anon` and
+> `authenticated` TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on every new table (variant
+> `dxtm-defaults`, evidence section 9.9). The Stage C file now also restricts the 8 tables to the
+> migration's explicit grants, in the same transaction, failing closed. **New build commit
+> `d6fc385`, new hashes; the earlier C0 files (`5fd5322`) must not be used.**
 
 **Status:**
 - **Stage A done**: the dev project `efvgqmkjscwwmosathan` was created.
@@ -16,10 +22,11 @@
   - B3 marker created (cluster identifier `7709921036448056681`);
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
-- **Stage C approved for C0 only; C0 and C0r done** (build commit `5fd5322`, hashes matched; tests
-  and checker revised in `cd435d7`, `4ec20d7`, `2a633dd` and `b7b3d75`). C1 is on hold until the revised
-  snapshot (sections 9.7 and 9.8 of the evidence) has been reviewed; C2 is on hold. No Stage C SQL has run. Stages D onward
-  have not started. Production and the Netlify site haven't been touched.
+- **Stage C: C0 and C0r done with the `5fd5322` files (now superseded); C1 run (read-only) on the
+  development project.** The C1 export (SHA-256 `c767c4f9…bfea74`, reviewed independently) showed
+  the `dxtm-defaults` variant; C1 stays under review (evidence section 9.9). The Stage C file was
+  revised (build commit `d6fc385`): **C0 and C0r must be repeated** with the new hashes before C2. C2
+  has not run and needs separate approval. Stages D onward have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
 
@@ -213,15 +220,22 @@ and we'll redesign.
 | Item | Value |
 |---|---|
 | Development project reference | `efvgqmkjscwwmosathan` |
-| Approved build commit | `5fd5322f372201c5341f8715d5a8e6b4a762ac55` |
-| `initial-schema-efvgqmkjscwwmosathan.sql` SHA-256 | `8436903372d149a6062df637553a457d68c3a1d020b6b021c00b8e62e592ee9a` |
-| `initial-schema-down-efvgqmkjscwwmosathan.sql` SHA-256 (rollback; built now, run only if needed) | `e6ba6a296cec4aca8292886b63600b3ad088b0c31902b47e3fe3b252a0e3b0b8` |
+| Build commit (revision 5, pending review) | `d6fc38525112fdbedcdc6b7f0199494c54c8eb2c` |
+| `initial-schema-efvgqmkjscwwmosathan.sql` SHA-256 | `5b9e0b40fff8082db5017c81900581835db996e16a9d5a5584ae63f1548f07f8` |
+| `initial-schema-down-efvgqmkjscwwmosathan.sql` SHA-256 (rollback; built now, run only if needed) | `0df4ddbec751a2195b08628ad54d2267fe7eb8413b3f054effc6982664575b47` (body identical to the `5fd5322` file; only line 1 names the new commit) |
+| `supabase/dev/02_restrict_initial_schema_privileges.sql` SHA-256 (included in the file above) | `e04e56ab840e3bd3f466f55b1ea2a9a340710bd9f2cffa7eb65ebce882c333ea` |
+| `scripts/check-stage-c-snapshots.py` SHA-256 (commit `d6fc385`) | `6a2f69d40914f52c45a62cc06646afbfaf778b16f5ee0930748022dc77279a26` |
+| Superseded (do not run) | commit `5fd5322`: `8436903…92ee9a` (no restriction step) and `e6ba6a2…e3b0b8` |
 | `supabase/reports/environment_snapshot.sql` for C1 and C3 (read-only; **use the file at commit `b7b3d75` or later**, not the C0 worktree's older copy) SHA-256 | `e19aa1043cf4ba65879530c4ac75745958c6b7e3b87fdd6b22967383f8d7dbe7` |
 
 **What the file contains.** It is exactly:
 - `begin;`;
 - the Stage B guard (unchanged; reference `efvgqmkjscwwmosathan`);
 - `supabase/migrations/202612100001_initial_schema.sql`, byte for byte;
+- `supabase/dev/02_restrict_initial_schema_privileges.sql`, byte for byte: revoke everything from
+  `anon` and `authenticated` on the 8 tables, re-grant exactly the migration's explicit grants, and
+  raise an exception (rolling back the whole file) if anything else remains. Expected notice:
+  `TABLE PRIVILEGES RESTRICTED: …` (the SQL Editor may not show it);
 - `commit;`.
 
 The migration has no `if not exists` on its tables or types, so a second run fails and changes
@@ -232,7 +246,7 @@ nothing.
 | # | Step | Expected |
 |---|---|---|
 | C0 | **Build and verify** both files from the approved commit: one command, below | Both SHA-256 values match the table above. **Any difference: stop** |
-| C0r | **Review** the generated file. Line 1 must end `(sources: commit 5fd5322f3722).`; `v_expected_ref` must be `'efvgqmkjscwwmosathan'`. The dashboard URL must show `/project/efvgqmkjscwwmosathan` | All match |
+| C0r | **Review** the generated file. Line 1 must end `(sources: commit d6fc38525112).`; `v_expected_ref` must be `'efvgqmkjscwwmosathan'`. The dashboard URL must show `/project/efvgqmkjscwwmosathan` | All match |
 | C1 | **Before:** run `supabase/reports/environment_snapshot.sql` (read-only) and export CSV as "dev before initial schema". Then run `set search_path = '';` followed by `supabase/reports/schema_comparison.sql` in one query, and export CSV as "dev schema before initial schema" | See "C1 expected" below. **Stop** if a required value differs |
 | C2 | **Apply:** paste the whole hash-matched `initial-schema-…sql` file into the SQL Editor and run it once | `Success. No rows returned`, no error. Any error means the transaction rolled back and nothing was created: send the message |
 | C3 | **After:** the same two read-only reports, exported as "dev after initial schema" and "dev schema after initial schema" | See "C3 expected" below |
@@ -242,8 +256,8 @@ files:
 
 ```bash
 git fetch origin claude/beautiful-hypatia-d5zt76 \
-  && git worktree add --detach ../clh-stage-c 5fd5322f372201c5341f8715d5a8e6b4a762ac55 \
-  && cd ../clh-stage-c \
+  && git worktree add --detach ../clh-stage-c2 d6fc38525112fdbedcdc6b7f0199494c54c8eb2c \
+  && cd ../clh-stage-c2 \
   && scripts/build-dev-sql.sh initial-schema efvgqmkjscwwmosathan \
   && scripts/build-dev-sql.sh initial-schema-down efvgqmkjscwwmosathan \
   && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql dev-run/initial-schema-down-efvgqmkjscwwmosathan.sql
@@ -252,7 +266,7 @@ git fetch origin claude/beautiful-hypatia-d5zt76 \
 To re-check the hashes later, run this from the same top folder:
 
 ```bash
-cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql dev-run/initial-schema-down-efvgqmkjscwwmosathan.sql
+cd ../clh-stage-c2 && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql dev-run/initial-schema-down-efvgqmkjscwwmosathan.sql
 ```
 
 **C1 expected (environment snapshot rows):**
@@ -271,7 +285,7 @@ cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql d
 | `counts_public.*` | `table not present` | Yes |
 | `auth_users_columns_used_by_app` | `deleted_at, email, email_confirmed_at, id, raw_user_meta_data` | Yes: `handle_new_user()` reads `raw_user_meta_data` |
 | `server_version` | `17.12` | No (record it) |
-| `default_privileges_in_public` | Record it. It decides which grants C3 shows (see below) | No |
+| `default_privileges_in_public` | One of three documented variants for role `postgres` (anon/authenticated entries): `supabase-defaults` (tables `arwdDxtm`, functions `X`), `explicit-only` (none), `dxtm-defaults` (tables `Dxtm`, no functions; **observed on this project**). A known variant is not "safe": it only fixes which function grants C3 shows | **Yes, if it is none of the three** |
 | `cli_migration_history`, `storage_buckets`, `counts_storage.*` | Record them (hosted has a Storage schema; the local stack had none) | No |
 
 **C3 expected (environment snapshot rows):**
@@ -287,8 +301,8 @@ cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql d
 | `policies` | 19 entries, exactly as listed in `BACKUP_RESTORE_EVIDENCE.md` section 9 |
 | `rls_disabled_tables` | `none` |
 | `counts_auth.*`, `counts_public.*` (the 8 tables) | `0`. The other `counts_public.*` stay `table not present` |
-| `browser_role_table_grants` | **Depends on C1's `default_privileges_in_public`.** If it shows `postgres r: …anon=arwdDxtm…,authenticated=arwdDxtm…` (Supabase's usual default, as locally): every one of the 8 tables shows `anon` and `authenticated` with `DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE`. If it shows no such entry: only the migration's explicit grants (listed in evidence section 9). **Stop** if it is neither |
-| `function_execute_grants …` | With Supabase's usual defaults: `current_user_is_admin anon,authenticated; handle_new_user PUBLIC,anon,authenticated; set_updated_at PUBLIC,anon,authenticated` |
+| `browser_role_table_grants` | **In every variant, exactly the migration's 11 explicit entries** (15 privileges): `certificates authenticated SELECT; courses anon SELECT; courses authenticated SELECT; lesson_progress authenticated INSERT,SELECT,UPDATE; lessons anon SELECT; lessons authenticated SELECT; modules anon SELECT; modules authenticated SELECT; profiles authenticated SELECT,UPDATE; quiz_attempts authenticated INSERT,SELECT; user_roles authenticated SELECT`. **Stop** on any `TRUNCATE`, `REFERENCES`, `TRIGGER`, `MAINTAIN` or other extra entry |
+| `function_execute_grants …` | `dxtm-defaults` and `explicit-only`: `current_user_is_admin anon,authenticated; handle_new_user PUBLIC; set_updated_at PUBLIC`. `supabase-defaults`: `current_user_is_admin anon,authenticated; handle_new_user PUBLIC,anon,authenticated; set_updated_at PUBLIC,anon,authenticated` |
 
 **Optional automatic check of C1 and C3** (read-only; it reads the exported CSV files on your computer
 and connects to nothing). This adds to the stop conditions above; it doesn't replace them:
@@ -303,7 +317,9 @@ python3 scripts/check-stage-c-snapshots.py c3 "dev before initial schema.csv" "d
 
 - Every row of the snapshot must be in the export: the checker fails with `missing row: …` if any
   row is absent, for example if only part of the result grid was exported.
-- The first command must end `C1 OK (pgcrypto in extensions; default privileges: …)`.
+- The first command must end `C1 OK (pgcrypto in extensions; default privileges: …)`. For this
+  project expect `dxtm-defaults` followed by a `NOTE:` line saying C2 is safe only with the file that
+  ends with the restriction step.
 - The second must end `C3 OK (permissions: variant …)` with the same variant.
 - Any `FAIL:` line is a stop.
 
@@ -317,10 +333,15 @@ Every DIFF line must be `only in B`, i.e. an object that is new after Stage C. L
 146 such lines and no changed or removed object.
 
 **Between Stage C and Stage D:**
-- Until Phase 2 (Stage D) runs, Supabase's default grants give `anon` and `authenticated` every table
-  privilege on the 8 tables. Row access is still limited by RLS, but `TRUNCATE`, `REFERENCES`,
-  `TRIGGER` and `MAINTAIN` are not RLS-controlled (they aren't exposed through the REST API).
-- Phase 2 section 7 revokes them and grants least privilege.
+- With the revision 5 file, `anon` and `authenticated` hold only the migration's explicit grants on
+  the 8 tables from the moment Stage C commits; default privileges add nothing (evidence 9.9).
+- Remaining by design until Phase 2: `authenticated` has table-level UPDATE on `profiles` and
+  `lesson_progress` (the migration's own grants, limited by RLS). In PostgreSQL table-level UPDATE
+  also allows `LOCK TABLE`; that is not reachable through the REST API. Phase 2 section 7 replaces
+  these grants.
+- The project's default privileges are **not** changed, so any other table created by `postgres`
+  in `public` would still receive `Dxtm` for `anon`/`authenticated`. Phase 2 section 7 covers its own
+  tables explicitly.
 - **Keep the gap short. Don't sign up users or add content between C and D.** The development
   project's API keys aren't used by the live site.
 
