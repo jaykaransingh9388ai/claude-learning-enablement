@@ -1,6 +1,6 @@
 # Test evidence: backup, restore, guard and schema-comparison tools
 
-> **Revision 3**, matching `DEV_ENVIRONMENT_PLAN.md` revision 3. The latest Stage B results are in
+> **Revision 4**, matching `DEV_ENVIRONMENT_PLAN.md` revision 4 (Stage C snapshot: section 9.7). The latest Stage B results are in
 > section 3a, "Revision 3". The approved Stage B build commit is
 > `a975ddfdf5317cfab3f7e55170a9a647bee97280`. The reviewed generated files have SHA-256
 > `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` (mark) and
@@ -987,7 +987,7 @@ Revision 2 checked only the values of rows that were present.
 
 **What the checker now does:**
 - **Mandatory rows.** `MANDATORY_ROWS` lists every row `environment_snapshot.sql` produces:
-  - 19 items;
+  - 19 items (20 since revision 4, section 9.7: `development_marker`);
   - 20 counts: 4 `auth`, 14 `public`, 2 `storage`.
 
   All are mandatory in both C1 and C3.
@@ -1036,6 +1036,79 @@ Revision 2 checked only the values of rows that were present.
   removes 21 rows, not 23. The expectations were corrected to match the snapshot query.
 - **Line ending.** The E2 setup check first failed because Python's CSV writer ends lines with `\r\n`.
   The new converter now writes `\n`; P3's converter still writes `\r\n`.
+
+### 9.7 Revision 4: the snapshot verifies the Development marker's identity (after the independent review)
+
+**Finding (reviewer, before approving C1).** The reviewer reported that `environment_snapshot.sql` tested
+`to_regnamespace('clh_env_development')`, a schema that Stage B never creates.
+- **Checked:** that text is in the first version of the file (commit `42ce00f`). It was corrected to
+  `clh_env` in `6fe3040`, before the Stage B marker existed. The file on this branch at `80f3730`
+  tested `to_regnamespace('clh_env') is not null`. So C1 would not have reported `false` because of
+  the schema name.
+- **Valid part, now fixed:** the old row only said that a schema named `clh_env` exists. It did not
+  check the marker table, its row, the project it names, or that it belongs to this database.
+
+**Fix (implementation commit `2a633dd75056af28c7e9330551a3154060733938`).** Snapshot, checker and
+test only.
+- **Unchanged:** the Stage C SQL and builder (unchanged since `5fd5322`); the Stage B marker, guard
+  and migrations (unchanged since `a975ddf`). The C0 files and their SHA-256 values
+  (`8436903…92ee9a`, `e6ba6a2…e3b0b8`) are unchanged: the snapshot is not part of any generated file.
+- **`environment_snapshot.sql`:** SHA-256 `b791d51b04b32e68367060efe81fc9c1d33d250cabf499ad4fa5ac6a0be00a3d`.
+  It is still a single read-only SELECT.
+  - **New row 20, `development_marker`**, says what the marker holds. Each condition is checked in
+    order, so no step can fail:
+    1. `no clh_env schema`;
+    2. `clh_env schema without marker table`;
+    3. `marker table not readable by <role>` (checked with `has_table_privilege`);
+    4. `cluster identifier not readable by <role>` (checked with `has_function_privilege`);
+    5. `marker rows: N (expected exactly 1)`;
+    6. otherwise `environment=<e>; project_ref=<r>; cluster_system_identifier matches this database`
+       (or `DOES NOT MATCH this database`). The recorded value is compared with the live
+       `pg_control_system().system_identifier`, as the guard does.
+  - **Row 4, `is_development_marker_present`,** is now `true` only when row 20 is exactly
+    `environment=development; project_ref=efvgqmkjscwwmosathan; cluster_system_identifier matches this database`.
+    Otherwise it is `false`.
+  - **What it can't do:** SQL can't read the project reference of the database it runs in. The
+    cluster identifier recorded at Stage B is what ties the marker to this database. The guard is
+    still what protects every write.
+- **Checker:** `development_marker` is a mandatory row (20 items + 20 counts). In C1 and C3 it must
+  be exactly the text above, **and** row 4 must be `true`. Both are checked, so an edited file where
+  they disagree fails.
+- **Test:** the default reference is now `efvgqmkjscwwmosathan`, because the snapshot recognises only
+  that project. The reference is used only as text in local files; nothing connects to that project.
+
+**New cases.** Snapshots are taken by the real query; every change is made in a transaction that
+is rolled back. In K1–K8 and K12 the checker must exit 1 with **exactly 2** failures, the two marker
+rows. This shows the marker is the only cause.
+
+| Case | Change | `development_marker` / row 4 (both images) |
+|---|---|---|
+| K1 | Unmarked database (no `clh_env`) | `no clh_env schema` / `false`; checker exit 1 |
+| K2 | Marker table dropped, schema kept | `clh_env schema without marker table` / `false`; exit 1 |
+| K3 | `project_ref` set to another reference | `…project_ref=abcdefghijklmnopqrst…` / `false`; exit 1 |
+| K4 | Recorded cluster identifier changed (as if copied from another database) | `…DOES NOT MATCH this database` / `false`; exit 1 |
+| K5 | Marker row deleted | `marker rows: 0 (expected exactly 1)` / `false`; exit 1 |
+| K6 | Second row (singleton key dropped) | `marker rows: 2 (expected exactly 1)` / `false`; exit 1 |
+| K7 | `environment` set to `production` (check dropped) | `environment=production; …` / `false`; exit 1 |
+| K8 | SELECT revoked from `postgres` and `postgres` removed from `pg_read_all_data` | `marker table not readable by postgres` / `false`; the query does not fail; exit 1 |
+| K9 | C1 file edited: row 4 `false`, row 20 correct | exit 1 on row 4 |
+| K10 | C1 file edited: row 4 `true`, row 20 names another project | exit 1 on row 20 |
+| K11 | C1 without `development_marker` | exit 1: `missing row: development_marker` (exactly 1 missing) |
+| K12 | C3 state, marker table dropped, checked with `c3` | exit 1, exactly the 2 marker failures |
+
+**Results: 50 / 50 on `supabase/postgres:17.12.0.002` and 50 / 50 on `17.12.0.006`.** These are the
+38 revision 3 cases, unchanged and all passing, plus the 12 above. C1 now reads row 4 `true` and row
+20 `environment=development; project_ref=efvgqmkjscwwmosathan; cluster_system_identifier matches this database`.
+`scripts/tests/test-dev-guard.sh` (Stage B): 26 / 26 on both images.
+
+**Mistake in the first K8, found by the run.** Revoking SELECT from `postgres` alone changed
+nothing: on the Supabase image `postgres` is a member of `pg_read_all_data`, so it can still read
+the marker. The snapshot correctly reported `true`, and the test was wrong. K8 now also removes
+that membership, inside the rolled-back transaction.
+
+**Still local only.** None of this is hosted validation. The hosted C1 run is the first time the
+new rows run on `efvgqmkjscwwmosathan`. Stage B's B3 already showed that the SQL Editor's
+`postgres` can read `pg_control_system()` and the marker table.
 
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
