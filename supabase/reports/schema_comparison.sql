@@ -12,7 +12,9 @@
 --
 -- Scope: everything in schema public, plus customisations on Supabase-managed schemas (every
 -- non-internal trigger on auth.* tables; every trigger on storage.* tables except the Storage
--- service's own, see the trigger section; RLS policies on storage.*), plus schema privileges
+-- service's own, see the trigger section; the definition, security, settings, owner and EXECUTE
+-- privileges of every function such a trigger calls outside public ("trigger_function"); RLS
+-- policies on storage.*), plus schema privileges
 -- and installed extensions. It does NOT cover Supabase-managed objects in auth, storage, realtime,
 -- etc. (they are versioned by Supabase), roles and memberships (cluster-wide), Auth settings,
 -- API settings, or Storage files.
@@ -22,6 +24,18 @@ with
 pub_rel as (
   select c.oid, c.relname, c.relkind, c.relowner, c.relacl, c.relrowsecurity, c.relforcerowsecurity
   from pg_class c where c.relnamespace = 'public'::regnamespace
+),
+-- Triggers listed by this report (see the "trigger" section below for the rules).
+listed_trg as (
+  select t.oid, t.tgfoid, t.tgname, t.tgenabled, n.nspname, c.relname
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid
+  where not t.tgisinternal
+    and (n.nspname in ('public', 'auth')
+         or (n.nspname = 'storage'
+             and not (c.relowner = to_regrole('supabase_storage_admin')
+                      and p.pronamespace = 'storage'::regnamespace
+                      and p.proowner = to_regrole('supabase_storage_admin'))))
 ),
 rows(category, object, definition) as (
   -- Extensions (versions may legitimately differ between projects created at different times)
@@ -83,16 +97,24 @@ rows(category, object, definition) as (
   --                   migrations as). Any other trigger on a storage table is listed. Being in the
   --                   storage or auth schema is never, on its own, a reason to leave a trigger out.
   -- The same exemption is used by scripts/sql/restore_target_preflight.sql.
-  select 'trigger', n.nspname || '.' || c.relname || '.' || t.tgname,
-         pg_get_triggerdef(t.oid) || ' [enabled=' || t.tgenabled::text || ']'
-  from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
-  join pg_proc p on p.oid = t.tgfoid
-  where not t.tgisinternal
-    and (n.nspname in ('public', 'auth')
-         or (n.nspname = 'storage'
-             and not (c.relowner = to_regrole('supabase_storage_admin')
-                      and p.pronamespace = 'storage'::regnamespace
-                      and p.proowner = to_regrole('supabase_storage_admin'))))
+  select 'trigger', lt.nspname || '.' || lt.relname || '.' || lt.tgname,
+         pg_get_triggerdef(lt.oid) || ' [enabled=' || lt.tgenabled::text || ']'
+  from listed_trg lt
+  union all
+  -- Functions called by a listed trigger and living OUTSIDE public (e.g. in auth or storage).
+  -- A trigger line only names its function, so without this a change to the function's body,
+  -- security, settings, owner or EXECUTE privileges would be invisible. Functions in public are
+  -- already covered by "function" and "function_privilege". Functions not called by a listed
+  -- trigger (the Auth service's own auth.* functions, the Storage service's own trigger functions,
+  -- which the trigger rules exempt) are NOT listed: they are managed and versioned by Supabase.
+  select 'trigger_function', p.oid::regprocedure::text,
+         'md5=' || md5(pg_get_functiondef(p.oid)) || ' security_definer=' || p.prosecdef
+         || ' volatility=' || p.provolatile::text || ' config=' || coalesce(array_to_string(p.proconfig, ';'), '')
+         || ' owner=' || p.proowner::regrole::text
+         || ' execute=' || coalesce((select string_agg(e, ',' order by e) from (select case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || '=' || x.privilege_type as e
+                                     from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x) s), '')
+  from pg_proc p
+  where p.oid in (select tgfoid from listed_trg) and p.pronamespace <> 'public'::regnamespace
   union all
   -- Views and materialized views
   select 'view', r.relname, pg_get_viewdef(r.oid, true)

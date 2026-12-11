@@ -10,21 +10,35 @@
 # checks the exact number of DIFF lines and that the expected object is named.
 #
 # Trigger cases (schema_comparison.sql trigger section):
-#   T1  custom trigger on auth.users, function in schema auth              -> 1 DIFF (trigger)
-#   T2  custom trigger on another Auth table (auth.identities), fn in auth -> 1 DIFF (trigger)
+#   T1  custom trigger on auth.users, function in schema auth              -> 2 DIFF (trigger + trigger_function)
+#   T2  custom trigger on another Auth table (auth.identities), fn in auth -> 2 DIFF (trigger + trigger_function)
 #   T3  custom trigger on storage.objects, function in public              -> 3 DIFF (trigger, plus the
 #       new function and its privileges)
 #   T4  Storage-service trigger: storage table owned by supabase_storage_admin, function in schema
 #       storage owned by supabase_storage_admin                            -> 0 DIFF (exempt)
-#   T5  trigger on storage.objects, function in schema storage but owned by supabase_admin -> 1 DIFF
+#   T5  trigger on storage.objects, function in schema storage but owned by supabase_admin -> 2 DIFF
 #   T6  trigger on storage.objects, function in schema storage owned by supabase_storage_admin, but
-#       on a storage table NOT owned by supabase_storage_admin            -> 1 DIFF
+#       on a storage table NOT owned by supabase_storage_admin            -> 2 DIFF (+ trigger_function)
 #   T7  internal triggers: adding a foreign key on an existing column creates internal triggers;
 #       only the constraint may differ                                     -> 1 DIFF (constraint)
 #       and the baseline report lists no internal trigger although the database has some
 #   T8  existing trigger on auth.users disabled                            -> 1 DIFF (enabled state)
 #   T9  existing trigger on auth.users dropped                             -> 1 DIFF (only in baseline)
 #   T10 existing public trigger redefined (BEFORE UPDATE -> BEFORE INSERT OR UPDATE) -> 1 DIFF
+# Trigger-function cases (two reports in ONE rolled-back transaction: after a setup, then after a change):
+#   U1  custom trigger on auth.users, function in auth: function BODY changes      -> 1 DIFF (trigger_function)
+#   U2  custom trigger on storage.objects, function in storage (not the Storage service's): body changes -> 1 DIFF
+#   U3  the same two triggers and functions, nothing changed                         -> 0 DIFF
+#   U4  setup only, compared with the baseline: both triggers AND both functions listed -> 4 DIFF
+#   U5  auth trigger function made SECURITY DEFINER                                 -> 1 DIFF
+#   U6  auth trigger function owner changed                                         -> 1 DIFF
+#   U7  auth trigger function EXECUTE revoked from PUBLIC                           -> 1 DIFF
+#   U8  auth trigger function gets SET search_path                                  -> 1 DIFF
+#   U9  public function called by the auth.users trigger (handle_new_user) changes  -> 1 DIFF (function)
+# Platform-managed functions:
+#   P1  the Storage service's own trigger function (exempt trigger) changes body    -> 0 DIFF
+#   P2  an Auth service function not called by any listed trigger (auth.uid) changes -> 0 DIFF
+#   P3  the baseline lists no trigger_function and no auth./storage. function       -> 0 rows
 # Same-database cases:
 #   S0  two reports of the unchanged database (as supabase_admin and as postgres) -> 0 DIFF
 # Regression cases (the earlier detection test, now one change per case):
@@ -74,6 +88,33 @@ check() {  # check <case> <description> <expected DIFF count> <change SQL> [text
   grep '^DIFF' "$work/$c.diff" | cut -c1-160 | sed 's/^/        /'
   RESULTS+=("$c|$what|$want DIFF|$n DIFF|$st")
 }
+# rep2 <setup SQL> <change SQL>: two reports from one transaction (after setup; after setup+change).
+rep2() {
+  { echo "begin;"; echo '\o /dev/null'; printf '%s\n' "$1"; echo "reset role;"; echo '\o'
+    echo "set search_path = '';"; cat "$report_sql"; echo; echo "reset search_path;"
+    echo '\echo ===SPLIT==='; echo '\o /dev/null'; printf '%s\n' "$2"; echo "reset role;"; echo '\o'
+    echo "set search_path = '';"; cat "$report_sql"; echo; echo "rollback;"; } \
+  | docker exec -i "$N-db" psql -X -q -tA -F $'\t' -v ON_ERROR_STOP=1 -U supabase_admin -d postgres
+}
+check2() {  # check2 <case> <description> <expected DIFF count> <setup SQL> <change SQL> [text the diff must contain ...]
+  local c="$1" what="$2" want="$3" setup="$4" sql="$5"; shift 5
+  local ok=1 n
+  if ! rep2 "$setup" "$sql" > "$work/$c.both" 2> "$work/$c.err"; then
+    fail=$((fail+1)); echo "$c  TEST FAILED  (setup, change or report failed: $(head -1 "$work/$c.err"))"
+    RESULTS+=("$c|$what|$want DIFF|error|TEST FAILED"); return
+  fi
+  awk '/^===SPLIT===$/{exit} {print}' "$work/$c.both" > "$work/$c.a.tsv"
+  awk 'f{print} /^===SPLIT===$/{f=1}' "$work/$c.both" > "$work/$c.b.tsv"
+  [[ -s "$work/$c.a.tsv" && -s "$work/$c.b.tsv" ]] || ok=0
+  "$cmp" "$work/$c.a.tsv" "$work/$c.b.tsv" > "$work/$c.diff"
+  n="$(grep -c '^DIFF' "$work/$c.diff")"
+  [[ "$n" == "$want" ]] || ok=0
+  for m in "$@"; do grep -qF -- "$m" "$work/$c.diff" || ok=0; done
+  if [[ $ok -eq 1 ]]; then pass=$((pass+1)); st=PASS; else fail=$((fail+1)); st="TEST FAILED"; fi
+  printf '%-4s %-11s expected %s DIFF, got %s  %s\n' "$c" "$st" "$want" "$n" "$what"
+  grep -A2 '^DIFF' "$work/$c.diff" | cut -c1-170 | sed 's/^/        /'
+  RESULTS+=("$c|$what|$want DIFF|$n DIFF|$st")
+}
 record() {  # record <case> <description> <expected> <actual> <ok 0|1>
   if [[ $5 -eq 1 ]]; then pass=$((pass+1)); st=PASS; else fail=$((fail+1)); st="TEST FAILED"; fi
   printf '%-4s %-11s %s: expected %s, got %s\n' "$1" "$st" "$2" "$3" "$4"; RESULTS+=("$1|$2|$3|$4|$st")
@@ -98,23 +139,23 @@ record S0 "same database, two reports (supabase_admin, postgres)" "0 DIFF" "$(ta
 echo "baseline: $(wc -l < "$work/base.tsv") objects, of which triggers:"; grep '^trigger' "$work/base.tsv" | cut -f2 | sed 's/^/        /'
 
 # --- trigger cases
-check T1 "custom trigger on auth.users, function in auth" 1 \
+check T1 "custom trigger on auth.users, function in auth" 2 \
   "create function auth.t1_fn() returns trigger language plpgsql as 'begin return new; end'; create trigger t1_custom after insert on auth.users for each row execute function auth.t1_fn();" \
-  "only in B   trigger auth.users.t1_custom"
-check T2 "custom trigger on auth.identities, function in auth" 1 \
+  "only in B   trigger auth.users.t1_custom" "only in B   trigger_function auth.t1_fn()"
+check T2 "custom trigger on auth.identities, function in auth" 2 \
   "create function auth.t2_fn() returns trigger language plpgsql as 'begin return new; end'; create trigger t2_custom after insert on auth.identities for each row execute function auth.t2_fn();" \
-  "only in B   trigger auth.identities.t2_custom"
+  "only in B   trigger auth.identities.t2_custom" "only in B   trigger_function auth.t2_fn()"
 check T3 "custom trigger on storage.objects, function in public" 3 \
   "create function public.t3_fn() returns trigger language plpgsql as 'begin return new; end'; create trigger t3_custom before update on storage.objects for each row execute function public.t3_fn();" \
   "only in B   trigger storage.objects.t3_custom" "only in B   function t3_fn()"
 check T4 "Storage-service-shaped trigger on storage.objects (exempt)" 0 \
   "set role supabase_storage_admin; create function storage.t4_service_touch() returns trigger language plpgsql as 'begin return new; end'; create trigger t4_service_touch before update on storage.objects for each row execute function storage.t4_service_touch();"
-check T5 "trigger on storage.objects, function in storage owned by supabase_admin" 1 \
+check T5 "trigger on storage.objects, function in storage owned by supabase_admin" 2 \
   "create function storage.t5_fn() returns trigger language plpgsql as 'begin return new; end'; create trigger t5_custom before update on storage.objects for each row execute function storage.t5_fn();" \
-  "only in B   trigger storage.objects.t5_custom"
-check T6 "service-owned storage function, but on a storage table not owned by supabase_storage_admin" 1 \
+  "only in B   trigger storage.objects.t5_custom" "only in B   trigger_function storage.t5_fn()"
+check T6 "service-owned storage function, but on a storage table not owned by supabase_storage_admin" 2 \
   "create table storage.t6_extra (id int); set role supabase_storage_admin; create function storage.t6_fn() returns trigger language plpgsql as 'begin return new; end'; reset role; create trigger t6_custom before update on storage.t6_extra for each row execute function storage.t6_fn();" \
-  "only in B   trigger storage.t6_extra.t6_custom"
+  "only in B   trigger storage.t6_extra.t6_custom" "only in B   trigger_function storage.t6_fn()"
 check T7 "foreign key added (creates internal triggers): only the constraint differs" 1 \
   "alter table public.lessons add constraint t7_fk foreign key (module_id) references public.modules(id);" \
   "only in B   constraint lessons.t7_fk"
@@ -131,6 +172,42 @@ check T9 "existing trigger on auth.users dropped" 1 \
 check T10 "existing public trigger redefined" 1 \
   "drop trigger courses_set_updated_at on public.courses; create trigger courses_set_updated_at before insert or update on public.courses for each row execute function public.set_updated_at();" \
   "changed     trigger public.courses.courses_set_updated_at"
+
+# --- trigger-function cases
+FN_SETUP="create function auth.u_fn() returns trigger language plpgsql as 'begin return new; end';
+create trigger u_auth_custom after insert on auth.users for each row execute function auth.u_fn();
+create function storage.u_fn() returns trigger language plpgsql as 'begin return new; end';
+create trigger u_storage_custom before update on storage.objects for each row execute function storage.u_fn();"
+check2 U1 "auth trigger function body changed (trigger unchanged)" 1 "$FN_SETUP" \
+  "create or replace function auth.u_fn() returns trigger language plpgsql as 'begin new.raw_app_meta_data := new.raw_app_meta_data; return new; end';" \
+  "changed     trigger_function auth.u_fn()"
+check2 U2 "storage trigger function body changed (trigger unchanged)" 1 "$FN_SETUP" \
+  "create or replace function storage.u_fn() returns trigger language plpgsql as 'begin new.metadata := new.metadata; return new; end';" \
+  "changed     trigger_function storage.u_fn()"
+check2 U3 "same triggers and functions, nothing changed" 0 "$FN_SETUP" ""
+check U4 "setup vs baseline: triggers and their functions are listed" 4 "$FN_SETUP" \
+  "only in B   trigger auth.users.u_auth_custom" "only in B   trigger_function auth.u_fn()" \
+  "only in B   trigger storage.objects.u_storage_custom" "only in B   trigger_function storage.u_fn()"
+check2 U5 "auth trigger function made SECURITY DEFINER" 1 "$FN_SETUP" "alter function auth.u_fn() security definer;" \
+  "changed     trigger_function auth.u_fn()"
+check2 U6 "auth trigger function owner changed" 1 "$FN_SETUP" "alter function auth.u_fn() owner to postgres;" \
+  "changed     trigger_function auth.u_fn()"
+check2 U7 "auth trigger function EXECUTE revoked from PUBLIC" 1 "$FN_SETUP" "revoke execute on function auth.u_fn() from public;" \
+  "changed     trigger_function auth.u_fn()"
+check2 U8 "auth trigger function SET search_path added" 1 "$FN_SETUP" "alter function auth.u_fn() set search_path = '';" \
+  "changed     trigger_function auth.u_fn()"
+check U9 "public function called by the auth.users trigger changed" 1 \
+  "create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path = '' as 'begin return new; end';" \
+  "changed     function handle_new_user()"
+P1_SETUP="set role supabase_storage_admin;
+create function storage.p1_service_touch() returns trigger language plpgsql as 'begin return new; end';
+create trigger p1_service_touch before update on storage.objects for each row execute function storage.p1_service_touch();"
+check2 P1 "Storage service's own trigger function body changed" 0 "$P1_SETUP" \
+  "set role supabase_storage_admin; create or replace function storage.p1_service_touch() returns trigger language plpgsql as 'begin new.metadata := new.metadata; return new; end';"
+check P2 "Auth service function not called by a listed trigger (auth.uid) changed" 0 \
+  "create or replace function auth.uid() returns uuid language sql stable as \$\$ select null::uuid \$\$;"
+p3="$(awk -F'\t' '$1=="trigger_function" || ($1 ~ /^function/ && $2 ~ /^(auth|storage)\./)' "$work/base.tsv" | wc -l)"
+record P3 "baseline rows for trigger_function or auth./storage. functions" "0" "$p3" "$([[ "$p3" -eq 0 ]] && echo 1 || echo 0)"
 
 # --- regression cases (one change each)
 check G1 "index" 1 "create index g1_idx on public.courses (title);" "only in B   index g1_idx"
