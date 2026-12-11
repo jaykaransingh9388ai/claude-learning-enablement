@@ -10,8 +10,9 @@
 -- in the SQL Editor run `set search_path = '';` in the same query first). Otherwise names in
 -- definitions may or may not be schema-qualified depending on the session.
 --
--- Scope: everything in schema public, plus our customisations on Supabase-managed schemas
--- (triggers on auth.* and storage.* tables, RLS policies on storage.*), plus schema privileges
+-- Scope: everything in schema public, plus customisations on Supabase-managed schemas (every
+-- non-internal trigger on auth.* tables; every trigger on storage.* tables except the Storage
+-- service's own, see the trigger section; RLS policies on storage.*), plus schema privileges
 -- and installed extensions. It does NOT cover Supabase-managed objects in auth, storage, realtime,
 -- etc. (they are versioned by Supabase), roles and memberships (cluster-wide), Auth settings,
 -- API settings, or Storage files.
@@ -70,14 +71,28 @@ rows(category, object, definition) as (
   select 'index', i.relname, pg_get_indexdef(i.oid)
   from pg_index x join pg_class i on i.oid = x.indexrelid join pub_rel r on r.oid = x.indrelid
   union all
-  -- Triggers on public tables, and OUR triggers on auth/storage tables
+  -- Triggers. Internal triggers (tgisinternal: those PostgreSQL creates for foreign keys and other
+  -- constraints) are never listed; the constraints themselves are listed under "constraint".
+  --   public tables:  every trigger.
+  --   auth tables:    every trigger, whatever schema its function is in. The Auth service creates no
+  --                   triggers on its tables, so anything here is someone's customisation.
+  --   storage tables: every trigger EXCEPT the Storage service's own. A trigger counts as the Storage
+  --                   service's own only when ALL of these hold: the table is owned by
+  --                   supabase_storage_admin, the trigger function is in schema storage, and that
+  --                   function is owned by supabase_storage_admin (the role the service runs its
+  --                   migrations as). Any other trigger on a storage table is listed. Being in the
+  --                   storage or auth schema is never, on its own, a reason to leave a trigger out.
+  -- The same exemption is used by scripts/sql/restore_target_preflight.sql.
   select 'trigger', n.nspname || '.' || c.relname || '.' || t.tgname,
          pg_get_triggerdef(t.oid) || ' [enabled=' || t.tgenabled::text || ']'
   from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
   join pg_proc p on p.oid = t.tgfoid
   where not t.tgisinternal
-    and (n.nspname = 'public'
-         or (n.nspname in ('auth', 'storage') and p.pronamespace not in ('auth'::regnamespace, 'storage'::regnamespace)))
+    and (n.nspname in ('public', 'auth')
+         or (n.nspname = 'storage'
+             and not (c.relowner = to_regrole('supabase_storage_admin')
+                      and p.pronamespace = 'storage'::regnamespace
+                      and p.proowner = to_regrole('supabase_storage_admin'))))
   union all
   -- Views and materialized views
   select 'view', r.relname, pg_get_viewdef(r.oid, true)

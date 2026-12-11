@@ -82,11 +82,11 @@ where n.nspname in ('auth', 'storage') and not tg.tgisinternal
   -- to a fresh stack. Everything else (any trigger on an auth table, or any other trigger on a
   -- storage table) is reported.
   and not (n.nspname = 'storage'
-           and c.relowner = 'supabase_storage_admin'::regrole
+           and c.relowner = to_regrole('supabase_storage_admin')
            and exists (select 1 from pg_proc f
                        where f.oid = tg.tgfoid
                          and f.pronamespace = 'storage'::regnamespace
-                         and f.proowner = 'supabase_storage_admin'::regrole))
+                         and f.proowner = to_regrole('supabase_storage_admin')))
 
 union all
 select 'policy', format('%I.%I: %I', n.nspname, c.relname, po.polname), 'row-level security policy'
