@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Claude Learning Hub: throwaway LOCAL Supabase database + Auth server for backup/restore and guard
 # tests, from the official images (supabase/postgres and supabase/gotrue). Everything binds to
-# 127.0.0.1 and uses test-only passwords. Use it when `supabase start` is not available; otherwise
-# `supabase start` gives a fuller stack (REST, Storage, Studio).
+# 127.0.0.1. Use it when `supabase start` is not available; otherwise `supabase start` gives a fuller
+# stack (REST, Storage, Studio).
+# Credentials are throwaway and generated per stack: the database password (all roles) and the JWT
+# secret are random unless CLH_LOCAL_DB_PASSWORD / CLH_LOCAL_JWT_SECRET are set (letters and digits,
+# at least 16 / 32 characters). The connection string, password included, is printed by `up`.
 #
 # Usage:
 #   scripts/tests/local-supabase-stack.sh up   <name> <db-port> <auth-port> [--emulate-storage]
@@ -12,8 +15,11 @@
 set -euo pipefail
 PG_IMAGE="${PG_IMAGE:-supabase/postgres:17.12.0.006}"
 AUTH_IMAGE="${AUTH_IMAGE:-supabase/gotrue:v2.199.0}"
-PW=localtestpw
-JWT=local-test-jwt-secret-with-at-least-32-characters
+rand() { python3 -I -c 'import secrets, string, sys; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }
+PW="${CLH_LOCAL_DB_PASSWORD:-$(rand 24)}"
+JWT="${CLH_LOCAL_JWT_SECRET:-$(rand 48)}"
+[[ "$PW" =~ ^[A-Za-z0-9]{16,}$ ]] || { echo "CLH_LOCAL_DB_PASSWORD: letters and digits only, at least 16" >&2; exit 2; }
+[[ "$JWT" =~ ^[A-Za-z0-9]{32,}$ ]] || { echo "CLH_LOCAL_JWT_SECRET: letters and digits only, at least 32" >&2; exit 2; }
 cmd="${1:-}"; n="${2:-}"
 [[ -n "$cmd" && "$n" =~ ^[a-z0-9-]+$ ]] || { sed -n '2,13p' "$0" >&2; exit 2; }
 if [[ "$cmd" == down ]]; then

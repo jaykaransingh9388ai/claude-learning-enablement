@@ -3,8 +3,15 @@
 # containers (scripts/tests/local-supabase-stack.sh). It never connects to a Supabase project.
 #
 # It builds a local source database (initial schema + Phase 2, 3 users signed up through the local
-# Auth server, an admin, course content, one Storage object row), takes real backups of it with
+# Auth server, course content, one Storage object row), takes real backups of it with
 # scripts/supabase-backup.sh, and restores each into a fresh local target.
+#
+# Test data and credentials: the users have reserved .test addresses (learner.N@clh-restore.test,
+# RFC 2606) and random passwords generated for this run and never printed or stored. The local
+# database password and JWT secret are also random per run. No real person's address and no
+# reusable credential is used. The fixture has NO administrator: Phase 2 only accepts the one
+# designated (real) address as admin, so a valid admin cannot be created under a .test address
+# without changing reviewed migration code. A7/A7b create their inconsistent admin states directly.
 #
 #   P0  untouched backup                                   -> must be DATABASE VERIFIED
 #   R1  restored tables cannot be read, and every table is marked as changed during the backup
@@ -14,8 +21,8 @@
 #   A2  source user without a profile                      -> must FAIL (rule A2)
 #   A3  source user without a role row                     -> must FAIL (rule A3)
 #   A4  profile and role row of a non-existent user        -> must FAIL (rules A4, A5)
-#   A7  admin allowlisted but its role row is 'learner'    -> must FAIL (rule A7)
-#   A7b role row 'admin' without an allowlist entry        -> must FAIL (rule A7)
+#   A7  a user allowlisted as admin but its role row is 'learner' -> must FAIL (rule A7)
+#   A7b a user whose role row is 'admin' without an allowlist entry -> must FAIL (rule A7)
 # Target-freshness cases: a good backup, but the local TARGET already holds something. Each must be
 # REFUSED before anything is restored (exit 4, no RESULT line, target left without public.profiles):
 #   F1 a row in auth.audit_log_entries         F6 an empty extra schema (clh_env)
@@ -31,9 +38,14 @@
 # checksums detect accidental damage, not deliberate edits, so section 3 must catch these itself.
 #
 # Files: every backup and every edited copy is written inside ONE new temporary folder made for this
-# run (mktemp -d, mode 700). Only that folder is deleted at the end (KEEP=1 keeps it). The repository's
-# backups/ folder is never read, written or deleted. The verifier output logs are kept in a separate
-# folder, printed at the end. Containers are named clh-rvtest-src-<run id>-* and
+# run (mktemp -d, mode 700), and the verifier outputs inside a second one (logs). The repository's
+# backups/ folder is never read, written or deleted. What is kept at the end is chosen with
+# CLH_TEST_RETAIN:
+#   failures  (default) delete the run folder; keep the logs only if a case failed (path printed)
+#   none      delete the run folder and the logs
+#   logs      delete the run folder; always keep the logs
+#   all       keep both (the run folder holds backups of the TEST database only)
+# Only the two folders this run created are ever deleted (their exact mktemp paths are checked). Containers are named clh-rvtest-src-<run id>-* and
 # clh-rvtest-tgt-<run id>-* (run id = process id + 8 random characters), on free local ports chosen
 # per run; only this run's containers are removed, so simultaneous runs do not interfere.
 #
@@ -45,6 +57,11 @@ here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"
 VERIFIER="${VERIFIER:-$root/scripts/supabase-restore-verify.sh}"
 METHOD="${METHOD:-cli}"
+RETAIN="${CLH_TEST_RETAIN:-failures}"
+[[ "$RETAIN" =~ ^(failures|none|logs|all)$ ]] || { echo "CLH_TEST_RETAIN must be failures, none, logs or all" >&2; exit 2; }
+rand() { python3 -I -c 'import secrets, string, sys; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }
+# Throwaway credentials for this run only (passed to local-supabase-stack.sh; never printed).
+export CLH_LOCAL_DB_PASSWORD="$(rand 24)" CLH_LOCAL_JWT_SECRET="$(rand 48)"
 # Per-run identity: unique container names and free local ports, so simultaneous runs cannot
 # collide with, or stop, each other's containers.
 RUN_ID="$$-$(LC_ALL=C tr -dc 'a-z0-9' < /dev/urandom | head -c 8)"
@@ -58,7 +75,7 @@ for _ in range(4):
 print(" ".join(str(s.getsockname()[1]) for s in socks))'
 }
 read -r SRC_PORT SRC_AUTH TGT_PORT TGT_AUTH <<<"$(free_ports)" || { echo "no free ports" >&2; exit 1; }
-PW=localtestpw
+PW="$CLH_LOCAL_DB_PASSWORD"
 SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
 cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10)
@@ -66,13 +83,22 @@ SRCN="clh-rvtest-src-$RUN_ID"; TGTN="clh-rvtest-tgt-$RUN_ID"
 run="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test.XXXXXXXX")" || exit 1
 log="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test-logs.XXXXXXXX")" || exit 1
 mkdir -m 700 "$run/backups"
+pass=0; fail=0; finished=0
 cleanup() {
   "$stack" down "$TGTN" >/dev/null 2>&1; "$stack" down "$SRCN" >/dev/null 2>&1
-  # Remove only the folder this run created (checked against the exact path mktemp returned).
-  if [[ "${KEEP:-0}" != 1 && -d "$run" && "$run" == "${TMPDIR:-/tmp}"/clh-restore-test.* ]]; then rm -rf -- "$run"; fi
+  # Remove only the folders this run created (checked against the exact paths mktemp returned).
+  if [[ "$RETAIN" != all && -d "$run" && "$run" == "${TMPDIR:-/tmp}"/clh-restore-test.* ]]; then rm -rf -- "$run"; fi
+  local keep_logs=0
+  case "$RETAIN" in
+    logs|all) keep_logs=1 ;;
+    failures) [[ $fail -eq 0 && $finished -eq 1 ]] || keep_logs=1 ;;
+  esac
+  if [[ $keep_logs -eq 0 && -d "$log" && "$log" == "${TMPDIR:-/tmp}"/clh-restore-test-logs.* ]]; then rm -rf -- "$log"
+  elif [[ -d "$log" ]]; then echo "verifier outputs kept in $log (CLH_TEST_RETAIN=$RETAIN)"; fi
+  [[ "$RETAIN" == all && -d "$run" ]] && echo "run folder kept in $run (CLH_TEST_RETAIN=all)"
+  return 0
 }
 trap cleanup EXIT
-pass=0; fail=0
 declare -a RESULTS
 # Every change to the source must succeed and be checked, or the test stops (a setup step that silently
 # failed would test an unchanged backup and prove nothing).
@@ -86,13 +112,12 @@ setup_source() {
   "$stack" down "$SRCN" >/dev/null; timeout 300 "$stack" up "$SRCN" $SRC_PORT $SRC_AUTH --emulate-storage >/dev/null || exit 1
   psql "$SRC" -q -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612100001_initial_schema.sql \
     -f supabase/migrations/202612110001_phase2_security_hardening.sql >/dev/null 2>&1 || { echo "migrations failed"; exit 1; }
-  for u in "jaykaransingh9388@gmail.com|Admin-Pass-123" "learner.one@example.com|Learner-Pass-1" "learner.two@example.com|Learner-Pass-2"; do
-    IFS='|' read -r e p <<<"$u"
+  for e in learner.one@clh-restore.test learner.two@clh-restore.test learner.three@clh-restore.test; do
+    # A random password per user, used once for sign-up and then discarded.
     curl -sf -X POST "http://127.0.0.1:$SRC_AUTH/signup" -H 'Content-Type: application/json' \
-      -d "{\"email\":\"$e\",\"password\":\"$p\"}" >/dev/null || { echo "signup failed"; exit 1; }
+      -d "{\"email\":\"$e\",\"password\":\"$(rand 24)\"}" >/dev/null || { echo "signup failed"; exit 1; }
   done
   psql "$SRC" -q -X -v ON_ERROR_STOP=1 >/dev/null <<'SQL' || { echo "seed failed"; exit 1; }
-select public.bootstrap_admin((select id from auth.users where email = 'jaykaransingh9388@gmail.com'));
 insert into public.courses (id, slug, title, status) values ('11111111-0000-4000-8000-000000000001', 'basics', 'Basics', 'published');
 insert into public.modules (id, course_id, slug, title, sort_order, status) values ('22222222-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', 'm1', 'Module 1', 1, 'published');
 insert into public.lessons (module_id, slug, title, sort_order, status) values ('22222222-0000-4000-8000-000000000001', 'l1', 'Lesson 1', 1, 'published');
@@ -198,15 +223,15 @@ for c in "${cases[@]}"; do
       case "$c" in R1) tamper_manifest "$d" 1 1 ;; R2) tamper_manifest "$d" 1 0 ;; R3) tamper_manifest "$d" 0 1 ;; esac
       case "$c" in R3) m="no table could be asserted" ;; *) m="FAIL: could not read the restored tables" ;; esac
       verify "$c" "$d" FAIL "$m" ;;
-    A2) admin_sql -c "delete from public.profiles where id = (select id from auth.users where email = 'learner.two@example.com')"
+    A2) admin_sql -c "delete from public.profiles where id = (select id from auth.users where email = 'learner.two@clh-restore.test')"
         expect_src A2 "select count(*) = 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id)"
         d="$(backup t-a2)" || { echo "SETUP FAILED: backup t-a2" >&2; exit 1; }
-        admin_sql -c "insert into public.profiles (id) select id from auth.users where email = 'learner.two@example.com'"
+        admin_sql -c "insert into public.profiles (id) select id from auth.users where email = 'learner.two@clh-restore.test'"
         verify A2 "$d" FAIL "FAIL: A2: 1 users have no profile" ;;
-    A3) admin_sql -c "delete from public.user_roles where user_id = (select id from auth.users where email = 'learner.two@example.com')"
+    A3) admin_sql -c "delete from public.user_roles where user_id = (select id from auth.users where email = 'learner.two@clh-restore.test')"
         expect_src A3 "select count(*) = 1 from auth.users u where not exists (select 1 from public.user_roles r where r.user_id = u.id)"
         d="$(backup t-a3)" || { echo "SETUP FAILED: backup t-a3" >&2; exit 1; }
-        admin_sql -c "insert into public.user_roles (user_id, role) select id, 'learner' from auth.users where email = 'learner.two@example.com'"
+        admin_sql -c "insert into public.user_roles (user_id, role) select id, 'learner' from auth.users where email = 'learner.two@clh-restore.test'"
         verify A3 "$d" FAIL "FAIL: A3: 1 users have no role" ;;
     A4) admin_sql <<'SQL'
 set session_replication_role = replica;
@@ -217,16 +242,16 @@ SQL
         d="$(backup t-a4)" || { echo "SETUP FAILED: backup t-a4" >&2; exit 1; }
         admin_sql -c "delete from public.user_roles where user_id = '99999999-0000-4000-8000-000000000009'; delete from public.profiles where id = '99999999-0000-4000-8000-000000000009'"
         verify A4 "$d" FAIL "FAIL: A4: 1 profiles belong to no user" ;;
-    A7) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where role = 'admin'"
-        expect_src A7 "select count(*) = 0 from public.user_roles where role = 'admin'"
+    A7) admin_sql -c "set session_replication_role = replica; insert into public.admin_allowlist (user_id, granted_by) select id, 'test A7' from auth.users where email = 'learner.one@clh-restore.test'"
+        expect_src A7 "select (select count(*) from public.admin_allowlist) = 1 and (select count(*) from public.user_roles where role = 'admin') = 0"
         d="$(backup t-a7)" || { echo "SETUP FAILED: backup t-a7" >&2; exit 1; }
-        admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
+        admin_sql -c "set session_replication_role = replica; delete from public.admin_allowlist"
         verify A7 "$d" FAIL "FAIL: A7: 1 mismatches" ;;
-    A7b) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select user_id from public.admin_allowlist); update public.user_roles set role = 'admin' where user_id = (select id from auth.users where email = 'learner.one@example.com')"
-        expect_src A7b "select (select u.email from public.user_roles r join auth.users u on u.id = r.user_id where r.role = 'admin') = 'learner.one@example.com'"
+    A7b) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select id from auth.users where email = 'learner.one@clh-restore.test')"
+        expect_src A7b "select (select u.email from public.user_roles r join auth.users u on u.id = r.user_id where r.role = 'admin') = 'learner.one@clh-restore.test' and not exists (select 1 from public.admin_allowlist)"
         d="$(backup t-a7b)" || { echo "SETUP FAILED: backup t-a7b" >&2; exit 1; }
-        admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
-        verify A7b "$d" FAIL "FAIL: A7: 2 mismatches" ;;
+        admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@clh-restore.test')"
+        verify A7b "$d" FAIL "FAIL: A7: 1 mismatches" ;;
     F0) verify F0 "$base" "DATABASE VERIFIED" "target is fresh" \
           "set role supabase_storage_admin; create function storage.service_like_touch() returns trigger language plpgsql as 'begin return new; end'; create trigger service_like_touch before update on storage.objects for each row execute function storage.service_like_touch()" ;;
     F[1-9]|F10) verify_refused "$c" "$base" ;;
@@ -235,5 +260,6 @@ SQL
 done
 echo; echo "case | expected | actual RESULT | exit | section 3 | test"
 for r in "${RESULTS[@]}"; do echo "$r" | sed 's/|/ | /g'; done
-echo; echo "$pass passed, $fail failed (verifier outputs kept in $log)"
+echo; echo "$pass passed, $fail failed"
+finished=1
 [[ $fail -eq 0 ]]

@@ -243,7 +243,7 @@ if [[ -n "$auth_url" ]]; then
     else note "sign-in as $login_email: FAIL"; R[5]=FAIL; fi
   fi
   if [[ $signup_test -eq 1 ]]; then
-    e="restore-check-$(date +%s)@example.com"
+    e="restore-check-$(date +%s)@clh-restore.test"   # reserved .test domain (RFC 2606)
     body="$(python3 -c 'import json,sys,secrets; print(json.dumps({"email":sys.argv[1],"password":secrets.token_urlsafe(16)}))' "$e")"
     curl -s -X POST "$auth_url/signup" "${hdr[@]}" -d "$body" > /dev/null
     made="$(T -c "select count(*) from auth.users u join public.profiles p on p.id = u.id join public.user_roles r on r.user_id = u.id and r.role = 'learner' where u.email = '$e'")"

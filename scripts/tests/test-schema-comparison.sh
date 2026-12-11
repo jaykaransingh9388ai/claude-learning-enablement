@@ -47,6 +47,10 @@
 #   G7 table grant   G8 public trigger   G9 RLS disabled   G10 CREATE on schema public
 #   RB  Phase 2 applied and rolled back vs the database before Phase 2       -> 0 DIFF
 #
+# Credentials: the local database password and JWT secret are random for each run. No users or real
+# addresses are created.
+# Retention (CLH_TEST_RETAIN): failures (default) deletes the run folder unless a case failed; none
+# always deletes it; all always keeps it (path printed). Only the folder this run created is deleted.
 # Usage: scripts/tests/test-schema-comparison.sh   (needs Docker, psql, python3)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
@@ -59,11 +63,22 @@ import socket
 s = [socket.socket() for _ in range(2)]
 [x.bind(("127.0.0.1", 0)) for x in s]
 print(" ".join(str(x.getsockname()[1]) for x in s))')"
-N="clh-sctest-$RUN_ID"; URL="postgresql://postgres:localtestpw@127.0.0.1:$DB_PORT/postgres"
+RETAIN="${CLH_TEST_RETAIN:-failures}"
+[[ "$RETAIN" =~ ^(failures|none|all)$ ]] || { echo "CLH_TEST_RETAIN must be failures, none or all" >&2; exit 2; }
+rand() { python3 -I -c 'import secrets, string, sys; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }
+export CLH_LOCAL_DB_PASSWORD="$(rand 24)" CLH_LOCAL_JWT_SECRET="$(rand 48)"
+N="clh-sctest-$RUN_ID"; URL="postgresql://postgres:$CLH_LOCAL_DB_PASSWORD@127.0.0.1:$DB_PORT/postgres"
 work="$(mktemp -d "${TMPDIR:-/tmp}/clh-schema-test.XXXXXXXX")" || exit 1
-cleanup() { "$stack" down "$N" >/dev/null 2>&1; [[ "${KEEP:-0}" == 1 || "$work" != "${TMPDIR:-/tmp}"/clh-schema-test.* ]] || rm -rf -- "$work"; }
+pass=0; fail=0; finished=0; declare -a RESULTS
+cleanup() {
+  "$stack" down "$N" >/dev/null 2>&1
+  local keep=0
+  case "$RETAIN" in all) keep=1 ;; failures) [[ $fail -eq 0 && $finished -eq 1 ]] || keep=1 ;; esac
+  if [[ $keep -eq 0 && -d "$work" && "$work" == "${TMPDIR:-/tmp}"/clh-schema-test.* ]]; then rm -rf -- "$work"
+  elif [[ -d "$work" ]]; then echo "reports and diffs kept in $work (CLH_TEST_RETAIN=$RETAIN)"; fi
+  return 0
+}
 trap cleanup EXIT
-pass=0; fail=0; declare -a RESULTS
 
 admin() { docker exec -i "$N-db" psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@"; }
 # rep <change SQL>: the report, taken inside a transaction that first applies the change, then rolled back.
@@ -224,4 +239,5 @@ check G10 "CREATE on schema public" 1 "grant create on schema public to anon;" "
 echo; echo "case | what | expected | actual | test"
 for r in "${RESULTS[@]}"; do echo "$r" | sed 's/|/ | /g'; done
 echo; echo "$pass passed, $fail failed"
+finished=1
 [[ $fail -eq 0 ]]
