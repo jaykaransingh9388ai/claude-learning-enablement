@@ -5,6 +5,7 @@
 -- No output means the target looks like a freshly started local Supabase stack.
 --
 -- What a fresh stack may contain, and is therefore NOT reported:
+--   * the Storage service's own triggers on storage tables (see "trigger" below);
 --   * Supabase's own schemas (same list as scripts/sql/backup_manifest.sql) and their contents;
 --   * rows in auth.schema_migrations and storage.migrations (written by the Auth and Storage services);
 --   * objects that belong to an extension;
@@ -13,8 +14,10 @@
 --   rows        any row in a table of public, auth, storage, or any other non-platform schema
 --   schema      any non-platform schema other than public, auth and storage (e.g. a leftover clh_env)
 --   public      any relation, function or type in public (not just tables)
---   trigger     any non-internal trigger on an auth or storage table (the backup's own triggers are
---               replayed onto auth.users; an extra one would survive the restore)
+--   trigger     any non-internal trigger on an auth table, and any on a storage table other than the
+--               Storage service's own (function in schema storage owned by supabase_storage_admin).
+--               The backup's own triggers are replayed onto auth.users; an extra one would survive
+--               the restore and is NOT caught by the schema comparison if its function is in auth.
 --   policy      any row-level security policy on an auth or storage table
 --   role        any role that is not one of Supabase's own (roles.sql would collide with it)
 with platform(nsp) as (
@@ -74,6 +77,16 @@ from pg_trigger tg
 join pg_class c on c.oid = tg.tgrelid
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname in ('auth', 'storage') and not tg.tgisinternal
+  -- The Storage service creates its own triggers on its tables (e.g. updated_at maintenance): a
+  -- function in schema storage owned by supabase_storage_admin, on a table owned by it. Those belong
+  -- to a fresh stack. Everything else (any trigger on an auth table, or any other trigger on a
+  -- storage table) is reported.
+  and not (n.nspname = 'storage'
+           and c.relowner = 'supabase_storage_admin'::regrole
+           and exists (select 1 from pg_proc f
+                       where f.oid = tg.tgfoid
+                         and f.pronamespace = 'storage'::regnamespace
+                         and f.proowner = 'supabase_storage_admin'::regrole))
 
 union all
 select 'policy', format('%I.%I: %I', n.nspname, c.relname, po.polname), 'row-level security policy'

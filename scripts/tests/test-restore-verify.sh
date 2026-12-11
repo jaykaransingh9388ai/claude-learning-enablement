@@ -22,7 +22,11 @@
 #   F2 a row in auth.identities (no user)      F7 an extra trigger on auth.users
 #   F3 a row in storage.buckets                F8 a policy on storage.objects
 #   F4 a function in public (no tables)        F9 a custom role
-#   F5 an enum type in public (no tables)
+#   F5 an enum type in public (no tables)     F10 a trigger on storage.objects whose function is in
+#                                                  schema storage but NOT owned by supabase_storage_admin
+# And one target that must still be ACCEPTED (and the restore VERIFIED):
+#   F0 a trigger shaped like the Storage service's own (function in schema storage, owned by
+#      supabase_storage_admin, on storage.objects), as a real `supabase start` stack has
 # R1-R3 edit the manifests and then regenerate SHA256SUMS, as someone who edits the files would:
 # checksums detect accidental damage, not deliberate edits, so section 3 must catch these itself.
 #
@@ -57,7 +61,7 @@ read -r SRC_PORT SRC_AUTH TGT_PORT TGT_AUTH <<<"$(free_ports)" || { echo "no fre
 PW=localtestpw
 SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
-cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b F1 F2 F3 F4 F5 F6 F7 F8 F9)
+cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b F0 F1 F2 F3 F4 F5 F6 F7 F8 F9 F10)
 SRCN="clh-rvtest-src-$RUN_ID"; TGTN="clh-rvtest-tgt-$RUN_ID"
 run="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test.XXXXXXXX")" || exit 1
 log="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test-logs.XXXXXXXX")" || exit 1
@@ -117,6 +121,7 @@ FSQL[F6]="create schema clh_env"; FMUST[F6]="schema  clh_env  non-platform schem
 FSQL[F7]="create function auth.leftover_trg() returns trigger language plpgsql as 'begin return new; end'; create trigger leftover_trigger after insert on auth.users for each row execute function auth.leftover_trg()"; FMUST[F7]="trigger  auth.users: leftover_trigger"
 FSQL[F8]="create policy leftover_policy on storage.objects for select using (true)"; FMUST[F8]="policy  storage.objects: leftover_policy"
 FSQL[F9]="create role leftover_role"; FMUST[F9]="role  leftover_role  not a Supabase role"
+FSQL[F10]="create function storage.leftover_touch() returns trigger language plpgsql as 'begin return new; end'; create trigger leftover_touch before update on storage.objects for each row execute function storage.leftover_touch()"; FMUST[F10]="trigger  storage.objects: leftover_touch"
 
 verify_refused() {  # verify_refused <case> <backup dir>
   local c="$1" d="$2"
@@ -165,9 +170,10 @@ PY
   resum "$1"
 }
 
-verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that must appear]
-  local c="$1" d="$2" want="$3" must="${4:-}"
+verify() {  # verify <case> <dir> <expected RESULT prefix> [line that must appear] [SQL run in the target first]
+  local c="$1" d="$2" want="$3" must="${4:-}" pre="${5:-}"
   "$stack" down "$TGTN" >/dev/null; timeout 300 "$stack" up "$TGTN" $TGT_PORT $TGT_AUTH --emulate-storage >/dev/null || exit 1
+  if [[ -n "$pre" ]]; then docker exec -i "$TGTN-db" psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "$pre" >/dev/null || { echo "SETUP FAILED: target $c" >&2; exit 1; }; fi
   "$VERIFIER" "$d" --target-url "$TGT" > "$log/$c.out" 2>&1; rc=$?
   local got s3; got="$(grep -m1 '^RESULT:' "$log/$c.out")"; s3="$(awk '/^3\./{f=1} f&&/=> /{print $2; exit}' "$log/$c.out")"
   local ok=1
@@ -221,7 +227,9 @@ SQL
         d="$(backup t-a7b)" || { echo "SETUP FAILED: backup t-a7b" >&2; exit 1; }
         admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
         verify A7b "$d" FAIL "FAIL: A7: 2 mismatches" ;;
-    F[1-9]) verify_refused "$c" "$base" ;;
+    F0) verify F0 "$base" "DATABASE VERIFIED" "target is fresh" \
+          "set role supabase_storage_admin; create function storage.service_like_touch() returns trigger language plpgsql as 'begin return new; end'; create trigger service_like_touch before update on storage.objects for each row execute function storage.service_like_touch()" ;;
+    F[1-9]|F10) verify_refused "$c" "$base" ;;
     *) echo "unknown case $c"; fail=$((fail+1)) ;;
   esac
 done
