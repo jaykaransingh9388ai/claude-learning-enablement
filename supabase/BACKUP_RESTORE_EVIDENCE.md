@@ -334,6 +334,92 @@ All 20 cases passed:
   schema, so a restore check of such a backup fails, by design: the backup can't recreate that
   trigger.
 
+## 2d. Schema comparison: functions called by auth/storage triggers (commit `208f5b2`)
+
+**The gap.**
+- A `trigger` line only names the function it calls.
+- Functions in `public` already had full lines (`function`, `function_privilege`).
+- A custom trigger on an auth or storage table whose function lives **outside** `public` (e.g. in
+  `auth` or `storage`) could have that function's body, security or owner changed with **no
+  difference reported**.
+
+**The change.** A new category, `trigger_function`, gives one line per function that a **listed**
+trigger calls and that lives outside `public`. Each line holds:
+- the MD5 of the full definition (`pg_get_functiondef`), so body, language, arguments and return type
+  are covered;
+- `security_definer`, volatility and `config` (e.g. `search_path`);
+- the owner;
+- the EXECUTE privileges (sorted).
+
+**Scope:**
+- Functions are taken only from the triggers the report already lists, through a shared `listed_trg`
+  CTE, so the rules can't drift apart.
+- Not listed:
+  - functions in `public` (covered already);
+  - Supabase's own Auth functions such as `auth.uid()` (no listed trigger calls them);
+  - the Storage service's own trigger functions (their triggers are exempt).
+
+### Results
+
+**Two-step method.** Cases U1–U3 and U5–U8 run in **one transaction**:
+1. set up the custom triggers and functions;
+2. take report A;
+3. apply the change;
+4. take report B;
+5. roll back.
+
+Every other case makes one change inside its own transaction and rolls back.
+
+| Case | What was changed | Expected | Current SQL | Previous SQL (`2ef9dab`) |
+|---|---|---|---|---|
+| U1 | Body of `auth.u_fn()` (called by a custom trigger on `auth.users`); trigger unchanged | 1 | 1 | **0, missed** |
+| U2 | Body of `storage.u_fn()` (custom trigger on `storage.objects`); trigger unchanged | 1 | 1 | **0, missed** |
+| U3 | Same triggers and functions, nothing changed | 0 | 0 | 0 |
+| U4 | Setup vs baseline: both triggers **and** both functions listed | 4 | 4 | **2** (triggers only) |
+| U5 | `auth.u_fn()` made SECURITY DEFINER | 1 | 1 | **0, missed** |
+| U6 | `auth.u_fn()` owner changed | 1 | 1 | **0, missed** |
+| U7 | EXECUTE on `auth.u_fn()` revoked from PUBLIC | 1 | 1 | **0, missed** |
+| U8 | `auth.u_fn()` gets `SET search_path = ''` | 1 | 1 | **0, missed** |
+| U9 | `public.handle_new_user()` (called by the `auth.users` trigger) changed | 1 (`function`) | 1 | 1 |
+| P1 | Storage service's own trigger function body changed | 0 (excluded) | 0 | 0 |
+| P2 | `auth.uid()` (Supabase's, not called by a listed trigger) changed | 0 (excluded) | 0 | 0 |
+| P3 | Baseline rows for `trigger_function` or any auth./storage. function | 0 | 0 | 0 |
+| T1, T2, T5, T6 | New custom trigger with its function in auth or storage | 2 (trigger and its function) | 2 | 1 |
+| All other cases (RB, S0, T3, T4, T7, T7b, T8–T10, G1–G10) | As in section 2c | Unchanged | All pass | All pass |
+
+**Totals:**
+- **Current SQL:** 35 / 35 as expected.
+- **Previous SQL:** 24 / 35. The 11 misses are U1, U2, U4–U8 and T1, T2, T5, T6. Each misses
+  exactly the new `trigger_function` lines.
+
+**T1, T2, T5 and T6 now expect 2 differences instead of 1.** The extra line is the new function's
+own `trigger_function` record, which those cases now also require by name. The checks are stricter,
+not looser.
+
+**Rollback:**
+- Every case's statements run between `begin;` and `rollback;` in a single psql session with
+  `ON_ERROR_STOP`.
+- Later cases confirm it: the regression cases G1–G10 run after the trigger cases, and each still
+  shows exactly its own expected count. Any change left behind by an earlier case would have shown up
+  as an extra difference.
+- P3 shows the baseline has no custom trigger functions.
+
+**Restore-verifier regression** (run at the same time): 20 / 20 as expected.
+
+**Cleanup:**
+- no containers left (each run used its own uniquely named containers);
+- no `clh-schema-test.*` or `clh-restore-test.*` run folders;
+- `backups/` empty before and after.
+
+**Limitations:**
+- **Supabase's own functions** (e.g. `auth.uid()`) are deliberately not compared. They're managed
+  and versioned by Supabase, and two projects on different platform versions could legitimately
+  differ. A change to them in a project is therefore not reported.
+- **The Storage service exemption** has not been checked against the real Storage service image;
+  see section 2c.
+- **Functions that triggers call indirectly** (one function calling another) are covered only when
+  that other function is in `public`.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |
