@@ -420,6 +420,52 @@ not looser.
 - **Functions that triggers call indirectly** (one function calling another) are covered only when
   that other function is in `public`.
 
+## 2e. Test fixtures, credentials and retention (commit `101cf46`)
+
+**Changes:**
+- **Test users** in the restore test are `learner.one/two/three@clh-restore.test`, on the reserved
+  `.test` domain (RFC 2606).
+  - Each password is random (Python `secrets`), generated at sign-up and never printed or stored.
+  - The verifier's optional sign-up check also uses a `.test` address.
+- **No real address in the test code.** The fixture no longer uses the administrator's real address,
+  so it has no administrator.
+  - Phase 2 accepts only the one designated address as admin: `bootstrap_admin()` refuses any other
+    account, and check 16 of the verification query compares against that literal address. A valid
+    admin can't be created under a `.test` address without changing reviewed migration code, which
+    wasn't done.
+  - A7 creates its broken admin state directly: a `.test` user allowlisted while its role stays
+    `learner`.
+  - A7b also creates it directly: a `.test` user holding the `admin` role with no allowlist entry.
+- **Local stack credentials.** `local-supabase-stack.sh` generates a random database password (all
+  roles) and JWT secret for every stack, unless the caller passes its own. Both test scripts generate
+  them per run. The previous fixed values are gone.
+- **Retention.** `CLH_TEST_RETAIN` controls what a run keeps:
+
+| Value | Run folder (test backups) | Logs |
+|---|---|---|
+| `failures` (default) | Deleted | Kept only if a case failed (path printed) |
+| `none` | Deleted | Deleted |
+| `logs` (restore test only) | Deleted | Kept (path printed) |
+| `all` | Kept (path printed) | Kept |
+
+Any other value is refused with exit 2. Only the exact folders the run created (their `mktemp` paths)
+are ever deleted.
+
+**Results (local containers only, all three runs at the same time):**
+- **Restore-verifier test, default retention:** 20 / 20 as expected (P0 and F0 verified; R1–R3, A2–A4,
+  A7 and A7b fail; F1–F10 refused). No temporary folder was left.
+- **Schema-comparison test, default retention:** 35 / 35 as expected. No temporary folder was left.
+- **Restore test P0 with `CLH_TEST_RETAIN=logs`:** passed. The log folder was kept and its path
+  printed; it was then deleted by hand.
+- **`CLH_TEST_RETAIN=bogus`:** refused before anything started (exit 2).
+- **Cleanup:**
+  - no `/tmp/clh-*` folders before or after, apart from the one deliberately kept above;
+  - no containers left;
+  - `backups/` empty before and after.
+- **Address scan:** the kept logs contained no real or `example.com` address.
+- **Scope of the scan:** apart from deliberately malformed connection strings in the parser unit
+  tests, no test script contains a fixed password or personal address.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |
