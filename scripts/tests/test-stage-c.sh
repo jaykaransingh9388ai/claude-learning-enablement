@@ -26,6 +26,24 @@
 #   R5   rollback (one query)  -> success; schema report equals the C1-time report (0 DIFF); snapshot
 #        equals C1 apart from the timestamp; marker intact; check file still GUARD PASSED
 #   R6   initial-schema applied again after R5                            -> success; report equals C3 (0 DIFF)
+# Snapshot checks with scripts/check-stage-c-snapshots.py (the checker the plan offers for hosted exports):
+#   C1p  checker c1 on the C1 snapshot                                    -> OK, pgcrypto in extensions,
+#        default privileges = supabase-defaults
+#   C3p  checker c3 on C1 + C3                                            -> OK, permissions variant supabase-defaults
+#   G1   C3 state, TRUNCATE on courses revoked from anon (rolled back)    -> checker FAILS (missing grant)
+#   G2   C3 state, SELECT on profiles granted to PUBLIC (rolled back)     -> checker FAILS (unexpected grant)
+#   G3   C3 state, EXECUTE on handle_new_user revoked from anon (rolled back) -> checker FAILS (function grants)
+#   P1   C1 state, pgcrypto moved to schema public (rolled back)          -> checker c1 FAILS naming pgcrypto's schema
+#   P2   C1 state, pgcrypto dropped (rolled back)                         -> checker c1 FAILS: pgcrypto not installed
+#   P3   C1 snapshot converted to SQL Editor CSV format                   -> checker c1 OK (CSV input works)
+#   B1   Supabase default privileges for anon/authenticated removed (postgres, tables + functions), C1 again
+#                                                                         -> checker c1 OK, variant explicit-only
+#   B2   initial schema applied in that variant, C3 again                 -> checker c3 OK, variant explicit-only
+#        (exactly the migration's explicit grants; trigger functions PUBLIC only)
+#   B3   variant explicit-only, INSERT on courses granted to anon (rolled back) -> checker FAILS (unexpected grant)
+#   B4   mixed defaults: table defaults back but function defaults absent (rolled back) -> checker FAILS
+#        (default privileges are neither documented variant)
+#   B5   C1 from the supabase-defaults run with C3 from the explicit-only run -> checker FAILS (variant mismatch)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"; cmp_sh="$root/scripts/compare-schema-reports.sh"
@@ -67,6 +85,22 @@ snap() { psql "$1" -X -qAt -F '|' -v ON_ERROR_STOP=1 -f "$root/supabase/reports/
 srep() { PGOPTIONS="-c search_path=" psql "$1" -X -q -tA -F $'\t' -v ON_ERROR_STOP=1 -f "$root/supabase/reports/schema_comparison.sql" >"$2"; }
 row()  { grep "^[0-9]*|$2|" "$1" | cut -d'|' -f3-; }
 same_schema() { "$cmp_sh" "$1" "$2" >"$3" 2>&1; }
+chk="$root/scripts/check-stage-c-snapshots.py"
+# snapt <stack> <out> <change>: as supabase_admin, BEGIN; <change>; SET LOCAL ROLE postgres; snapshot; ROLLBACK
+snapt() { docker exec -i "$1-db" psql -X -qAt -F '|' -v ON_ERROR_STOP=1 -U supabase_admin -d postgres \
+            -c 'begin' -c "$3" -c 'set local role postgres' -f - -c 'rollback' <"$root/supabase/reports/environment_snapshot.sql" >"$2"; }
+# expect_fail <case> <description> <expected message> <checker args...>
+expect_fail() {
+  local c="$1" d="$2" m="$3"; shift 3
+  python3 -I "$chk" "$@" >"$work/$c.chk" 2>&1; local rc=$?
+  if [[ $rc -eq 1 ]] && grep -qF -- "$m" "$work/$c.chk"; then ok "$c" "$d -> checker FAILS: $(grep -F -- "$m" "$work/$c.chk" | head -1 | cut -c7-120)"
+  else bad "$c" "$d -> rc=$rc (expected 1 with: $m)"; fi
+}
+expect_ok() { # expect_ok <case> <description> <expected OK text> <checker args...>
+  local c="$1" d="$2" m="$3"; shift 3
+  python3 -I "$chk" "$@" >"$work/$c.chk" 2>&1; local rc=$?
+  if [[ $rc -eq 0 ]] && grep -qF -- "$m" "$work/$c.chk"; then ok "$c" "$d -> $(tail -1 "$work/$c.chk")"; else bad "$c" "$d -> rc=$rc $(head -3 "$work/$c.chk" | tr '\n' ' ')"; fi
+}
 ntab() { q "$1" "select count(*) from pg_class where relnamespace = 'public'::regnamespace"; }
 
 echo "starting two local stacks (image ${PG_IMAGE:-default}) ..."
@@ -155,8 +189,46 @@ else bad R5 "rc=$rc report=$rd snapshot-lines=$sd check=$rcc"; fi
 one "$UD" "$INIT" "$work/r6.out"; rc=$?; srep "$UD" "$work/rep_r6.tsv"
 if [[ $rc -eq 0 ]] && same_schema "$work/rep_c3.tsv" "$work/rep_r6.tsv" "$work/r6.diff"; then ok R6 "re-applied; schema report equals the C3 report (0 DIFF)"; else bad R6 "rc=$rc"; fi
 
+# ---- snapshot checker: positive cases on the real C1 / C3 snapshots
+expect_ok C1p "C1 snapshot" "C1 OK (pgcrypto in extensions; default privileges: supabase-defaults)" c1 "$work/c1.txt"
+expect_ok C3p "C1 + C3 snapshots" "C3 OK (permissions: variant supabase-defaults)" c3 "$work/c1.txt" "$work/c3.txt"
+# ---- permission negatives in the supabase-defaults variant (D is in the C3 state after R6)
+snapt "$D" "$work/g1.txt" "revoke truncate on public.courses from anon" || die "G1 snapshot"
+expect_fail G1 "TRUNCATE on courses revoked from anon" "missing ['courses anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE']" c3 "$work/c1.txt" "$work/g1.txt"
+snapt "$D" "$work/g2.txt" "grant select on public.profiles to public" || die "G2 snapshot"
+expect_fail G2 "SELECT on profiles granted to PUBLIC" "unexpected ['profiles PUBLIC SELECT']" c3 "$work/c1.txt" "$work/g2.txt"
+snapt "$D" "$work/g3.txt" "revoke execute on function public.handle_new_user() from anon" || die "G3 snapshot"
+expect_fail G3 "EXECUTE on handle_new_user revoked from anon" "function EXECUTE grants do not match variant supabase-defaults" c3 "$work/c1.txt" "$work/g3.txt"
+# ---- back to the C1 state for the pgcrypto cases
+one "$UD" "$DOWN" "$work/down2.out" || die "second rollback"
+snapt "$D" "$work/p1.txt" "alter extension pgcrypto set schema public" || die "P1 snapshot"
+expect_fail P1 "pgcrypto moved to schema public" "pgcrypto is installed in schema public, not extensions" c1 "$work/p1.txt"
+snapt "$D" "$work/p2.txt" "drop extension pgcrypto cascade" || die "P2 snapshot"
+expect_fail P2 "pgcrypto dropped" "pgcrypto is NOT installed (required in schema extensions)" c1 "$work/p2.txt"
+python3 -I -c '
+import csv, sys
+w = csv.writer(open(sys.argv[2], "w", newline=""))
+w.writerow(["n", "item", "value"])
+for l in open(sys.argv[1]):
+    l = l.rstrip("\n")
+    if l: w.writerow(l.split("|", 2))' "$work/c1.txt" "$work/c1.csv" || die "P3 csv"
+expect_ok P3 "C1 snapshot as SQL Editor CSV" "C1 OK (pgcrypto in extensions" c1 "$work/c1.csv"
+# ---- explicit-only variant: remove Supabase default privileges for anon/authenticated (postgres, public)
+q "$UD" "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
+         alter default privileges for role postgres in schema public revoke all on functions from anon, authenticated" || die "B setup"
+snap "$UD" "$work/c1b.txt" || die "B1 snapshot"
+expect_ok B1 "C1 with no default privileges for anon/authenticated" "C1 OK (pgcrypto in extensions; default privileges: explicit-only)" c1 "$work/c1b.txt"
+one "$UD" "$INIT" "$work/b2.out" || die "B2 initial schema"
+snap "$UD" "$work/c3b.txt" || die "B2 snapshot"
+expect_ok B2 "C3 in the explicit-only variant" "C3 OK (permissions: variant explicit-only)" c3 "$work/c1b.txt" "$work/c3b.txt"
+snapt "$D" "$work/b3.txt" "grant insert on public.courses to anon" || die "B3 snapshot"
+expect_fail B3 "INSERT on courses granted to anon (explicit-only)" "unexpected ['courses anon INSERT,SELECT']" c3 "$work/c1b.txt" "$work/b3.txt"
+snapt "$D" "$work/b4.txt" "alter default privileges for role postgres in schema public grant all on tables to anon, authenticated" || die "B4 snapshot"
+expect_fail B4 "table defaults present, function defaults absent" "default_privileges_in_public is neither the Supabase defaults nor absent" c1 "$work/b4.txt"
+expect_fail B5 "C1 says supabase-defaults, C3 is explicit-only" "does not match variant supabase-defaults" c3 "$work/c1.txt" "$work/c3b.txt"
+
 if [[ -n "${CLH_STAGE_C_OUT:-}" ]]; then
-  mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"
+  mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/c1b.txt" "$work/c3b.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"
 fi
 echo
 echo "image: $image   reference used: $DEV_REF"
