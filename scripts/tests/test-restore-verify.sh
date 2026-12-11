@@ -19,6 +19,12 @@
 # R1-R3 edit the manifests and then regenerate SHA256SUMS, as someone who edits the files would:
 # checksums detect accidental damage, not deliberate edits, so section 3 must catch these itself.
 #
+# Files: every backup and every edited copy is written inside ONE new temporary folder made for this
+# run (mktemp -d, mode 700). Only that folder is deleted at the end (KEEP=1 keeps it). The repository's
+# backups/ folder is never read, written or deleted. The verifier output logs are kept in a separate
+# folder, printed at the end. Containers are named clh-rvtest-src-* and clh-rvtest-tgt-*; only those
+# two are removed.
+#
 # Requirements: Docker, psql, curl, python3, Supabase CLI >= 3 on PATH (backup method cli; set
 # METHOD=pgdump to use pg_dump/pg_restore instead). VERIFIER=<path> tests another copy of the script.
 # Usage: scripts/tests/test-restore-verify.sh [case ...]   (default: all cases)
@@ -31,17 +37,28 @@ SRC_PORT=55432; SRC_AUTH=59999; TGT_PORT=57432; TGT_AUTH=59997; PW=localtestpw
 SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
 cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b)
-log="$(mktemp -d)"; pass=0; fail=0
+SRCN=clh-rvtest-src; TGTN=clh-rvtest-tgt
+run="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test.XXXXXXXX")" || exit 1
+log="$(mktemp -d "${TMPDIR:-/tmp}/clh-restore-test-logs.XXXXXXXX")" || exit 1
+mkdir -m 700 "$run/backups"
+cleanup() {
+  "$stack" down "$TGTN" >/dev/null 2>&1; "$stack" down "$SRCN" >/dev/null 2>&1
+  # Remove only the folder this run created (checked against the exact path mktemp returned).
+  if [[ "${KEEP:-0}" != 1 && -d "$run" && "$run" == "${TMPDIR:-/tmp}"/clh-restore-test.* ]]; then rm -rf -- "$run"; fi
+}
+trap cleanup EXIT
+pass=0; fail=0
+declare -a RESULTS
 # Every change to the source must succeed and be checked, or the test stops (a setup step that silently
 # failed would test an unchanged backup and prove nothing).
-admin_sql() { docker exec -i src-db psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@" || { echo "SETUP FAILED: $*" >&2; exit 1; }; }
+admin_sql() { docker exec -i "$SRCN-db" psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@" || { echo "SETUP FAILED: $*" >&2; exit 1; }; }
 expect_src() {  # expect_src <label> <query that must return t>
-  [[ "$(docker exec src-db psql -X -tA -U supabase_admin -d postgres -c "$2")" == t ]] || { echo "SETUP CHECK FAILED ($1): $2" >&2; exit 1; }
+  [[ "$(docker exec "$SRCN-db" psql -X -tA -U supabase_admin -d postgres -c "$2")" == t ]] || { echo "SETUP CHECK FAILED ($1): $2" >&2; exit 1; }
 }
 cd "$root"
 
 setup_source() {
-  "$stack" down src >/dev/null; timeout 300 "$stack" up src $SRC_PORT $SRC_AUTH --emulate-storage >/dev/null || exit 1
+  "$stack" down "$SRCN" >/dev/null; timeout 300 "$stack" up "$SRCN" $SRC_PORT $SRC_AUTH --emulate-storage >/dev/null || exit 1
   psql "$SRC" -q -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612100001_initial_schema.sql \
     -f supabase/migrations/202612110001_phase2_security_hardening.sql >/dev/null 2>&1 || { echo "migrations failed"; exit 1; }
   for u in "jaykaransingh9388@gmail.com|Admin-Pass-123" "learner.one@example.com|Learner-Pass-1" "learner.two@example.com|Learner-Pass-2"; do
@@ -59,12 +76,13 @@ insert into storage.objects (bucket_id, name) values ('docs', 'readme.txt');
 SQL
 }
 
-backup() {  # backup <label> -> prints the folder
-  rm -rf backups/"$1"-*
+backup() {  # backup <label> -> prints the folder (inside this run's own temporary folder)
   printf '%s\nlocal-test\n' "$SRC" | CLH_ALLOW_LOCAL_TEST_TARGET=1 timeout 600 \
-    scripts/supabase-backup.sh --method "$METHOD" --label "$1" --ref local-test > "$log/$1.backup.log" 2>&1
+    scripts/supabase-backup.sh --method "$METHOD" --label "$1" --ref local-test --out-dir "$run/backups" > "$log/$1.backup.log" 2>&1
   grep -q 'STATUS: WRITTEN' "$log/$1.backup.log" || { echo "backup $1 failed:" >&2; tail -5 "$log/$1.backup.log" >&2; exit 1; }
-  ls -d backups/"$1"-* | tail -1
+  local found=("$run/backups/$1"-*)
+  [[ ${#found[@]} -eq 1 && -d "${found[0]}" ]] || { echo "backup $1: expected exactly one folder" >&2; exit 1; }
+  echo "${found[0]}"
 }
 
 resum() { (cd "$1" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name MANIFEST.txt -printf '%f\n' | LC_ALL=C sort | xargs sha256sum -- > SHA256SUMS); }
@@ -97,7 +115,7 @@ PY
 
 verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that must appear]
   local c="$1" d="$2" want="$3" must="${4:-}"
-  "$stack" down tgt >/dev/null; timeout 300 "$stack" up tgt $TGT_PORT $TGT_AUTH --emulate-storage >/dev/null || exit 1
+  "$stack" down "$TGTN" >/dev/null; timeout 300 "$stack" up "$TGTN" $TGT_PORT $TGT_AUTH --emulate-storage >/dev/null || exit 1
   "$VERIFIER" "$d" --target-url "$TGT" > "$log/$c.out" 2>&1; rc=$?
   local got s3; got="$(grep -m1 '^RESULT:' "$log/$c.out")"; s3="$(awk '/^3\./{f=1} f&&/=> /{print $2; exit}' "$log/$c.out")"
   local ok=1
@@ -106,6 +124,7 @@ verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that 
   if [[ "$want" == FAIL* ]]; then [[ $rc -ne 0 && "$s3" == FAIL ]] || ok=0; else [[ $rc -eq 0 ]] || ok=0; fi
   if [[ $ok -eq 1 ]]; then pass=$((pass+1)); st=PASS; else fail=$((fail+1)); st="TEST FAILED"; fi
   printf '%-4s %-11s section 3: %-5s exit %s  %s\n' "$c" "$st" "${s3:-?}" "$rc" "$got"
+  RESULTS+=("$c|$want|${got#RESULT: }|$rc|${s3:-none}|$st")
   grep -E 'FAIL: |account rules|A4 profiles|A7 admin' "$log/$c.out" | sed 's/^/        /'
 }
 
@@ -116,7 +135,7 @@ for c in "${cases[@]}"; do
   case "$c" in
     P0) verify P0 "$base" "DATABASE VERIFIED" "A2 users without a profile 0" ;;
     R1|R2|R3)
-      d="backups/t-$c"; rm -rf "$d"; cp -a "$base" "$d"
+      d="$run/edited-$c"; cp -a "$base" "$d"
       case "$c" in R1) tamper_manifest "$d" 1 1 ;; R2) tamper_manifest "$d" 1 0 ;; R3) tamper_manifest "$d" 0 1 ;; esac
       case "$c" in R3) m="no table could be asserted" ;; *) m="FAIL: could not read the restored tables" ;; esac
       verify "$c" "$d" FAIL "$m" ;;
@@ -152,7 +171,7 @@ SQL
     *) echo "unknown case $c"; fail=$((fail+1)) ;;
   esac
 done
-"$stack" down tgt >/dev/null; "$stack" down src >/dev/null
-rm -rf backups/t-*
-echo; echo "$pass passed, $fail failed (outputs kept in $log)"
+echo; echo "case | expected | actual RESULT | exit | section 3 | test"
+for r in "${RESULTS[@]}"; do echo "$r" | sed 's/|/ | /g'; done
+echo; echo "$pass passed, $fail failed (verifier outputs kept in $log)"
 [[ $fail -eq 0 ]]

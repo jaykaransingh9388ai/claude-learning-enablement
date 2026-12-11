@@ -9,6 +9,7 @@
 # Usage:
 #   scripts/supabase-backup.sh --method cli    --label <name> --ref <20-letter project ref>
 #   scripts/supabase-backup.sh --method pgdump --label <name> --ref <20-letter project ref>
+#   optional: --out-dir <existing folder>  where the backup folder is created (default: backups/)
 # You are then asked (hidden input) for the connection string, which must be the SESSION POOLER
 # string (Dashboard -> Connect -> Session pooler, port 5432) or the direct connection string.
 #
@@ -34,16 +35,18 @@ here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 # shellcheck source=lib/supabase-target.sh
 source "$here/lib/supabase-target.sh"
 
-method="" label="" expected_ref=""
+method="" label="" expected_ref="" out_parent="$root/backups"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --method) method="${2:-}"; shift 2 ;;
     --label)  label="${2:-}"; shift 2 ;;
     --ref)    expected_ref="${2:-}"; shift 2 ;;
+    --out-dir) out_parent="${2:-}"; shift 2 ;;
     *) clh_err "unknown argument $1"; exit 2 ;;
   esac
 done
 [[ "$method" == "cli" || "$method" == "pgdump" ]] || { clh_err "--method must be cli or pgdump"; exit 2; }
+[[ "$out_parent" == "$root/backups" || -d "$out_parent" ]] || { clh_err "--out-dir must be an existing folder"; exit 2; }
 [[ "$label" =~ ^[a-z0-9-]+$ ]] || { clh_err "--label must be lowercase letters, digits and dashes (e.g. production)"; exit 2; }
 if [[ "${CLH_ALLOW_LOCAL_TEST_TARGET:-0}" == "1" && "$expected_ref" == "local-test" ]]; then :;
 elif ! clh_valid_ref "$expected_ref"; then clh_err "--ref must be exactly 20 lowercase letters"; exit 2; fi
@@ -89,7 +92,8 @@ if [[ "$method" == "pgdump" ]]; then
 fi
 
 umask 077
-out="$root/backups/${label}-$(date -u +%Y%m%dT%H%M%SZ)"
+out="$out_parent/${label}-$(date -u +%Y%m%dT%H%M%SZ)"
+[[ ! -e "$out" ]] || { clh_err "$out already exists; nothing was overwritten. Wait a second and run again."; exit 2; }
 mkdir -p "$out"
 log() { echo "$*" | tee -a "$out/MANIFEST.txt"; }
 {
