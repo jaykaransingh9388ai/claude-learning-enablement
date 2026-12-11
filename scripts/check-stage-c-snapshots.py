@@ -27,19 +27,29 @@ c1 checks (before Stage C), as in DEV_ENVIRONMENT_PLAN.md "C1 expected":
   * no public tables/columns/functions/policies, no trigger on auth.users, no browser grants;
   * auth counts 0, public counts "table not present";
   * auth.users has the columns the app uses;
-  * the default privileges in public are one of the two documented variants (see below).
+  * the default privileges in public are one of the three documented variants (see below). A known
+    variant is not a statement that it is safe: it only fixes which function grants C3 must show.
 
-c3 checks (after Stage C): the same Development marker checks, the 8 tables, the column fingerprint, the 3 functions, the 19 policies,
-RLS on all, the auth.users trigger, counts 0, and the permissions:
-  Variant "supabase-defaults": C1 shows Supabase's default privileges for role postgres in public
-    (tables: anon and authenticated arwdDxtm; functions: anon and authenticated X). Then C3 must show
-    exactly: every one of the 8 tables with anon and authenticated holding all 8 table privileges,
-    and function EXECUTE as SUPABASE_DEFAULTS_FUNCS below.
-  Variant "explicit-only": C1 shows no default privileges for anon/authenticated (neither tables nor
-    functions). Then C3 must show exactly the migration's explicit grants (EXPLICIT_TABLES) and
-    function EXECUTE as EXPLICIT_FUNCS.
-  Anything else fails: a mixed default (tables but not functions, or the reverse), partial default
-  privileges, any extra or missing grant, or C3 not matching the variant C1 announced.
+Default-privilege variants (role postgres, schema public, entries for anon and authenticated only;
+sequence defaults are not used: the initial schema creates no sequence):
+  "supabase-defaults": tables arwdDxtm and functions X for both roles (the local Supabase image).
+  "explicit-only":     no table and no function entries for either role.
+  "dxtm-defaults":     tables Dxtm (TRUNCATE, REFERENCES, TRIGGER, MAINTAIN) for both roles and no
+                       function entries: observed on the development project at C1. Without the C2
+                       restriction step these four privileges would reach every new table, and RLS
+                       does not apply to them.
+  Anything else fails: mixed or partial entries (e.g. tables Dxtm with function X, tables Dx only).
+
+c3 checks (after Stage C): the same Development marker checks, the 8 tables, the column fingerprint,
+the 3 functions, the 19 policies, RLS on all, the auth.users trigger, counts 0, and the permissions:
+  * table grants for anon, authenticated and PUBLIC must be EXACTLY the migration's explicit grants
+    (EXPLICIT_TABLES) in EVERY variant: the Stage C file ends with
+    supabase/dev/02_restrict_initial_schema_privileges.sql, which removes everything else. Any
+    TRUNCATE, REFERENCES, TRIGGER or MAINTAIN (or any other extra grant) fails;
+  * function EXECUTE: SUPABASE_DEFAULTS_FUNCS for "supabase-defaults", EXPLICIT_FUNCS for the
+    other two (the trigger functions keep PostgreSQL's built-in PUBLIC EXECUTE; a trigger function
+    cannot be called directly);
+  * the variant must be the same in C1 and C3.
 Entries are compared as sets (sorted), so the order of entries and of grantees inside an entry,
 which can depend on database collation and role OIDs, does not matter.
 """
@@ -49,8 +59,6 @@ import sys
 
 TABLES = ['certificates', 'courses', 'lesson_progress', 'lessons', 'modules', 'profiles',
           'quiz_attempts', 'user_roles']
-ALL_TABLE_PRIVS = 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'
-SUPABASE_DEFAULTS_TABLES = {f'{t} {r} {ALL_TABLE_PRIVS}' for t in TABLES for r in ('anon', 'authenticated')}
 EXPLICIT_TABLES = {
     'courses anon SELECT', 'courses authenticated SELECT',
     'modules anon SELECT', 'modules authenticated SELECT',
@@ -176,7 +184,8 @@ def pgcrypto_schema(rows):
 
 
 def default_variant(rows):
-    """Classify default_privileges_in_public for role postgres: supabase-defaults, explicit-only or None."""
+    """Classify default_privileges_in_public for role postgres: supabase-defaults, explicit-only,
+    dxtm-defaults or None (unknown: fails)."""
     val = get(rows, 'default_privileges_in_public')
     if val is MISSING:
         return None
@@ -193,6 +202,8 @@ def default_variant(rows):
         return 'supabase-defaults'
     if not r and not f:
         return 'explicit-only'
+    if r == {'anon': 'Dxtm', 'authenticated': 'Dxtm'} and not f:
+        return 'dxtm-defaults'
     return None
 
 
@@ -234,7 +245,7 @@ def check_c1(rows, fails):
         if t.startswith('public.') and got != 'table not present':
             fails.append(f'counts_{t} is {got!r}, expected table not present')
     if get(rows, 'default_privileges_in_public') is not MISSING and default_variant(rows) is None:
-        fails.append('default_privileges_in_public is neither the Supabase defaults nor absent for anon/authenticated: '
+        fails.append('default_privileges_in_public is not one of the documented variants (supabase-defaults, explicit-only, dxtm-defaults): '
                      + repr(rows.get('default_privileges_in_public')))
 
 
@@ -270,8 +281,8 @@ def check_c3(c1, c3, fails):
         return None
     if default_variant(c3) != variant:
         fails.append(f'default privileges changed between C1 ({variant}) and C3 ({default_variant(c3)})')
-    tables_exp, funcs_exp = ((SUPABASE_DEFAULTS_TABLES, SUPABASE_DEFAULTS_FUNCS) if variant == 'supabase-defaults'
-                             else (EXPLICIT_TABLES, EXPLICIT_FUNCS))
+    tables_exp = EXPLICIT_TABLES   # every variant: the C2 restriction step leaves only the explicit grants
+    funcs_exp = SUPABASE_DEFAULTS_FUNCS if variant == 'supabase-defaults' else EXPLICIT_FUNCS
     if get(c3, GRANTS_ITEM) is MISSING or get(c3, FUNCS_ITEM) is MISSING:
         fails.append('permissions cannot be checked: a grant row is missing from C3')
         return None
@@ -288,7 +299,12 @@ def main(argv):
     if len(argv) == 3 and argv[1] == 'c1':
         c1, fails = load(argv[2])
         check_c1(c1, fails)
-        ok = f'C1 OK (pgcrypto in extensions; default privileges: {default_variant(c1)})'
+        v = default_variant(c1)
+        ok = f'C1 OK (pgcrypto in extensions; default privileges: {v})'
+        if v == 'dxtm-defaults':
+            ok += ('\nNOTE: dxtm-defaults gives anon and authenticated TRUNCATE, REFERENCES, TRIGGER and MAINTAIN'
+                   ' on new public tables. C2 is safe only with the Stage C file that ends with'
+                   ' 02_restrict_initial_schema_privileges.sql; C3 must then show only the explicit grants.')
     elif len(argv) == 4 and argv[1] == 'c3':
         c1, f1 = load(argv[2])
         c3, f3 = load(argv[3])

@@ -16,7 +16,8 @@
 #   C1   snapshot before Stage C: marker true and development_marker names efvgqmkjscwwmosathan with
 #        a matching cluster identifier, Phase 2 false, no public tables/functions/policies,
 #        no trigger on auth.users, all counts 0 or "table not present"
-#   C2   initial-schema file sent as ONE query (SQL Editor style)    -> success, GUARD PASSED
+#   C2   initial-schema file sent as ONE query (SQL Editor style)    -> success, GUARD PASSED,
+#        TABLE PRIVILEGES RESTRICTED (the file ends with dev/02_restrict_initial_schema_privileges.sql)
 #   C3   snapshot after: the 8 tables, 3 functions, 19 policies, RLS on every table, trigger
 #        on_auth_user_created -> handle_new_user on auth.users, counts 0
 #   C3s  schema report after differs from the one before ONLY by objects the initial schema creates
@@ -34,7 +35,8 @@
 #   C1p  checker c1 on the C1 snapshot                                    -> OK, pgcrypto in extensions,
 #        default privileges = supabase-defaults
 #   C3p  checker c3 on C1 + C3                                            -> OK, permissions variant supabase-defaults
-#   G1   C3 state, TRUNCATE on courses revoked from anon (rolled back)    -> checker FAILS (missing grant)
+#        (table grants are exactly the explicit ones in every variant; see 02_restrict_…)
+#   G1   C3 state, TRUNCATE on courses granted to anon (rolled back)      -> checker FAILS (unexpected grant)
 #   G2   C3 state, SELECT on profiles granted to PUBLIC (rolled back)     -> checker FAILS (unexpected grant)
 #   G3   C3 state, EXECUTE on handle_new_user revoked from anon (rolled back) -> checker FAILS (function grants)
 #   P1   C1 state, pgcrypto moved to schema public (rolled back)          -> checker c1 FAILS naming pgcrypto's schema
@@ -47,7 +49,8 @@
 #   B3   variant explicit-only, INSERT on courses granted to anon (rolled back) -> checker FAILS (unexpected grant)
 #   B4   mixed defaults: table defaults back but function defaults absent (rolled back) -> checker FAILS
 #        (default privileges are neither documented variant)
-#   B5   C1 from the supabase-defaults run with C3 from the explicit-only run -> checker FAILS (variant mismatch)
+#   B5   C1 from the supabase-defaults run with C3 from the explicit-only run -> checker FAILS (variant mismatch,
+#        function grants)
 # Snapshot completeness (files derived from the real snapshots; every case must exit with code 1):
 #   M1   C1 without the public_tables row                                 -> FAILS "missing row: public_tables"
 #   M2   C1 without counts_auth.users                                     -> FAILS "missing row: counts_auth.users"
@@ -82,6 +85,27 @@
 #        pg_read_all_data membership removed; precondition asserted first) -> the snapshot completes with
 #        all rows, marker false, 'marker schema clh_env not usable by postgres'; checker FAILS
 #        (before this fix the whole snapshot stopped with "permission denied for schema clh_env")
+# Variant dxtm-defaults (observed on the development project at C1: role postgres's defaults in public give
+# anon and authenticated TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on tables, nothing on functions):
+#   H1   defaults reproduced on D; C1 snapshot                            -> checker c1 OK, variant dxtm-defaults,
+#        with the NOTE; row 18 holds 'anon=Dxtm/postgres,authenticated=Dxtm/postgres' and 'postgres f: postgres=X/postgres'
+#   H2   migration WITHOUT the restriction step (begin; migration; commit;) -> anon and authenticated hold
+#        TRUNCATE, REFERENCES, TRIGGER and MAINTAIN on all 8 tables (64 of 64 privilege checks true);
+#        anon TRUNCATE ... CASCADE empties courses and the 5 tables that reference it (RLS bypassed);
+#        anon attaches the SECURITY DEFINER handle_new_user() as a trigger on courses;
+#        checker c3 FAILS naming the extra grants
+#   H3   the real Stage C file (with the restriction step)              -> GUARD PASSED, TABLE PRIVILEGES RESTRICTED;
+#        checker c3 OK, variant dxtm-defaults
+#   H4   after H3: 0 of 64 TRUNCATE/REFERENCES/TRIGGER/MAINTAIN checks true; exactly 15 table privileges remain
+#   H5   after H3, as anon and authenticated on courses: TRUNCATE, CREATE TRIGGER, LOCK TABLE, ANALYZE -> refused
+#   H5r  residual recorded: authenticated can LOCK profiles, because the migration's own explicit table-level
+#        UPDATE allows LOCK in PostgreSQL (Phase 2 replaces it with column-level UPDATE; not tested here)
+#   H6   after H3: sign-up through Auth creates profile + learner role; authenticated updates its own
+#        profile and set_updated_at fires (the restriction removes nothing the app needs)
+#   H7   fail-closed: an event trigger re-grants TRUNCATE on courses to anon during the Stage C file
+#                                                                   -> STOP; whole file rolled back; 0 public tables
+#   H8   tables Dxtm + functions X for anon/authenticated (mixed)     -> checker c1 FAILS (unknown variant)
+#   H8b  tables Dx only (partial)                                     -> checker c1 FAILS (unknown variant)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"; cmp_sh="$root/scripts/compare-schema-reports.sh"
@@ -163,7 +187,7 @@ if [[ $c1_ok -eq 1 ]]; then ok C1 "marker true for $DEV_REF, cluster identifier 
 
 # C2
 one "$UD" "$INIT" "$work/c2.out"; rc=$?
-if [[ $rc -eq 0 ]] && grep -q "GUARD PASSED: development project $DEV_REF" "$work/c2.out" && ! grep -q ERROR "$work/c2.out"; then ok C2 "one query: GUARD PASSED; no error"; else bad C2 "rc=$rc"; fi
+if [[ $rc -eq 0 ]] && grep -q "GUARD PASSED: development project $DEV_REF" "$work/c2.out" && grep -q "TABLE PRIVILEGES RESTRICTED" "$work/c2.out" && ! grep -q ERROR "$work/c2.out"; then ok C2 "one query: GUARD PASSED; TABLE PRIVILEGES RESTRICTED; no error"; else bad C2 "rc=$rc"; fi
 
 # C3
 snap "$UD" "$work/c3.txt" || die "C3 snapshot"; srep "$UD" "$work/rep_c3.tsv" || die "C3 report"
@@ -232,8 +256,8 @@ if [[ $rc -eq 0 ]] && same_schema "$work/rep_c3.tsv" "$work/rep_r6.tsv" "$work/r
 expect_ok C1p "C1 snapshot" "C1 OK (pgcrypto in extensions; default privileges: supabase-defaults)" c1 "$work/c1.txt"
 expect_ok C3p "C1 + C3 snapshots" "C3 OK (permissions: variant supabase-defaults)" c3 "$work/c1.txt" "$work/c3.txt"
 # ---- permission negatives in the supabase-defaults variant (D is in the C3 state after R6)
-snapt "$D" "$work/g1.txt" "revoke truncate on public.courses from anon" || die "G1 snapshot"
-expect_fail G1 "TRUNCATE on courses revoked from anon" "missing ['courses anon DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE']" c3 "$work/c1.txt" "$work/g1.txt"
+snapt "$D" "$work/g1.txt" "grant truncate on public.courses to anon" || die "G1 snapshot"
+expect_fail G1 "TRUNCATE on courses granted to anon" "unexpected ['courses anon SELECT,TRUNCATE']" c3 "$work/c1.txt" "$work/g1.txt"
 snapt "$D" "$work/g2.txt" "grant select on public.profiles to public" || die "G2 snapshot"
 expect_fail G2 "SELECT on profiles granted to PUBLIC" "unexpected ['profiles PUBLIC SELECT']" c3 "$work/c1.txt" "$work/g2.txt"
 snapt "$D" "$work/g3.txt" "revoke execute on function public.handle_new_user() from anon" || die "G3 snapshot"
@@ -263,8 +287,8 @@ expect_ok B2 "C3 in the explicit-only variant" "C3 OK (permissions: variant expl
 snapt "$D" "$work/b3.txt" "grant insert on public.courses to anon" || die "B3 snapshot"
 expect_fail B3 "INSERT on courses granted to anon (explicit-only)" "unexpected ['courses anon INSERT,SELECT']" c3 "$work/c1b.txt" "$work/b3.txt"
 snapt "$D" "$work/b4.txt" "alter default privileges for role postgres in schema public grant all on tables to anon, authenticated" || die "B4 snapshot"
-expect_fail B4 "table defaults present, function defaults absent" "default_privileges_in_public is neither the Supabase defaults nor absent" c1 "$work/b4.txt"
-expect_fail B5 "C1 says supabase-defaults, C3 is explicit-only" "does not match variant supabase-defaults" c3 "$work/c1.txt" "$work/c3b.txt"
+expect_fail B4 "table defaults present, function defaults absent" "default_privileges_in_public is not one of the documented variants" c1 "$work/b4.txt"
+expect_fail B5 "C1 says supabase-defaults, C3 is explicit-only" "function EXECUTE grants do not match variant supabase-defaults" c3 "$work/c1.txt" "$work/c3b.txt"
 
 # ---- snapshot completeness
 dropr() { grep -vE "^[0-9]+\|($2)\|" "$1" >"$3"; }   # dropr <in> <row-name regex> <out>
@@ -361,8 +385,75 @@ snapt "$D" "$work/k12.txt" "drop table clh_env.environment_marker" || die "K12 s
 expect_fail K12 "C3 state, marker table dropped" "development_marker is 'clh_env schema without marker table'" c3 "$work/c1b.txt" "$work/k12.txt"
 [[ "$(tail -1 "$work/K12.chk")" == "2 check(s) failed" ]] || bad K12b "expected exactly the 2 marker failures: $(tr '\n' ' ' <"$work/K12.chk")"
 
+# ---- variant dxtm-defaults (as observed on the development project at C1). D: C3 state, explicit-only defaults.
+one "$UD" "$DOWN" "$work/h0.out" || die "H rollback to the C1 state"
+q "$UD" "alter default privileges for role postgres in schema public grant truncate, references, trigger, maintain on tables to anon, authenticated" || die "H1 setup"
+snap "$UD" "$work/c1d.txt" || die "H1 snapshot"
+expect_ok H1 "C1 with defaults Dxtm on tables, none on functions" "C1 OK (pgcrypto in extensions; default privileges: dxtm-defaults)" c1 "$work/c1d.txt"
+r18="$(row "$work/c1d.txt" default_privileges_in_public)"
+{ grep -qF 'NOTE: dxtm-defaults gives anon and authenticated TRUNCATE' "$work/H1.chk" && [[ "$r18" == *"anon=Dxtm/postgres,authenticated=Dxtm/postgres"* && "$r18" == *"postgres f: postgres=X/postgres"* ]]; } \
+  || bad H1b "NOTE or row 18 not as observed: $r18"
+P4="select count(*) filter (where has_table_privilege(r, t, p)) || '/' || count(*) from unnest(array['anon','authenticated']) r,
+    unnest(array['public.profiles','public.user_roles','public.courses','public.modules','public.lessons','public.lesson_progress','public.quiz_attempts','public.certificates']) t,
+    unnest(array['TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) p"
+printf 'begin;\n' >"$work/unrestricted.sql"; cat "$root/supabase/migrations/202612100001_initial_schema.sql" >>"$work/unrestricted.sql"; printf '\ncommit;\n' >>"$work/unrestricted.sql"
+one "$UD" "$work/unrestricted.sql" "$work/h2.out" || die "H2 migration without restriction"
+h2p="$(q "$UD" "$P4")"
+h2t="$(psql "$UD" -X -qAt -c 'begin' -c "insert into public.courses (slug,title,status) values ('a','p','published'),('b','d','draft')" -c 'set local role anon' \
+        -c 'truncate public.courses cascade' -c 'reset role' -c 'select count(*) from public.courses' -c 'rollback' 2>&1 | tail -1)"
+h2g="$(psql "$UD" -X -qAt -c 'begin' -c 'set local role anon' -c 'create trigger h2_probe after insert on public.courses for each row execute function public.handle_new_user()' \
+        -c 'reset role' -c "select count(*) from pg_trigger where tgname = 'h2_probe'" -c 'rollback' 2>&1 | tail -1)"
+snap "$UD" "$work/c3u.txt" || die "H2 snapshot"
+if [[ "$h2p" == "64/64" && "$h2t" == 0 && "$h2g" == 1 ]]; then
+  expect_fail H2 "without the restriction: 64/64 privileges, anon TRUNCATE emptied courses, anon attached handle_new_user" "unexpected ['certificates anon MAINTAIN,REFERENCES,TRIGGER,TRUNCATE'" c3 "$work/c1d.txt" "$work/c3u.txt"
+else bad H2 "privileges=$h2p rows-after-truncate=$h2t trigger-created=$h2g"; fi
+one "$UD" "$DOWN" "$work/h2d.out" || die "H2 rollback"
+one "$UD" "$INIT" "$work/h3.out"; rc=$?
+snap "$UD" "$work/c3d.txt" || die "H3 snapshot"
+if [[ $rc -eq 0 ]] && grep -q "GUARD PASSED" "$work/h3.out" && grep -q "TABLE PRIVILEGES RESTRICTED" "$work/h3.out"; then
+  expect_ok H3 "Stage C file in variant dxtm-defaults" "C3 OK (permissions: variant dxtm-defaults)" c3 "$work/c1d.txt" "$work/c3d.txt"
+else bad H3 "rc=$rc $(grep -m1 ERROR "$work/h3.out")"; fi
+h4p="$(q "$UD" "$P4")"
+h4n="$(q "$UD" "select count(*) from pg_class c, aclexplode(c.relacl) x where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and (x.grantee = 0 or x.grantee::regrole::text in ('anon','authenticated'))")"
+if [[ "$h4p" == "0/64" && "$h4n" == 15 ]]; then ok H4 "0/64 TRUNCATE/REFERENCES/TRIGGER/MAINTAIN; exactly 15 table privileges for anon/authenticated"; else bad H4 "privileges=$h4p table-privileges=$h4n"; fi
+h5=0
+for r in anon authenticated; do
+  for stmt in "truncate public.courses cascade" "create trigger h5_probe after insert on public.courses for each row execute function public.set_updated_at()" \
+              "lock table public.courses in access exclusive mode" "analyze public.courses"; do
+    out="$(psql "$UD" -X -qAt -c 'begin' -c "set local role $r" -c "$stmt" -c 'rollback' 2>&1)"
+    grep -qE 'permission denied|must be owner|skipping "courses" --- (only|permission)' <<<"$out" && h5=$((h5+1)) || echo "H5 $r: $stmt -> $out" >>"$work/h5.txt"
+  done
+done
+h5r="$(psql "$UD" -X -qAt -c 'begin' -c 'set local role authenticated' -c 'lock table public.profiles in access exclusive mode' -c "select 'locked'" -c 'rollback' 2>&1 | tail -1)"
+if [[ "$h5r" == locked ]]; then ok H5r "residual, by design of PostgreSQL: authenticated's explicit table-level UPDATE on profiles also allows LOCK TABLE (not from default privileges)"; else bad H5r "got: $h5r"; fi
+if [[ $h5 == 8 ]]; then ok H5 "anon and authenticated: TRUNCATE, CREATE TRIGGER, LOCK TABLE, ANALYZE all refused (8/8)"; else bad H5 "$h5/8 refused: $(cat "$work/h5.txt" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"; fi
+email="h6-$RUN_ID@example.invalid"
+curl -sf -X POST "http://127.0.0.1:$PD2/signup" -H 'Content-Type: application/json' -d "{\"email\":\"$email\",\"password\":\"$(rand 24)\"}" >/dev/null || die "H6 signup"
+uid="$(q "$UD" "select id from auth.users where email = '$email'")"
+pr="$(q "$UD" "select count(*) from public.profiles where id = '$uid'")"; rl="$(q "$UD" "select role from public.user_roles where user_id = '$uid'")"
+upd="$(psql "$UD" -X -qAt -c 'begin' -c "update public.profiles set updated_at = 'epoch' where id = '$uid'" -c 'set local role authenticated' \
+        -c "select set_config('request.jwt.claims', '{\"sub\":\"$uid\",\"role\":\"authenticated\"}', true)" \
+        -c "update public.profiles set display_name = 'h6' where id = '$uid' returning (updated_at > 'epoch')::text" -c 'rollback' 2>&1 | tail -1)"
+if [[ -n "$uid" && "$pr" == 1 && "$rl" == learner && "$upd" == true ]]; then ok H6 "sign-up created profile + learner role; authenticated updated its profile and set_updated_at fired"; else bad H6 "profile=$pr role=$rl update=$upd"; fi
+sa "$D" "delete from auth.users where id = '$uid'" >/dev/null || die "H6 teardown"
+one "$UD" "$DOWN" "$work/h7d.out" || die "H7 rollback to the C1 state"
+sa "$D" "create function public.h7_regrant() returns event_trigger language plpgsql as \$f\$ begin
+  if to_regclass('public.courses') is not null and not has_table_privilege('anon', 'public.courses', 'TRUNCATE') then
+    execute 'grant truncate on public.courses to anon'; end if; end \$f\$;
+  create event trigger h7_regrant on ddl_command_end when tag in ('GRANT') execute function public.h7_regrant()" >/dev/null || die "H7 setup"
+one "$UD" "$INIT" "$work/h7.out"; rc=$?
+nt="$(ntab "$UD")"
+sa "$D" "drop event trigger h7_regrant; drop function public.h7_regrant()" >/dev/null || die "H7 teardown"
+if grep -q "STOP: initial-schema table privileges are not exactly the explicit grants. Unexpected: {\"courses anon TRUNCATE\"}" "$work/h7.out" && [[ "$nt" == 0 ]]; then
+  ok H7 "re-granted TRUNCATE detected: STOP; whole Stage C file rolled back; 0 public relations"
+else bad H7 "rc=$rc public-relations=$nt $(grep -m1 -E 'ERROR|STOP' "$work/h7.out")"; fi
+snapt "$D" "$work/h8.txt" "alter default privileges for role postgres in schema public grant execute on functions to anon, authenticated" || die "H8 snapshot"
+expect_fail H8 "tables Dxtm + functions X (mixed)" "default_privileges_in_public is not one of the documented variants" c1 "$work/h8.txt"
+snapt "$D" "$work/h8b.txt" "alter default privileges for role postgres in schema public revoke trigger, maintain on tables from anon, authenticated" || die "H8b snapshot"
+expect_fail H8b "tables Dx only (partial)" "default_privileges_in_public is not one of the documented variants" c1 "$work/h8b.txt"
+
 if [[ -n "${CLH_STAGE_C_OUT:-}" ]]; then
-  mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/c1b.txt" "$work/c3b.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"
+  mkdir -p "$CLH_STAGE_C_OUT" && cp "$work/c1.txt" "$work/c3.txt" "$work/c1b.txt" "$work/c3b.txt" "$work/c1d.txt" "$work/c3d.txt" "$work/c3u.txt" "$work/rep_c1.tsv" "$work/rep_c3.tsv" "$work/c3s.diff" "$CLH_STAGE_C_OUT/"
 fi
 echo
 echo "image: $image   reference used: $DEV_REF"
