@@ -792,6 +792,127 @@ named, and each stage needs its own approval.
 
 **Next:** Stage C (initial schema), which needs its own approval.
 
+## 9. Stage C preparation: initial schema (local rehearsal only, nothing run on hosted Supabase)
+
+> Local containers only, as in sections 1–5. The dev reference was used only as text in the
+> generated files.
+
+**Files:**
+- Build commit `5fd5322f372201c5341f8715d5a8e6b4a762ac55`.
+- `initial-schema-efvgqmkjscwwmosathan.sql`, SHA-256
+  `8436903372d149a6062df637553a457d68c3a1d020b6b021c00b8e62e592ee9a` (348 lines).
+- `initial-schema-down-efvgqmkjscwwmosathan.sql`, SHA-256
+  `e6ba6a296cec4aca8292886b63600b3ad088b0c31902b47e3fe3b252a0e3b0b8` (168 lines).
+- **Same hashes from both builds:** a fresh GitHub clone at that commit and the working tree.
+- **Composition checked programmatically:**
+  - each file is exactly header + `begin;` + the Stage B guard (reference substituted) + the source
+    file byte for byte + `commit;`;
+  - the initial-schema file built at `a975ddf` (before this commit's builder change) differs only in
+    line 1 (the commit), so the builder change didn't alter any existing output.
+
+**Changes in `5fd5322`:**
+- **New:** `supabase/rollback/202612100001_initial_schema_down.sql`.
+- **New builder action** `initial-schema-down`. The usage text now prints in full; nothing else in
+  the builder changed.
+- **New:** `scripts/tests/test-stage-c.sh`.
+- **Unchanged:** the migration, the guard and the marker.
+
+### 9.1 What the initial schema creates (all in schema `public` unless stated)
+
+| Kind | Objects |
+|---|---|
+| Extension | `create extension if not exists pgcrypto`: **no-op** on Supabase, where it is already installed in `extensions` (C1 requires this) |
+| Types | `app_role` enum (`learner`, `admin`); `content_status` enum (`draft`, `published`, `archived`) |
+| Tables (8) | `profiles` (PK and FK → `auth.users` on delete cascade); `user_roles` (PK and FK → `auth.users` cascade; role default `learner`); `courses` (unique `slug`); `modules` (FK → courses cascade; unique (course_id, slug)); `lessons` (FK → modules cascade; unique (module_id, slug); `estimated_minutes` 1–240); `lesson_progress` (PK (user_id, lesson_id); FKs → `auth.users`, lessons cascade; status check; completed requires `completed_at`); `quiz_attempts` (FK → `auth.users` cascade, lessons set null; score 0–100); `certificates` (FK → `auth.users` cascade, courses **restrict**; unique code; unique (user_id, course_id)) |
+| Columns | 54 in total. Snapshot fingerprint `81ee7a17a76a7263fa911120a32ab1ae` |
+| Indexes (5 + keys) | `modules_course_sort_idx`, `lessons_module_sort_idx`, `lesson_progress_user_status_idx`, `quiz_attempts_user_date_idx`, `certificates_user_idx`, plus the primary-key and unique indexes |
+| Functions (3) | `set_updated_at()`: trigger, invoker, no fixed `search_path` (Supabase's linter flags it; low risk, as it isn't SECURITY DEFINER). `handle_new_user()`: trigger, **SECURITY DEFINER**, `search_path = ''`, inserts profile + `learner` role. `current_user_is_admin()`: SQL, stable, **SECURITY DEFINER**, `search_path = ''` |
+| Triggers | `profiles_set_updated_at`, `courses_set_updated_at`, `lessons_set_updated_at` (BEFORE UPDATE); **`on_auth_user_created` AFTER INSERT on `auth.users`** → `handle_new_user()`, the only object outside `public` |
+| RLS | Enabled on all 8 tables (not forced: the table owner `postgres` bypasses it, as usual) |
+| Policies (19) | `profiles`: select self or admin; update self or admin. `user_roles`: select self or admin; admin ALL. `courses`, `modules`, `lessons`: read published (anon and authenticated; modules and lessons also need published parents) or admin; admin ALL. `lesson_progress`: select own or admin; insert own; update own; admin read. `quiz_attempts`: select own or admin; insert own; admin read. `certificates`: read own or admin; admin ALL |
+| Not executed | The trailing "first admin" `update` is a **comment** only. Phase 2 replaces it with `bootstrap_admin()` |
+
+**Policy notes:**
+- `progress_admin_read` and `quiz_admin_read` duplicate part of the "own or admin" select policies.
+  This is harmless (policies are OR-ed) and not changed here.
+- `profiles` has no INSERT policy. Profiles are created only by the SECURITY DEFINER sign-up trigger.
+
+### 9.2 Permissions after Stage C
+
+**Explicit grants in the migration:**
+
+| Table | `anon` | `authenticated` |
+|---|---|---|
+| `courses`, `modules`, `lessons` | SELECT | SELECT |
+| `profiles` | – | SELECT, UPDATE |
+| `user_roles` | – | SELECT |
+| `lesson_progress` | – | SELECT, INSERT, UPDATE |
+| `quiz_attempts` | – | SELECT, INSERT |
+| `certificates` | – | SELECT |
+
+**Function EXECUTE:**
+- `current_user_is_admin()`: revoked from PUBLIC, granted to `anon` and `authenticated`.
+- The two trigger functions keep PostgreSQL's default PUBLIC EXECUTE. They can't be called except
+  as triggers.
+
+**Effective grants on Supabase (observed locally, both images, identical):**
+- Supabase's default privileges for `postgres` in `public` add **all table privileges** for `anon`,
+  `authenticated` and `service_role` on every new table: `DELETE, INSERT, MAINTAIN, REFERENCES,
+  SELECT, TRIGGER, TRUNCATE, UPDATE`. They also add EXECUTE on new functions to the same roles.
+- So after Stage C, `browser_role_table_grants` shows the full set for `anon` and `authenticated`
+  on all 8 tables. The migration's narrower grants are additive and change nothing.
+- **Row access is still controlled by RLS.** `TRUNCATE`, `REFERENCES`, `TRIGGER` and `MAINTAIN` are
+  not RLS-controlled; they aren't reachable through the REST API, but they are real privileges.
+- **Phase 2 section 7** (Stage D) revokes all of these from `anon` and `authenticated` and grants
+  least privilege. Hence the plan's instruction to keep the gap between C and D short and empty.
+- If the hosted project was created without Supabase's automatic grants, C1's
+  `default_privileges_in_public` shows it, and C3 shows only the explicit grants above. That variant
+  was **not** tested locally.
+
+### 9.3 Local rehearsal: `scripts/tests/test-stage-c.sh`, 13 / 13 on both images
+
+Images `supabase/postgres:17.12.0.002` and `17.12.0.006`, run at the same time. All SQL was run as
+`postgres`, from generated files sent as **one query** (as the SQL Editor does).
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| C1 | Snapshot after the Stage B marker | Marker true; Phase 2 false; no public tables, functions, policies; no auth.users trigger; counts 0 / not present |
+| C2 | Initial-schema file | GUARD PASSED; no error |
+| C3 | Snapshot after | 8 tables; 3 functions; 19 policies; RLS on all; `on_auth_user_created -> handle_new_user`; counts 0; fingerprint `81ee7a17…` |
+| C3s | Schema report C1 vs C3 | 146 DIFF lines, all "only in B" (new objects); nothing changed or removed |
+| F1 | Sign-up through the Auth server | 1 profile and role `learner` created |
+| N1 | Initial-schema file run again | Error (`type "app_role" already exists`); schema unchanged (0 DIFF) |
+| N2 | Initial-schema file on an unmarked database | `GUARD STOP`; 0 public relations |
+| R1 | Rollback with a user present | Refused; schema unchanged (0 DIFF) |
+| R2 | Rollback with a row in `courses` | Refused; row kept |
+| R3 | Rollback with an extra table (`admin_allowlist`) | Refused; initial schema kept |
+| R4 | Rollback on an unmarked database | `GUARD STOP` |
+| R5 | Rollback | Success. Schema report equals C1's (0 DIFF); snapshot equals C1 except the timestamp; marker intact; guard still passes |
+| R6 | Initial schema re-applied after R5 | Success; schema report equals C3's (0 DIFF) |
+
+**Cross-checks:**
+- The C3 snapshots of both images are identical apart from the timestamp.
+- Their schema reports compare with 0 DIFF.
+
+**Regression:**
+- `test-dev-guard.sh`: 26 / 26 on both images with the new builder.
+- The Stage B files that had already been run were moved out of `dev-run/` into an archive, unchanged
+  (hashes `ec1dcec7…` and `2f629429…`), because the builder correctly refused to overwrite them.
+
+### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
+
+| # | Assumption or risk | If it doesn't hold |
+|---|---|---|
+| C-H1 | `postgres` may create a trigger on `auth.users` and foreign keys to `auth.users` (Supabase documents this pattern; not yet run on this project) | Error; the transaction rolls back; nothing is created. Stop and redesign |
+| C-H2 | `pgcrypto` is already installed in schema `extensions` | C1 shows it. If not, stop before C2 (otherwise it would be installed into `public`) |
+| C-H3 | Supabase's default privileges in `public` decide the effective grants (section 9.2) | C3's grant row differs. Both variants are acceptable; anything else is a stop |
+| C-H4 | No users or data are added between C and D | Otherwise the C-rollback refuses (by design), and Phase 2 meets real data in development |
+| C-H5 | Hosted has more extensions than the local image (e.g. `pg_graphql`). GraphQL exposes the same tables under the same grants and RLS | Covered by D (grants) and E (API tests) |
+| C-H6 | The hosted Auth version uses `raw_user_meta_data` (C1 row) | C1 stops if it's missing |
+| C-H7 | The SQL Editor runs a 348-line file as one transaction, as with Stage B's files | An error rolls everything back |
+| C-H8 | The SQL Editor's "destructive operation" warning appears only for the rollback file (it drops objects) | Confirm only when deliberately running C-rollback |
+| C-H9 | Hosted event triggers (e.g. PostgREST schema reload, optional automatic RLS) don't interfere | An error rolls back. Automatic RLS would be harmless (RLS is enabled anyway) |
+
 ## 7. Known limitations of the local tests (kept deliberately)
 
 - **No valid administrator in the restore fixture.**

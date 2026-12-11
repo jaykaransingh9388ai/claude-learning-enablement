@@ -12,7 +12,8 @@
   - B3 marker created (cluster identifier `7709921036448056681`);
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
-- **Stages C onward have not started.** Production and the Netlify site haven't been touched.
+- **Stage C prepared for review** (build commit `5fd5322`). It hasn't been run. Stages C onward
+  have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
 
@@ -43,6 +44,8 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `supabase/reports/environment_snapshot.sql` | Quick fingerprint and row counts (limitations in its header) | No |
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
+| `supabase/rollback/202612100001_initial_schema_down.sql` | Undo of the initial schema on an **empty development** database (Stage C rollback); built with `build-dev-sql.sh initial-schema-down` | Dev only, with its own approval |
+| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback (13 cases) | Local only |
 | `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B5) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
@@ -196,13 +199,123 @@ nothing was committed; report the message as shown. Don't run B4 if B3 didn't su
 If B3 says it can't read the cluster identifier, **stop**: the guard can't work on hosted Supabase,
 and we'll redesign.
 
-### Stage C: initial schema [APPROVAL C]
+### Stage C: initial schema [APPROVAL C, given after reviewing the package]
+
+**Reviewed inputs (fixed for Stage C):**
+
+| Item | Value |
+|---|---|
+| Development project reference | `efvgqmkjscwwmosathan` |
+| Approved build commit | `5fd5322f372201c5341f8715d5a8e6b4a762ac55` |
+| `initial-schema-efvgqmkjscwwmosathan.sql` SHA-256 | `8436903372d149a6062df637553a457d68c3a1d020b6b021c00b8e62e592ee9a` |
+| `initial-schema-down-efvgqmkjscwwmosathan.sql` SHA-256 (rollback; built now, run only if needed) | `e6ba6a296cec4aca8292886b63600b3ad088b0c31902b47e3fe3b252a0e3b0b8` |
+
+**What the file contains.** It is exactly:
+- `begin;`;
+- the Stage B guard (unchanged; reference `efvgqmkjscwwmosathan`);
+- `supabase/migrations/202612100001_initial_schema.sql`, byte for byte;
+- `commit;`.
+
+The migration has no `if not exists` on its tables or types, so a second run fails and changes
+nothing.
+
+**Sequence: do every step in order; stop at the first mismatch.**
 
 | # | Step | Expected |
 |---|---|---|
-| C1 | Run `supabase/reports/environment_snapshot.sql` (read-only) and export it as CSV | Marker `true`; no public tables; counts 0 |
-| C2 | Generate with `build-dev-sql.sh initial-schema <dev-ref>` and run it | `GUARD PASSED`; success |
-| C3 | Snapshot again, and run `schema_comparison.sql` (with `set search_path = '';` first). Save both as "dev after initial schema" | 8 public tables; 1 trigger on `auth.users` |
+| C0 | **Build and verify** both files from the approved commit: one command, below | Both SHA-256 values match the table above. **Any difference: stop** |
+| C0r | **Review** the generated file. Line 1 must end `(sources: commit 5fd5322f3722).`; `v_expected_ref` must be `'efvgqmkjscwwmosathan'`. The dashboard URL must show `/project/efvgqmkjscwwmosathan` | All match |
+| C1 | **Before:** run `supabase/reports/environment_snapshot.sql` (read-only) and export CSV as "dev before initial schema". Then run `set search_path = '';` followed by `supabase/reports/schema_comparison.sql` in one query, and export CSV as "dev schema before initial schema" | See "C1 expected" below. **Stop** if a required value differs |
+| C2 | **Apply:** paste the whole hash-matched `initial-schema-…sql` file into the SQL Editor and run it once | `Success. No rows returned`, no error. Any error means the transaction rolled back and nothing was created: send the message |
+| C3 | **After:** the same two read-only reports, exported as "dev after initial schema" and "dev schema after initial schema" | See "C3 expected" below |
+
+Command for C0, run from the top folder of your clone. It only reads the repository and writes local
+files:
+
+```bash
+git fetch origin claude/beautiful-hypatia-d5zt76 \
+  && git worktree add --detach ../clh-stage-c 5fd5322f372201c5341f8715d5a8e6b4a762ac55 \
+  && cd ../clh-stage-c \
+  && scripts/build-dev-sql.sh initial-schema efvgqmkjscwwmosathan \
+  && scripts/build-dev-sql.sh initial-schema-down efvgqmkjscwwmosathan \
+  && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql dev-run/initial-schema-down-efvgqmkjscwwmosathan.sql
+```
+
+To re-check the hashes later, run this from the same top folder:
+
+```bash
+cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql dev-run/initial-schema-down-efvgqmkjscwwmosathan.sql
+```
+
+**C1 expected (environment snapshot rows):**
+
+| Row | Required value | Stop if different? |
+|---|---|---|
+| `current_user` | `postgres` | Yes |
+| `is_development_marker_present` | `true` | Yes |
+| `phase2_applied` | `false` | Yes |
+| `extensions` | Must include `pgcrypto … in extensions`. The rest is informational: hosted has more extensions than the local image | **Yes, if pgcrypto is missing or not in `extensions`.** The migration's `create extension if not exists pgcrypto` would otherwise install it in `public` |
+| `public_tables`, `public_columns`, `public_columns_fingerprint` | empty | Yes |
+| `triggers_on_auth_users`, `public_functions`, `policies` | `none` | Yes |
+| `rls_disabled_tables`, `browser_role_table_grants`, `function_execute_grants …` | `none` | Yes |
+| `counts_auth.users`, `counts_auth.identities`, `counts_auth.sessions`, `counts_auth.mfa_factors` | `0` | Yes |
+| `counts_public.*` | `table not present` | Yes |
+| `auth_users_columns_used_by_app` | `deleted_at, email, email_confirmed_at, id, raw_user_meta_data` | Yes: `handle_new_user()` reads `raw_user_meta_data` |
+| `server_version` | `17.12` | No (record it) |
+| `default_privileges_in_public` | Record it. It decides which grants C3 shows (see below) | No |
+| `cli_migration_history`, `storage_buckets`, `counts_storage.*` | Record them (hosted has a Storage schema; the local stack had none) | No |
+
+**C3 expected (environment snapshot rows):**
+
+| Row | Required value |
+|---|---|
+| `is_development_marker_present` / `phase2_applied` | `true` / `false` |
+| `public_tables` | `certificates, courses, lesson_progress, lessons, modules, profiles, quiz_attempts, user_roles` |
+| `public_columns_fingerprint` | `81ee7a17a76a7263fa911120a32ab1ae`. It covers all 54 columns with their types and NOT NULL; locally identical on both images |
+| `triggers_on_auth_users` | `on_auth_user_created -> handle_new_user` |
+| `public_functions` | `current_user_is_admin(); handle_new_user(); set_updated_at()` |
+| `policies` | 19 entries, exactly as listed in `BACKUP_RESTORE_EVIDENCE.md` section 9 |
+| `rls_disabled_tables` | `none` |
+| `counts_auth.*`, `counts_public.*` (the 8 tables) | `0`. The other `counts_public.*` stay `table not present` |
+| `browser_role_table_grants` | **Depends on C1's `default_privileges_in_public`.** If it shows `postgres r: …anon=arwdDxtm…,authenticated=arwdDxtm…` (Supabase's usual default, as locally): every one of the 8 tables shows `anon` and `authenticated` with `DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE`. If it shows no such entry: only the migration's explicit grants (listed in evidence section 9). **Stop** if it is neither |
+| `function_execute_grants …` | With Supabase's usual defaults: `current_user_is_admin anon,authenticated; handle_new_user PUBLIC,anon,authenticated; set_updated_at PUBLIC,anon,authenticated` |
+
+**C3 schema report.** Optionally compare it with the C1 schema report:
+
+```bash
+scripts/compare-schema-reports.sh "dev schema before initial schema.csv" "dev schema after initial schema.csv"
+```
+
+Every DIFF line must be `only in B`, i.e. an object that is new after Stage C. Locally there were
+146 such lines and no changed or removed object.
+
+**Between Stage C and Stage D:**
+- Until Phase 2 (Stage D) runs, Supabase's default grants give `anon` and `authenticated` every table
+  privilege on the 8 tables. Row access is still limited by RLS, but `TRUNCATE`, `REFERENCES`,
+  `TRIGGER` and `MAINTAIN` are not RLS-controlled (they aren't exposed through the REST API).
+- Phase 2 section 7 revokes them and grants least privilege.
+- **Keep the gap short. Don't sign up users or add content between C and D.** The development
+  project's API keys aren't used by the live site.
+
+**C-rollback (only if Stage C must be undone, and only with its own approval):**
+- **Use the hash-matched `initial-schema-down-…sql`** (SHA-256 above). It is `begin; guard; …;
+  commit;` like every other file.
+- **It refuses, changing nothing, unless all of these hold:**
+  - `auth.users` is empty;
+  - `public` holds exactly the 8 tables and 3 functions;
+  - every table is empty.
+- **It drops,** without CASCADE: the `auth.users` trigger, the 8 tables (with their policies,
+  indexes and grants), the 3 functions and the 2 types. It then checks that `public` is empty.
+- **The SQL Editor will warn about a destructive operation.** Confirm only when running this file.
+- **Expected:** `Success. No rows returned`. Afterwards the C1 snapshot and C1 schema report must
+  come out the same as before Stage C, apart from the timestamp (proved locally: 0 DIFF).
+- **Limitations:**
+  - It is for an empty development schema only. It is not a data recovery tool, and it isn't used in
+    production.
+  - After Phase 2 it refuses (extra tables). Roll back Phase 2 first (Stage F's file).
+  - It doesn't remove `pgcrypto` (installed by Supabase before Stage C) or the Stage B marker.
+  - If it refuses for an unexpected reason, the fallback for development is to delete and recreate
+    the dev project. That means repeating Stages A and B, with a new reference and a new marker.
 
 ### Stage D: Phase 2 migration [APPROVAL D]
 
