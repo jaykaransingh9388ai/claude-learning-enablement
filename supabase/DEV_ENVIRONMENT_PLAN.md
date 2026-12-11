@@ -5,9 +5,16 @@
 > documentation only: the Stage B sequence (build, verify hash, review, execute) and the revision
 > labels. No SQL, guard, check or builder logic changed since that commit.
 
-**Status: prepared for review only.** Nothing here has been run against any Supabase project or
-Netlify site. Every step is done by you. Each stage has its **own approval**, and no stage starts
-until its approval has been given.
+**Status:**
+- **Stage A done**: the dev project `efvgqmkjscwwmosathan` was created.
+- **Stage B done in development only**:
+  - B0–B2 confirmed;
+  - B3 marker created (cluster identifier `7709921036448056681`);
+  - B4 guard passed;
+  - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
+- **Stages C onward have not started.** Production and the Netlify site haven't been touched.
+- Every step is done by you. Each stage has its **own approval**, and no stage starts until its
+  approval has been given.
 
 > **Fixed facts.**
 > - **Production is `mxnwudtbfzytphxkcsvv`.** It serves the live site

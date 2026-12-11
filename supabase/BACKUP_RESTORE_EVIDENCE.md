@@ -713,23 +713,84 @@ Inside a transaction that was rolled back afterwards, we changed:
 comparisons gave the expected results: the same database against itself gave 0 DIFF, and two separate
 databases gave 1 expected DIFF (a Storage policy).
 
-## 6. PENDING: hosted Supabase validation (nothing below has been validated)
+## 6. Hosted Supabase validation: status
 
-Every result in this report comes from local containers. Each item below can only be settled on the
-real hosted projects, in the stages named, and each stage needs its own approval.
+Apart from section 8 (Stage B on the development project), every result in this report comes from
+local containers. Each item below can only be settled on the real hosted projects, in the stages
+named, and each stage needs its own approval.
+- **Settled by Stage B:** H1 and, for the marker and check files only, H7.
+- **Still pending:** everything else.
 
 | # | Pending item | Why it matters | Where it gets settled |
 |---|---|---|---|
-| H1 | **Whether `pg_control_system()` can be read on hosted Supabase**, by the `postgres` role in the SQL Editor | The development marker and guard depend on it. If it can't be read, the marker isn't created (fail closed) and the guard design must be revisited | Stage B (marker), on the dev project only |
+| H1 | **SETTLED (Stage B, section 8):** `pg_control_system()` is readable by `postgres` in the dev project's SQL Editor. Originally: whether `pg_control_system()` can be read on hosted Supabase, by the `postgres` role in the SQL Editor | The development marker and guard depend on it. If it can't be read, the marker isn't created (fail closed) and the guard design must be revisited | Stage B (marker), on the dev project only |
 | H2 | **Actual Storage service behaviour:** its own triggers, functions, ownership, any default policies, and the real `storage.*` table set | The preflight and schema-comparison exemption assumes the Storage service's triggers have their function in schema `storage`, owned by `supabase_storage_admin`, on tables it owns. This hasn't been checked against the real service (image unavailable here) | Stage C/D schema report on dev; Stage H (`supabase start` on your machine) |
 | H3 | **Storage file backup and restore** (`supabase storage cp`, bucket settings) | Database backups contain only object metadata. A verified database restore says nothing about files | Stage P1 only if production has Storage objects (snapshot `counts_storage.objects`) |
 | H4 | **Hosted Postgres and Auth versions vs the tested images** (Postgres 17.12.0.006, Auth v2.199.0) | Schema, privileges and Auth tables may differ by platform version | Stage A (version noted), Stages C/D |
 | H5 | **Whether the hosted Auth service creates triggers on auth tables** | The report lists every auth trigger. Locally the Auth service creates none | Stage C/D schema report on dev |
 | H6 | **REST API (PostgREST), Realtime, gateway** | Not available locally. API-level permission behaviour is untested | Stage E (V-tests on dev) |
-| H7 | **SQL Editor execution of the generated files** | Emulated locally with a single-query psql run (G11) | Stages B–D on dev |
+| H7 | **PARTLY SETTLED (Stage B, section 8):** the SQL Editor ran the generated mark file, with explicit `begin; … commit;`, and the check file, with `begin; … rollback;`. Still pending for the migration, test and rollback files (Stages C–G). Originally: SQL Editor execution of the generated files | Emulated locally with a single-query psql run (G11) | Stages B–D on dev |
 | H8 | **Restore into a new hosted project** (recovery R-C) | Not tested at all; the verifier deliberately refuses non-local targets | Separate approval, if ever needed |
 | H9 | **The website against a restored stack** | Manual check only (plan §4.6) | Stage H, on your machine |
 | H10 | **Supabase CLI 2.x** | The backup script requires CLI 3 or later | — |
+
+## 8. Stage B on the development project `efvgqmkjscwwmosathan` (hosted)
+
+> **Hosted results**, the first in this report.
+> - The **development** project only, run by the owner in the Supabase SQL Editor after separate
+>   approvals for B0–B1, B3 and B4.
+> - Production (`mxnwudtbfzytphxkcsvv`) was not touched. Claude did not connect to any Supabase
+>   project. The values below were reported by the owner from the SQL Editor.
+
+**Inputs:**
+- Approved build commit: `a975ddfdf5317cfab3f7e55170a9a647bee97280`.
+- Documentation at `c26c9a19c0e8e4b98c1d54dbf5853e6c2277555c`.
+
+| Step | What happened | Result |
+|---|---|---|
+| B0 | Both files built from `a975ddf` in a fresh clone downloaded from GitHub, with the plan's command run as written | Built; checkout clean |
+| B1 | SHA-256 compared with the reviewed values | Mark `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` and check `2f629429a41a6650c4bc0c0e999235a73679d3b07b22ec3d8e3b2e3728a968ba` both **match**; byte-identical to the reviewed files |
+| B2 | Owner checked line 1 (commit `a975ddfdf531`), the reference lines, and the dashboard URL `/project/efvgqmkjscwwmosathan` | Confirmed |
+| B3 | Mark file run once, complete and unedited | **Passed.** Result row below; 1 row; no error |
+| B4 | Check file run once, complete and unedited; ends in `ROLLBACK` | **Passed.** `Success. No rows returned`; no error |
+
+**B3 result row (as reported by the owner):**
+
+| Column | Value | Required |
+|---|---|---|
+| `result` | development marker created | same |
+| `project_ref` | efvgqmkjscwwmosathan | same |
+| `cluster_system_identifier` | 7709921036448056681 | non-zero |
+| `marked_by` | postgres | postgres |
+| `server_version` | 17.12 | 17.x |
+| `schema_api_access` | false | false |
+| `table_api_access` | false | false |
+
+**How the passes are established:**
+- **B3: the in-transaction checks passed.**
+  - The row is produced only after `COMMIT`.
+  - Any failed check before it (role, empty project, readable cluster identifier, the API-role
+    permission check) raises an error and rolls everything back.
+  - The SQL Editor showed no NOTICE text. None was captured, and none was required.
+- **B4: the guard passed.**
+  - Every guard failure raises an error (`GUARD STOP …`), and none was shown.
+  - The `GUARD PASSED` notice wasn't displayed. The SQL Editor doesn't show notices, so the pass is
+    established by the absence of an error, as the plan states.
+  - The file ends in `ROLLBACK`, so it changed nothing.
+- **Transcription.** The cluster identifier was transcribed from a screenshot. It is a record only:
+  the guard compares the value stored in the database, not this copy.
+
+**What Stage B settled on hosted Supabase:**
+- The SQL Editor runs as `postgres`.
+- `pg_control_system()` can be read (H1).
+- The new project was empty: no users and no objects in `public`.
+- After the marker's revokes, `anon`, `authenticated` and `service_role` have no access to
+  `clh_env`. Before COMMIT this was enforced by the effective-permission check; after COMMIT the
+  report showed both columns false.
+- Explicit `begin; … commit;` and `begin; … rollback;` files run correctly in the SQL Editor (H7,
+  partly).
+
+**Next:** Stage C (initial schema), which needs its own approval.
 
 ## 7. Known limitations of the local tests (kept deliberately)
 
