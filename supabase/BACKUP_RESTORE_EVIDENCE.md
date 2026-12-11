@@ -228,6 +228,112 @@ their function lives outside those schemas.
 - **Recommended fix:** list every non-internal trigger on auth tables, and every trigger on storage
   tables other than the Storage service's own.
 
+## 2c. Schema comparison: trigger coverage (commit `b7d6f14`)
+
+**Change.** The trigger section of `supabase/reports/schema_comparison.sql` now lists:
+
+| Table schema | Listed |
+|---|---|
+| `public` | Every non-internal trigger (unchanged) |
+| `auth` | Every non-internal trigger, **whatever schema its function is in**. The Auth service creates no triggers on its tables. |
+| `storage` | Every non-internal trigger **except** the Storage service's own (definition below) |
+
+- **The Storage service's own trigger** must meet all three conditions:
+  - the table is owned by `supabase_storage_admin`;
+  - the trigger function is in schema `storage`;
+  - that function is owned by `supabase_storage_admin`.
+- **Never excluded merely because of the schema.** Being in `auth` or `storage` is never, on its own,
+  a reason to leave a trigger out.
+- **Internal triggers** (`tgisinternal`, created by PostgreSQL for foreign keys) are never listed.
+  Their constraints are listed under "constraint".
+- **Same rule in the preflight.** `scripts/sql/restore_target_preflight.sql` uses the identical
+  exemption.
+
+**Before**, auth and storage triggers were listed only if their function lived outside `auth` and
+`storage`.
+
+**Test script.** `scripts/tests/test-schema-comparison.sh` works on one local container with the
+initial schema and Phase 2. Each case:
+1. makes one change inside a transaction;
+2. reports inside that same transaction;
+3. rolls back;
+4. compares with the baseline, checking the exact DIFF count and that the expected object is named.
+
+### Results: current SQL (23 / 23) and the previous SQL (commit `0e5593e`, 19 / 23)
+
+| Case | What was changed | Expected | Current | Previous SQL |
+|---|---|---|---|---|
+| RB | Phase 2 applied, then rolled back, vs before Phase 2 | 0 DIFF | 0 (161 / 161 objects) | 0 |
+| S0 | Same database, two reports (as supabase_admin and as postgres) | 0 DIFF | 0 (309 / 309) | 0 |
+| T1 | Custom trigger on `auth.users`, function in `auth` | 1 | 1 | **0 (missed)** |
+| T2 | Custom trigger on `auth.identities`, function in `auth` | 1 | 1 | **0 (missed)** |
+| T3 | Custom trigger on `storage.objects`, function in `public` | 3 (trigger, function, function privileges) | 3 | 3 |
+| T4 | Storage-service-shaped trigger on `storage.objects` | 0 (exempt) | 0 | 0 |
+| T5 | Trigger on `storage.objects`, function in `storage` owned by supabase_admin | 1 | 1 | **0 (missed)** |
+| T6 | Service-owned storage function, on a storage table not owned by supabase_storage_admin | 1 | 1 | **0 (missed)** |
+| T7 | Foreign key added to `public.lessons` (PostgreSQL adds internal triggers) | 1 (constraint only) | 1 | 1 |
+| T7b | Internal triggers in the database / listed in the report | >0 / 0 | 168 / 0 | 168 / 0 |
+| T8 | `on_auth_user_created` disabled | 1 (changed) | 1 | 1 |
+| T9 | `on_auth_user_created` dropped | 1 (only in A) | 1 | 1 |
+| T10 | `courses_set_updated_at` redefined | 1 (changed) | 1 | 1 |
+| G1 | Index | 1 | 1 | 1 |
+| G2 | Column default | 1 | 1 | 1 |
+| G3 | Check constraint | 1 | 1 | 1 |
+| G4 | View | 4 (view, relation, column, privileges) | 4 | 4 |
+| G5 | Sequence | 3 (sequence, relation, privileges) | 3 | 3 |
+| G6 | Sequence increment | 1 | 1 | 1 |
+| G7 | Table grant | 1 | 1 | 1 |
+| G8 | Public trigger | 1 | 1 | 1 |
+| G9 | RLS disabled | 1 | 1 | 1 |
+| G10 | CREATE on schema `public` | 1 | 1 | 1 |
+
+**Six expectations corrected during development.** A first run showed six cases failing. In each,
+**the report was correct and the test's expectation was wrong.**
+
+| Case | Original expectation | What was wrong | Corrected |
+|---|---|---|---|
+| T3 | 2 DIFF | A new `public` function also gets its own `function_privilege` line | 3 DIFF; the function's name is matched without the schema, as the report writes it |
+| T7 | 1 DIFF, by adding a new column plus a foreign key | The new column was itself a second (correct) difference | Foreign key on an existing column (`lessons.module_id` → `modules.id`): the only difference is the new FK constraint |
+| G2 | Name `column public.courses.description` | The report names columns `courses.description`, without the schema | Name corrected; the count (1) was already right |
+| G3 | Name `constraint public.courses.g3_chk` | Same naming issue for constraints | Name corrected; count (1) unchanged |
+| G4 | 1 DIFF | A new view also gets relation, column and privilege lines | 4 DIFF, each one named |
+| G5 | 1 DIFF | A new sequence also gets relation and privilege lines | 3 DIFF |
+
+- **Nothing was weakened.** No check was removed or loosened. Every case still requires the **exact**
+  DIFF count, and names the specific object that must appear.
+- **Counts that went up describe more detection:** each extra line is a real, additional difference
+  the report finds.
+- **T7 is still a genuine foreign-key test.** It adds a real FK constraint (shown as
+  `FOREIGN KEY (module_id) REFERENCES public.modules(id)`), and that constraint must be the only
+  difference.
+  - It shows that the internal triggers PostgreSQL creates for a foreign key are not reported.
+  - T7b checks the same on the baseline: 168 internal triggers in the database, 0 listed.
+  - The test doesn't separately count the internal triggers created inside T7's own transaction. By
+    PostgreSQL's design, every foreign key creates them.
+
+**Regression:** `scripts/tests/test-restore-verify.sh` (which uses this report) was run in parallel.
+All 20 cases passed:
+- P0 and F0 verified;
+- R1–R3, A2–A4, A7 and A7b failed, as required;
+- F1–F10 were refused with exit 4, and nothing was restored.
+
+**Cleanup:**
+- no containers left;
+- no `clh-schema-test.*` or `clh-restore-test.*` folders;
+- `backups/` empty before and after.
+
+**Limitations:**
+- **Real Storage service not tested.** Its image couldn't be downloaded here, so whether its real
+  triggers match the exemption is unconfirmed. If they don't, they're listed on **both** sides of a
+  development-vs-production comparison, so they cancel out. In a local restore check they would show
+  as a difference, and the verifier would fail closed.
+- **Auth service triggers.** "The Auth service creates no triggers" is checked against Auth v2.199.0
+  locally. If a hosted Auth version adds one, it appears in both hosted projects' reports alike.
+- **Backups don't carry auth-schema trigger functions.** A source trigger on an auth table whose
+  function is in `auth` is now reported. The CLI backup doesn't contain functions in the `auth`
+  schema, so a restore check of such a backup fails, by design: the backup can't recreate that
+  trigger.
+
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
 | # | Case | Outcome |
