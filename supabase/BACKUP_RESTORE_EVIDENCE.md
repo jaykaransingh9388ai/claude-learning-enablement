@@ -536,31 +536,67 @@ are ever deleted.
 | G13 | Builder with the production reference / a malformed reference | Refused, exit 3 / exit 2 |
 | G14 | Reference parser unit tests (`scripts/tests/test-supabase-target.sh`) | 30 / 30 PASS |
 
-## 3a. Stage B preparation: marker, guard and builder, retested (`scripts/tests/test-dev-guard.sh`)
+## 3a. Stage B preparation: marker, guard and builder (`scripts/tests/test-dev-guard.sh`)
 
 > Local containers only. The dev project reference (`efvgqmkjscwwmosathan`) was used only as text
 > inside the generated files. Nothing connected to any Supabase project.
 
-**Changes for Stage B:**
-- **`00_mark_development_project.sql`:** after `COMMIT` it now prints one read-only row. The row
-  adds `marked_by`, `server_version`, and two checks: whether `anon`, `authenticated` or
-  `service_role` can use the `clh_env` schema (`schema_api_access`) or the marker table
-  (`table_api_access`). Both are expected to be false. This lets Stage B confirm on the hosted
-  project what G8 shows locally. The checks, the marker table and the revokes are unchanged.
-- **`build-dev-sql.sh`:**
-  - The header no longer has a timestamp. It names the source commit instead (and marks it
-    `+uncommitted` if the sources have uncommitted changes).
-  - So the same commit and reference always give a byte-identical file, and the builder prints its
-    SHA-256 for comparison.
-  - The `mark` header says "If any check fails" (there is no guard in that file).
-- **`01_assert_development_project.sql`:** unchanged.
-- **New test script** replacing the earlier hand-run checks: 18 cases, built only from generated
-  files and run as the `postgres` role.
+### Revision 2 (after the independent review of `0de7487`)
 
-**Results: 18 / 18 on both images, two runs at the same time:**
-- `supabase/postgres:17.12.0.002` matches the version the dev project reports.
-- `supabase/postgres:17.12.0.006` is the image used for all the other tests.
-- In both, `server_version` reports `17.12`.
+**Changes to `00_mark_development_project.sql`:**
+- **The executing role must be `postgres`.**
+  - New check before anything is created: `current_user = 'postgres'`, otherwise STOP with nothing
+    changed.
+  - It runs after the reference and database checks, and before the cluster-identifier, marker,
+    user and `public` checks.
+- **API-role permission check inside the marker transaction.** After the schema, table and row are
+  created and the revokes are done, a second `DO` block checks the effective privileges of `anon`,
+  `authenticated` and `service_role`, still before `COMMIT`:
+  - **Schema `clh_env`:** `USAGE`, `CREATE`.
+  - **Marker table:** any table privilege (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`,
+    `REFERENCES`, `TRIGGER`, `MAINTAIN`).
+  - **Columns:** any column privilege (`has_any_column_privilege`).
+  - "Effective" includes privileges inherited through role membership (for example
+    `pg_read_all_data`) and through `PUBLIC`.
+  - Any privilege raises an exception that names each role and privilege. The whole transaction is
+    rolled back, so no schema, table or row remains.
+  - On success it prints `NOTICE: API-role permission check passed …`.
+- **Post-commit report kept** as a second confirmation (changes nothing). Its `table_api_access`
+  column now uses the same privilege list, including `MAINTAIN` and column privileges.
+- The file's header comment now separates what happens **before COMMIT** (all checks, creation,
+  revokes, the permission check) from what happens **after COMMIT** (report only).
+
+**Changes to `build-dev-sql.sh`:**
+- The `mark` file's generated header now describes the same split:
+  - **BEFORE COMMIT, in one transaction:** each check, the creation, the revokes and the
+    effective-permission check. Any failure rolls everything back.
+  - **AFTER COMMIT:** a read-only report that changes nothing.
+- The `check` file's header now says the file ends in ROLLBACK and changes nothing either way.
+
+**Unchanged:** `01_assert_development_project.sql`.
+
+**New test cases:**
+
+| Case | Test | Outcome (both images) |
+|---|---|---|
+| M8 | Generated marker file run as `supabase_admin` instead of `postgres` | Refused (wrong role); no marker |
+| N1 | `anon` is a member of `pg_read_all_data`, which the marker's REVOKE can't remove | Refused **at the permission check**, i.e. after creation and revokes. Error names `anon: USAGE on schema clh_env`. Rolled back: no `clh_env` schema, table or row |
+| N1b | Same run | The error also names `anon: privilege on table clh_env.environment_marker` |
+| N2 | `authenticated` is a member of `pg_write_all_data` | Refused at the permission check (`authenticated: USAGE on schema clh_env`). Rolled back: no schema, table or row |
+| N3 | Control: an event trigger grants a column privilege to `authenticated` at CREATE TABLE | The marker's REVOKE ALL removes it. Check passes; marker created |
+| N4 | Column-only privilege that survives the revokes (one extra `grant select (project_ref) … to authenticated` in a test copy of the file, after the revokes) | Refused at the column check. Rolled back: no schema, table or row |
+
+- **M5 now also requires** the in-transaction `API-role permission check passed` notice.
+- A first attempt at N2 used "`service_role` member of `postgres`". That setup is impossible on these
+  images, because `postgres` is already a member of `service_role` and Postgres rejects circular
+  membership. N2 was changed to `pg_write_all_data`. No check was weakened.
+- On the first full run, M8 reported a failure: the test was checking "no marker" while database B
+  still held the copy from G4. M8 was moved to after that copy is removed. The marker file itself
+  had refused correctly (wrong role).
+
+**Results: 24 / 24 on both images, two runs at the same time:**
+- the 18 original cases;
+- M8, N1, N1b, N2, N3 and N4.
 
 | Case | Test | Outcome (both images) |
 |---|---|---|
@@ -568,9 +604,11 @@ are ever deleted.
 | M2 | Marker file with the production reference written in by hand | Refused; no marker |
 | M3 | Database with a user in `auth.users` | Refused; no marker |
 | M4 | Database with a table in `public` | Refused; no marker |
-| M5 | Mark an empty database | Created. Reference correct; cluster identifier equals `pg_control_system()`; `marked_by` postgres; `schema_api_access` false; `table_api_access` false |
+| M5 | Mark an empty database | Created. The in-transaction API-role check passed. Report: reference correct; cluster identifier equals `pg_control_system()`; `marked_by` postgres; `server_version` 17.12; `schema_api_access` false; `table_api_access` false |
 | M6 | Mark again | Refused; still 1 row |
 | M7 | `pg_control_system()` not executable by `postgres` | Refused; no marker |
+| M8 | Run as `supabase_admin` | Refused; no marker |
+| N1, N1b, N2, N3, N4 | As above | As above |
 | G1 | Check file on the marked database | `GUARD PASSED`; marker unchanged; 0 public tables |
 | G2 | Check file built for another reference | `GUARD STOP` (wrong reference) |
 | G3 | Check file on an unmarked database | `GUARD STOP` (no marker) |
@@ -583,14 +621,29 @@ are ever deleted.
 | B2 | Builder run twice | Byte-identical |
 | B3 | Where the reference appears in the mark file | 2 header comment lines, 1 code line (`v_expected_ref`); no placeholder |
 
-**Cleanup:** no containers, no `/tmp/clh-*` folders and no generated files left in `dev-run/`.
+**Images:**
+- `supabase/postgres:17.12.0.002` matches the version the dev project reports.
+- `supabase/postgres:17.12.0.006` is the image used for the other tests.
+- Both report `server_version` 17.12.
 
-**Still pending (section 6, H1, H2, H7):**
-- whether `pg_control_system()` can be read by the hosted SQL Editor role;
-- the hosted `public` schema actually being empty for M4's check;
-- how the hosted SQL Editor runs explicit `begin; … commit;`.
+**Cleanup:** no containers, no `/tmp/clh-*` folders and no generated files left in `dev-run/`. The
+test refuses to overwrite or delete a file already in `dev-run/`: on one attempt it found the
+previous review files and stopped. They were removed by hand and rebuilt from the new commit.
 
-Stage B itself answers these. If B2 refuses, nothing is changed.
+### Revision 1 (`0de7487`), for reference
+
+- Added the post-commit report row.
+- Made the builder deterministic (commit in the header, SHA-256 printed).
+- Added the test script with the original 18 cases, which passed 18 / 18 on both images.
+
+### Still pending on the hosted project (section 6: H1, H2, H7)
+
+Stage B itself answers each of these. If any check fails, the marker transaction rolls back and
+nothing is changed.
+- Whether the SQL Editor's role is `postgres` and can read `pg_control_system()`.
+- Whether the hosted `public` schema is empty.
+- Whether any API role on hosted Supabase has inherited privileges, which the new check would refuse.
+- How the SQL Editor runs an explicit `begin; … commit;`.
 
 ## 4. Full development rehearsal on a local stack (generated files only)
 

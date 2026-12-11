@@ -14,11 +14,22 @@
 --                              database cluster was created (pg_control_system()). It cannot be set
 --                              from SQL and is not carried by a dump/restore, so it ties the marker
 --                              to this physical database.
--- After COMMIT it prints one read-only row: the marker, the server version, and whether any API role
--- (anon, authenticated, service_role) can use the clh_env schema or the marker table (expected: false).
--- It refuses (and changes nothing) if: the reference is missing, malformed or is the production
--- reference; the cluster identifier cannot be read; the project already has users or any table in
--- public (production has both); or a marker already exists.
+--
+-- BEFORE COMMIT (one transaction; any failure raises an error, the whole transaction is rolled back
+-- and no marker remains):
+--   1. the reference is set, is 20 lowercase letters and is not the production reference;
+--   2. the database is `postgres` and the executing role (current_user) is `postgres`;
+--   3. the cluster identifier can be read and is not empty;
+--   4. no marker schema exists, auth.users has no users, and schema public has no objects;
+--      -> only then: create schema clh_env and the marker table, insert the row,
+--         revoke everything on both from PUBLIC, anon, authenticated and service_role;
+--   5. effective-permission check AFTER the revokes: anon, authenticated and service_role must have
+--      no privilege on schema clh_env (USAGE, CREATE), none on the marker table (any table
+--      privilege) and none on any of its columns. Effective means including privileges inherited
+--      through role membership (for example pg_read_all_data) or PUBLIC. Any privilege raises an
+--      error, so the marker is never committed while an API role can reach it.
+-- AFTER COMMIT (report only; changes nothing): one row with the marker, marked_by, server_version
+-- and the same API-access results again (expected: false, false). It confirms, it does not protect.
 begin;
 
 do $$
@@ -35,6 +46,9 @@ begin
   end if;
   if current_database() <> 'postgres' then
     raise exception 'STOP: connected to database %, expected postgres. Nothing was changed.', current_database();
+  end if;
+  if current_user <> 'postgres' then
+    raise exception 'STOP: running as role %, expected postgres (the SQL Editor role). Nothing was changed.', current_user;
   end if;
   begin
     select system_identifier into strict v_sysid from pg_control_system();
@@ -73,10 +87,38 @@ $$;
 revoke all on schema clh_env from public, anon, authenticated, service_role;
 revoke all on table clh_env.environment_marker from public, anon, authenticated, service_role;
 
+-- Effective-permission check, still inside the transaction. If any API role can reach the schema,
+-- the table or any column, this raises an error: the transaction is rolled back and no marker remains.
+do $$
+declare
+  v_role text;
+  v_problems text[] := '{}';
+begin
+  foreach v_role in array array['anon', 'authenticated', 'service_role'] loop
+    if has_schema_privilege(v_role, 'clh_env', 'USAGE') then
+      v_problems := v_problems || format('%s: USAGE on schema clh_env', v_role);
+    end if;
+    if has_schema_privilege(v_role, 'clh_env', 'CREATE') then
+      v_problems := v_problems || format('%s: CREATE on schema clh_env', v_role);
+    end if;
+    if has_table_privilege(v_role, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') then
+      v_problems := v_problems || format('%s: privilege on table clh_env.environment_marker', v_role);
+    end if;
+    if has_any_column_privilege(v_role, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,REFERENCES') then
+      v_problems := v_problems || format('%s: privilege on a column of clh_env.environment_marker', v_role);
+    end if;
+  end loop;
+  if cardinality(v_problems) > 0 then
+    raise exception 'STOP: API roles can still reach the marker after the revokes (%). Rolled back; no marker was created.', array_to_string(v_problems, '; ');
+  end if;
+  raise notice 'API-role permission check passed: anon, authenticated and service_role have no access to clh_env.';
+end;
+$$;
+
 commit;
 
--- Read-only report (changes nothing). Expected: one row; every *_api_access column false.
--- server_version is informational: record it with the marker result.
+-- AFTER COMMIT: read-only report (changes nothing). Expected: one row; both *_api_access columns
+-- false (already enforced before COMMIT above). server_version is informational.
 select 'development marker created' as result,
        m.project_ref,
        m.cluster_system_identifier,
@@ -85,6 +127,7 @@ select 'development marker created' as result,
        current_setting('server_version') as server_version,
        (select bool_or(has_schema_privilege(r, 'clh_env', 'USAGE') or has_schema_privilege(r, 'clh_env', 'CREATE'))
           from unnest(array['anon', 'authenticated', 'service_role']) as r) as schema_api_access,
-       (select bool_or(has_table_privilege(r, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
+       (select bool_or(has_table_privilege(r, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+                       or has_any_column_privilege(r, 'clh_env.environment_marker', 'SELECT,INSERT,UPDATE,REFERENCES'))
           from unnest(array['anon', 'authenticated', 'service_role']) as r) as table_api_access
 from clh_env.environment_marker m;

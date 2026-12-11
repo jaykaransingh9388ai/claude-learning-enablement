@@ -31,7 +31,7 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `supabase/reports/environment_snapshot.sql` | Quick fingerprint and row counts (limitations in its header) | No |
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
-| `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M7, G1–G8, B1–B3) on two throwaway local stacks | Local only |
+| `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B3) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
 ---
@@ -62,6 +62,7 @@ reference.
 
 The marker script refuses, changing nothing, if any of these is true:
 - the reference is malformed or is production's;
+- the database isn't `postgres`, or the executing role (`current_user`) isn't `postgres`;
 - `pg_control_system()` can't be read;
 - the project already has users, or any object in `public` (production has both);
 - a marker already exists.
@@ -70,6 +71,12 @@ Otherwise it stores, in a private schema `clh_env` that the API doesn't expose:
 - the reference you verified;
 - the database cluster's **system identifier**, a 64-bit value PostgreSQL generates when the cluster
   is created. SQL can't set it, and a dump or restore doesn't carry it.
+
+It then revokes all access from `PUBLIC`, `anon`, `authenticated` and `service_role`.
+- **Still before COMMIT**, it checks the *effective* privileges of those three roles on the schema,
+  the table and its columns, including privileges inherited through role membership.
+- If any remain, it raises an error and the whole transaction rolls back, so no marker exists.
+- Only after COMMIT does it print a read-only report repeating those results.
 
 **At every run (every later stage).** The generated file is `begin;` → guard → script → `commit;`.
 The guard raises an error, and so nothing commits, unless **all** of these hold:
@@ -122,11 +129,13 @@ The guard raises an error, and so nothing commits, unless **all** of these hold:
 |---|---|---|
 | B0 | Use the **reviewed** files exactly as reviewed. Before pasting, check that each file's SHA-256 matches the one recorded in the review (`sha256sum dev-run/<file>`) | Same SHA-256 |
 | B1 | `scripts/build-dev-sql.sh mark <dev-ref>`, then review `dev-run/mark-<dev-ref>.sql` | Your reference appears on 2 header comment lines and on exactly 1 code line (`v_expected_ref`). The builder prints the SHA-256; rebuilding from the same commit gives the same bytes |
-| B2 | Paste it into the dev SQL Editor and run it | One row: `development marker created`, your reference, a cluster identifier, `marked_by` (expected `postgres`, the SQL Editor's role), `server_version`, and `schema_api_access` = **false**, `table_api_access` = **false** |
+| B2 | Paste it into the dev SQL Editor and run it | **Before COMMIT** the file refuses (nothing created) unless the role is `postgres` and the project is empty. It then creates the marker, revokes API access and checks effective permissions; if `anon`, `authenticated` or `service_role` can still reach the schema, table or a column, it raises an error and the **whole transaction rolls back** (no marker). On success: `NOTICE: API-role permission check passed`, then **after COMMIT** one read-only row: `development marker created`, your reference, a cluster identifier, `marked_by` = `postgres`, `server_version`, `schema_api_access` = **false**, `table_api_access` = **false** |
 | B3 | `scripts/build-dev-sql.sh check <dev-ref>`; run the generated file. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project <ref>, database cluster …` |
 
 Report back the B2 row, with the cluster identifier, and the B3 notice. Neither contains a secret.
-**Stop** if B2 shows `true` in either access column, or anything other than one row.
+**Stop** if B2 raises any error (for example the role check or the API-role permission check), if it
+shows `true` in either access column, or if it returns anything other than one row. An error means
+nothing was committed; report the message as shown.
 
 If B2 says it can't read the cluster identifier, **stop**: the guard can't work on hosted Supabase,
 and we'll redesign.

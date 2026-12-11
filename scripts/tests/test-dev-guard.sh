@@ -14,10 +14,23 @@
 #   M2  marker file with the PRODUCTION reference written in by hand  -> refused, nothing created
 #   M3  marker on B while B has a user in auth.users                  -> refused, nothing created
 #   M4  marker on B while B has a table in public                     -> refused, nothing created
-#   M5  marker on A (empty)                                           -> created; report row shows the
-#       reference, a cluster identifier, server_version, and no API access (both columns false)
+#   M5  marker on A (empty)                                           -> created; the in-transaction
+#       API-role check passed (NOTICE); the post-commit report row shows the reference, a cluster identifier, server_version, and no API access (both columns false)
 #   M6  marker on A again                                             -> refused (marker exists)
 #   M7  marker on B with pg_control_system() not executable by postgres -> refused (cannot read)
+#   M8  marker on B run as supabase_admin instead of postgres         -> refused (wrong role), nothing created
+# API-role permission check inside the marker transaction (each on B, then the setup is undone):
+#   N1  anon is a member of pg_read_all_data (SELECT on every table, USAGE on every schema; not
+#       removable by the marker's REVOKE)                             -> refused AFTER the marker was
+#       created and revoked; whole transaction rolled back; no clh_env schema, no table, no row
+#   N2  authenticated is a member of pg_write_all_data (INSERT/UPDATE/DELETE on every table, USAGE
+#       on every schema)                                              -> same
+#   N1b N1's error also names anon's privilege on the marker table
+#   N3  control: an event trigger grants a COLUMN privilege to authenticated at CREATE TABLE. The
+#       marker's REVOKE ALL on the table also removes column privileges -> check passes; marker created
+#   N4  column-only privilege that survives: a copy of the marker file with one extra
+#       "grant select (project_ref) ... to authenticated" after the revokes -> refused at the column
+#       check; rolled back; no clh_env schema, table or row
 #   G1  check on A                                                    -> GUARD PASSED; nothing changed
 #   G2  check built for another (valid) reference, on A               -> GUARD STOP (wrong reference)
 #   G3  check on B (no marker)                                        -> GUARD STOP (no marker)
@@ -114,8 +127,8 @@ psql "$UA" -X -A -F '|' -v ON_ERROR_STOP=1 -f "$MARK" >"$work/m5.out" 2>&1; rc=$
 row="$(grep '^development marker created|' "$work/m5.out")"
 sysA="$(sa "$A" "select system_identifier from pg_control_system()")"
 IFS='|' read -r r_res r_ref r_sys r_at r_by r_ver r_sch r_tab <<<"$row"
-if [[ $rc -eq 0 && "$r_ref" == "$DEV_REF" && "$r_sys" == "$sysA" && "$r_by" == postgres && "$r_ver" == "$ver" && "$r_sch" == f && "$r_tab" == f ]]; then
-  ok M5 "created; ref $r_ref; cluster id matches; marked_by postgres; server_version $r_ver; schema_api_access f; table_api_access f"
+if [[ $rc -eq 0 ]] && grep -q 'API-role permission check passed' "$work/m5.out" && [[ "$r_ref" == "$DEV_REF" && "$r_sys" == "$sysA" && "$r_by" == postgres && "$r_ver" == "$ver" && "$r_sch" == f && "$r_tab" == f ]]; then
+  ok M5 "created; in-transaction API-role check passed; ref $r_ref; cluster id matches; marked_by postgres; server_version $r_ver; schema_api_access f; table_api_access f"
 else bad M5 "rc=$rc row=[$row] expected sysid $sysA"; fi
 # M6 mark again
 runf "$UA" "$MARK" "$work/m6.out"; rc=$?
@@ -150,10 +163,45 @@ for r in anon authenticated service_role; do
   grep -q 'permission denied' <<<"$out" && denied=$((denied+1))
 done
 if [[ $denied -eq 3 ]]; then ok G8 "permission denied for anon, authenticated, service_role"; else bad G8 "denied=$denied/3"; fi
+# N1 / N2: API role keeps access through role membership, which REVOKE cannot remove
+nocl() { [[ "$(q "$UB" "select (to_regnamespace('clh_env') is null) and (to_regclass('clh_env.environment_marker') is null)")" == t ]]; }
+napi() { # napi <case> <grant> <ungrant> <expected text>
+  sa "$B" "$2" >/dev/null || die "$1 setup"
+  runf "$UB" "$MARK" "$work/$1.out"; local rc=$?
+  local created; created="$(grep -c 'API-role permission check passed' "$work/$1.out")"
+  if [[ $rc -ne 0 ]] && grep -q "API roles can still reach the marker after the revokes" "$work/$1.out" \
+     && grep -q "$4" "$work/$1.out" && [[ "$created" == 0 ]] && nocl; then
+    ok "$1" "refused at the permission check ($4); rolled back; no clh_env schema, table or row"
+  else bad "$1" "rc=$rc"; fi
+  sa "$B" "$3" >/dev/null || die "$1 teardown"
+}
+# B currently holds the marker copied in G4; remove it so B is a clean, unmarked target again
+sa "$B" "drop schema clh_env cascade" >/dev/null 2>&1 || die "N setup"
+# M8 wrong role: run the generated file as supabase_admin
+docker exec -i "$B-db" psql -X -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f - <"$MARK" >"$work/m8.out" 2>&1; rc=$?
+if [[ $rc -ne 0 ]] && grep -q 'running as role supabase_admin, expected postgres' "$work/m8.out" && ! has_marker "$UB"; then ok M8 "refused (exit $rc); no marker"; else bad M8 "rc=$rc"; fi
+napi N1 "grant pg_read_all_data to anon" "revoke pg_read_all_data from anon" "anon: USAGE on schema clh_env"
+napi N2 "grant pg_write_all_data to authenticated" "revoke pg_write_all_data from authenticated" "authenticated: USAGE on schema clh_env"
+# N1/N2 also show the error names the table: check that N1 reported the table privilege too
+if grep -q 'anon: privilege on table clh_env.environment_marker' "$work/N1.out"; then ok N1b "N1 also reported anon's table privilege"; else bad N1b "table privilege not reported"; fi
+# N3 column-level grant made by an event trigger at CREATE TABLE, then cleared by the marker's REVOKE ALL
+sa "$B" "create function public.n3_grant() returns event_trigger language plpgsql as \$f\$ declare r record; begin for r in select * from pg_event_trigger_ddl_commands() where command_tag = 'CREATE TABLE' loop execute format('grant select (project_ref) on %s to authenticated', r.object_identity); end loop; end \$f\$; create event trigger n3_grant on ddl_command_end execute function public.n3_grant();" >/dev/null || die "N3 setup"
+runf "$UB" "$MARK" "$work/N3.out"; rc=$?
+if [[ $rc -eq 0 ]] && grep -q 'API-role permission check passed' "$work/N3.out" && has_marker "$UB" \
+   && [[ "$(q "$UB" "select has_any_column_privilege('authenticated', 'clh_env.environment_marker', 'SELECT')")" == f ]]; then
+  ok N3 "column grant made at CREATE TABLE was cleared by REVOKE ALL; check passed; marker created"
+else bad N3 "rc=$rc"; fi
+sa "$B" "drop event trigger n3_grant; drop function public.n3_grant(); drop schema clh_env cascade" >/dev/null || die "N3 teardown"
+# N4 a column privilege that survives the revokes (inserted into a copy of the marker file, after them)
+awk '/^-- Effective-permission check, still inside the transaction/ && !d {print "grant select (project_ref) on clh_env.environment_marker to authenticated;"; d=1} {print}' "$MARK" >"$work/n4.sql"
+grep -q '^grant select (project_ref)' "$work/n4.sql" || die "N4 setup"
+runf "$UB" "$work/n4.sql" "$work/N4.out"; rc=$?
+if [[ $rc -ne 0 ]] && grep -q 'authenticated: privilege on a column of clh_env.environment_marker' "$work/N4.out" && nocl; then
+  ok N4 "column-only privilege caught; rolled back; no clh_env schema, table or row"
+else bad N4 "rc=$rc"; fi
 # M7 / G7 pg_control_system() not executable by postgres (revoked on both stacks; they are discarded afterwards)
 for s in "$A" "$B"; do sa "$s" "revoke execute on function pg_control_system() from public, postgres" >/dev/null || die "revoke on $s"; done
 if [[ "$(q "$UA" "select has_function_privilege('pg_control_system()', 'execute')")" != f ]]; then die "revoke did not take effect"; fi
-sa "$B" "drop schema clh_env cascade" >/dev/null || die "M7 setup"
 runf "$UB" "$MARK" "$work/m7.out"; rc=$?
 if [[ $rc -ne 0 ]] && grep -q 'cannot read the database cluster identifier' "$work/m7.out" && ! has_marker "$UB"; then ok M7 "refused (exit $rc); no marker"; else bad M7 "rc=$rc"; fi
 runf "$UA" "$CHECK" "$work/g7.out"; rc=$?
