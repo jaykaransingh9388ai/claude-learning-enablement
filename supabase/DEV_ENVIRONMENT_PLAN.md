@@ -1,4 +1,9 @@
-# Development environment plan: `claude-learning-hub-dev` (revision 2)
+# Development environment plan: `claude-learning-hub-dev` (revision 3)
+
+> **Revision 3**, matching `BACKUP_RESTORE_EVIDENCE.md` revision 3 (section 3a, Stage B revision 3).
+> Approved Stage B build commit: `a975ddfdf5317cfab3f7e55170a9a647bee97280`. Revision 3 changes
+> documentation only: the Stage B sequence (build, verify hash, review, execute) and the revision
+> labels. No SQL, guard, check or builder logic changed since that commit.
 
 **Status: prepared for review only.** Nothing here has been run against any Supabase project or
 Netlify site. Every step is done by you. Each stage has its **own approval**, and no stage starts
@@ -125,19 +130,60 @@ The guard raises an error, and so nothing commits, unless **all** of these hold:
 
 ### Stage B: development marker [APPROVAL B, given after reviewing the generated file]
 
+**Reviewed inputs (fixed for Stage B):**
+
+| Item | Value |
+|---|---|
+| Development project reference | `efvgqmkjscwwmosathan` |
+| Approved build commit (implementation) | `a975ddfdf5317cfab3f7e55170a9a647bee97280` |
+| `mark-efvgqmkjscwwmosathan.sql` SHA-256 | `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` |
+| `check-efvgqmkjscwwmosathan.sql` SHA-256 | `2f629429a41a6650c4bc0c0e999235a73679d3b07b22ec3d8e3b2e3728a968ba` |
+
+**Build from the approved commit, not from a later one.**
+- The first line of each generated file names the commit it was built from.
+- Building at a later commit, even a documentation-only one, changes that line and therefore the
+  SHA-256, and the file will no longer match the reviewed hash.
+- Building with uncommitted changes under `supabase/` or in the builder adds `+uncommitted` to that
+  line. That file won't match either.
+
+**Sequence: do every step in order; stop at the first mismatch.**
+
 | # | Step | Expected |
 |---|---|---|
-| B0 | Use the **reviewed** files exactly as reviewed. Before pasting, check that each file's SHA-256 matches the one recorded in the review (`sha256sum dev-run/<file>`). The builder never overwrites a file in `dev-run/` (exit 5), so a reviewed file can't be replaced by an accidental rebuild | Same SHA-256 |
-| B1 | `scripts/build-dev-sql.sh mark <dev-ref>`, then review `dev-run/mark-<dev-ref>.sql` | Your reference appears on 2 header comment lines and on exactly 1 code line (`v_expected_ref`). The builder prints the SHA-256; rebuilding from the same commit gives the same bytes |
-| B2 | Paste it into the dev SQL Editor and run it | **Before COMMIT** the file refuses (nothing created) unless the role is `postgres` and the project is empty. It then creates the marker, revokes API access and checks effective permissions; if `anon`, `authenticated` or `service_role` can still reach the schema, table or a column, it raises an error and the **whole transaction rolls back** (no marker). On success: `NOTICE: API-role permission check passed`, then **after COMMIT** one read-only row: `development marker created`, your reference, a cluster identifier, `marked_by` = `postgres`, `server_version`, `schema_api_access` = **false**, `table_api_access` = **false** |
-| B3 | `scripts/build-dev-sql.sh check <dev-ref>`; run the generated file. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project <ref>, database cluster …` |
+| B0 | **Build** both files from the approved commit, in a clean, detached checkout (commands below). The builder never overwrites an existing file (exit 5); if `dev-run/` already holds one, use a fresh checkout instead of deleting a reviewed file | `Wrote …/mark-efvgqmkjscwwmosathan.sql` and `Wrote …/check-efvgqmkjscwwmosathan.sql` |
+| B1 | **Verify the SHA-256** of both files against the reviewed values in the table above | Both match exactly. **Any difference: stop**, don't run anything, and report it |
+| B2 | **Review the generated SQL and confirm the reference.** Line 1 of each file must read `… for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit a975ddfdf531).` In the mark file, `efvgqmkjscwwmosathan` appears on exactly 2 header comment lines and on 1 code line (`v_expected_ref   constant text := 'efvgqmkjscwwmosathan';`). Open the dev project in the dashboard: its URL must show `/project/efvgqmkjscwwmosathan`, and it must **not** be `mxnwudtbfzytphxkcsvv` | All match. **Any difference: stop** |
+| B3 | **Execute only the hash-matched mark file.** Open the SQL Editor from that dev dashboard. Copy the **entire** content of the file verified in B1 (no edits, no partial selection) and run it once | **Before COMMIT** the file refuses (nothing created) unless the role is `postgres` and the project is empty. It then creates the marker, revokes API access and checks effective permissions; if `anon`, `authenticated` or `service_role` can still reach the schema, table or a column, it raises an error and the **whole transaction rolls back** (no marker). On success: `NOTICE: API-role permission check passed`, then **after COMMIT** one read-only row: `development marker created`, your reference, a cluster identifier, `marked_by` = `postgres`, `server_version`, `schema_api_access` = **false**, `table_api_access` = **false** |
+| B4 | **Execute only the hash-matched check file**, the same way. It changes nothing (it ends in ROLLBACK) | `GUARD PASSED: development project efvgqmkjscwwmosathan, database cluster …` |
 
-Report back the B2 row, with the cluster identifier, and the B3 notice. Neither contains a secret.
-**Stop** if B2 raises any error (for example the role check or the API-role permission check), if it
+Commands for B0 and B1, run in your clone of the repository. They only read the repository and write
+local files; they contact no database:
+
+```bash
+git fetch origin claude/beautiful-hypatia-d5zt76
+```
+
+```bash
+git worktree add --detach ../clh-stage-b a975ddfdf5317cfab3f7e55170a9a647bee97280
+```
+
+```bash
+cd ../clh-stage-b && scripts/build-dev-sql.sh mark efvgqmkjscwwmosathan && scripts/build-dev-sql.sh check efvgqmkjscwwmosathan
+```
+
+```bash
+sha256sum dev-run/mark-efvgqmkjscwwmosathan.sql dev-run/check-efvgqmkjscwwmosathan.sql
+```
+
+If you use the files shared in the review instead of building them, B1 and B2 still apply to them
+unchanged: verify their SHA-256 before running anything.
+
+Report back the B3 row, with the cluster identifier, and the B4 notice. Neither contains a secret.
+**Stop** if B3 raises any error (for example the role check or the API-role permission check), if it
 shows `true` in either access column, or if it returns anything other than one row. An error means
-nothing was committed; report the message as shown.
+nothing was committed; report the message as shown. Don't run B4 if B3 didn't succeed.
 
-If B2 says it can't read the cluster identifier, **stop**: the guard can't work on hosted Supabase,
+If B3 says it can't read the cluster identifier, **stop**: the guard can't work on hosted Supabase,
 and we'll redesign.
 
 ### Stage C: initial schema [APPROVAL C]
@@ -192,7 +238,7 @@ This practises the backup on dev's test data only. It never touches production.
 | H2 | Fresh local stack: `supabase stop --no-backup && supabase start` (its `major_version` must match dev's) | Empty local database |
 | H3 | `scripts/supabase-restore-verify.sh backups/dev-<time> --auth-url http://127.0.0.1:54321/auth/v1 --login-email <a dev test account> --signup-test` (set `CLH_LOCAL_ANON_KEY` to the local stack's anon key) | `RESULT: VERIFIED`, or `DATABASE VERIFIED - STORAGE FILES NOT VERIFIED` if dev has Storage objects |
 
-**Exit criteria for development:** B3, D4, D5, E4, E5, F3, G (and H if done) pass.
+**Exit criteria for development:** B3, B4, D4, D5, E4, E5, F3, G (and H if done) pass.
 
 ---
 

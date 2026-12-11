@@ -1,5 +1,11 @@
 # Test evidence: backup, restore, guard and schema-comparison tools
 
+> **Revision 3**, matching `DEV_ENVIRONMENT_PLAN.md` revision 3. The latest Stage B results are in
+> section 3a, "Revision 3". The approved Stage B build commit is
+> `a975ddfdf5317cfab3f7e55170a9a647bee97280`. The reviewed generated files have SHA-256
+> `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` (mark) and
+> `2f629429a41a6650c4bc0c0e999235a73679d3b07b22ec3d8e3b2e3728a968ba` (check).
+
 > **Scope.** These are local tests in a throwaway sandbox.
 > - They ran against containers of the official images `supabase/postgres:17.12.0.006` and
 >   `supabase/gotrue:v2.199.0`, bound to 127.0.0.1, with seeded test users and data.
