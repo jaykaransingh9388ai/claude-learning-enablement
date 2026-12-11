@@ -21,7 +21,8 @@
 # Report sections (each PASS, FAIL, NOT VERIFIED or NOT RUN):
 #   1 Backup file integrity      checksums; dump files complete and readable
 #   2 Local restore              all files restored in ONE transaction without error
-#   3 Data, Auth users and identities  per-table row count + checksum equal to the source manifest
+#   3 Data, Auth users and identities  per-table row count + checksum equal to the source manifest,
+#                                and the account rules (every user has its profile and role; one admin)
 #   4 Storage files              database backups do not contain them: NOT VERIFIED when objects exist
 #   5 Schema and application     schema report identical to the source; Phase 2 verification query;
 #                                optional sign-in and sign-up through the local Auth server
@@ -116,15 +117,26 @@ if [[ "${R[2]}" != PASS ]]; then echo; echo "RESULT: FAIL"; exit 1; fi
 
 # ------------------------------------------------------------------ 3. data, Auth users and identities
 echo; echo "3. Data, Auth users and identities (row counts and checksums against the source manifest)"
-sqlf="$work/target_manifest.sql"; : > "$sqlf"; first=1
+# R[3] starts as PASS and is only ever lowered to FAIL below: no later step may raise it again.
+R[3]=PASS
+fail3() { R[3]=FAIL; note "FAIL: $*"; }
+sqlf="$work/target_manifest.sql"; : > "$sqlf"; first=1; covered_n=0
 while IFS=$'\t' read -r cls qname n h cols; do
   [[ "$cls" == covered ]] || continue
+  covered_n=$((covered_n+1))
   [[ $first -eq 1 ]] && first=0 || echo "union all" >> "$sqlf"
   printf "select '%s', (xpath('/row/n/text()', d))[1]::text, (xpath('/row/h/text()', d))[1]::text from query_to_xml(%s, false, true, '') d\n" \
     "$qname" "\$q\$select count(*) as n, md5(coalesce(string_agg(r::text, E'\\n' order by r::text collate \"C\"), '')) as h from (select $cols from $qname) r\$q\$" >> "$sqlf"
 done < "$dir/manifest_before.tsv"
-PGOPTIONS="-c row_security=off -c search_path=" T -F $'\t' -f "$sqlf" > "$work/target.tsv" || { note "could not read the restored tables"; R[3]=FAIL; }
-R[3]=PASS; asserted=0; changed_n=0
+: > "$work/target.tsv"
+if [[ $covered_n -eq 0 ]]; then
+  fail3 "the manifest lists no covered tables"
+elif ! PGOPTIONS="-c row_security=off -c search_path=" T -F $'\t' -f "$sqlf" > "$work/target.tsv" 2> "$work/target.err"; then
+  fail3 "could not read the restored tables: $(head -1 "$work/target.err")"
+elif [[ "$(wc -l < "$work/target.tsv")" -ne $covered_n ]]; then
+  fail3 "read $(wc -l < "$work/target.tsv") of $covered_n tables"
+fi
+asserted=0; changed_n=0
 declare -A AFTER; while IFS=$'\t' read -r cls qname n h _; do [[ "$cls" == covered ]] && AFTER[$qname]="$n:$h"; done < "$dir/manifest_after.tsv"
 declare -A TGT; while IFS=$'\t' read -r qname n h; do TGT[$qname]="$n:$h"; done < "$work/target.tsv"
 while IFS=$'\t' read -r cls qname n h _; do
@@ -133,20 +145,55 @@ while IFS=$'\t' read -r cls qname n h _; do
   if [[ "$src" != "${AFTER[$qname]:-}" ]]; then
     changed_n=$((changed_n+1)); note "$qname: changed during the backup (before ${n} rows, after ${AFTER[$qname]%%:*}); restored ${tgt%%:*} rows - not asserted"
   elif [[ "$tgt" == "$src" ]]; then asserted=$((asserted+1))
-  else R[3]=FAIL; note "$qname: MISMATCH source ${n} rows / restored ${tgt%%:*} rows (checksum $( [[ "${tgt#*:}" == "$h" ]] && echo equal || echo different ))"; fi
+  else fail3 "$qname: MISMATCH source ${n} rows / restored ${tgt%%:*} rows (checksum $( [[ "${tgt#*:}" == "$h" ]] && echo equal || echo different ))"; fi
 done < "$dir/manifest_before.tsv"
 note "$asserted tables identical (row count and checksum), $changed_n not asserted (changed during backup)"
+[[ $covered_n -gt 0 && $asserted -eq 0 ]] && fail3 "no table could be asserted"
 for t in auth.users auth.identities public.profiles public.user_roles; do
   note "$(printf '%-18s' "$t") source $(awk -F'\t' -v t="$t" '$2==t{print $3}' "$dir/manifest_before.tsv") / restored ${TGT[$t]%%:*} rows, checksum $( [[ "${TGT[$t]:-}" == "$(awk -F'\t' -v t="$t" '$2==t{print $3":"$4}' "$dir/manifest_before.tsv")" ]] && echo identical || echo DIFFERENT)"
 done
-auth_checks="$(PGOPTIONS="-c row_security=off" T -F'|' -c "select
+
+# Application rules for accounts (they hold whether or not they also held in the source: a restore
+# that breaks them, or a backup of a database that already broke them, is not a working recovery).
+#   A1 every identity belongs to a user               A5 every role row belongs to a user
+#   A2 every user has a profile (handle_new_user)      A6 at most one admin role
+#   A3 every user has a role row (handle_new_user)     A7 Phase 2 only: admin role <=> admin_allowlist
+#   A4 every profile belongs to a user                     (each direction), allowlisted user exists
+# Foreign keys alone do not prove A1/A4/A5 here: the data is loaded with triggers (and so foreign-key
+# checks) disabled, as pg_dump and the Supabase CLI do.
+phase2="$(T -c "select to_regclass('public.admin_allowlist') is not null")" || phase2=error
+[[ "$phase2" == t || "$phase2" == f ]] || fail3 "could not tell whether Phase 2 is present"
+if [[ "$phase2" == t ]]; then
+  a7="(select count(*) from public.user_roles r where r.role = 'admin' and not exists (select 1 from public.admin_allowlist a where a.user_id = r.user_id))
+    + (select count(*) from public.admin_allowlist a where not exists (select 1 from public.user_roles r where r.user_id = a.user_id and r.role = 'admin'))
+    + (select count(*) from public.admin_allowlist a where not exists (select 1 from auth.users u where u.id = a.user_id))"
+else a7="0"; fi
+if rules="$(PGOPTIONS="-c row_security=off" T -F'|' -c "select
   (select count(*) from auth.identities i where not exists (select 1 from auth.users u where u.id = i.user_id)),
+  (select count(*) from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id)),
+  (select count(*) from auth.users u where not exists (select 1 from public.user_roles r where r.user_id = u.id)),
+  (select count(*) from public.profiles p where not exists (select 1 from auth.users u where u.id = p.id)),
+  (select count(*) from public.user_roles r where not exists (select 1 from auth.users u where u.id = r.user_id)),
+  (select count(*) from public.user_roles where role = 'admin'),
+  $a7,
   (select count(*) from auth.users u where not exists (select 1 from auth.identities i where i.user_id = u.id)),
-  (select count(*) from auth.users where encrypted_password is not null and encrypted_password <> ''),
-  (select count(*) from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id))")"
-IFS='|' read -r orphan_ids users_wo_id with_pw wo_profile <<<"$auth_checks"
-note "identities without a user: $orphan_ids (must be 0); users without an identity: $users_wo_id; users with a password hash: $with_pw; users without a profile: $wo_profile"
-[[ "$orphan_ids" == "0" ]] || R[3]=FAIL
+  (select count(*) from auth.users where encrypted_password is not null and encrypted_password <> '')" 2> "$work/rules.err")" \
+  && [[ "$rules" =~ ^[0-9]+(\|[0-9]+){8}$ ]]; then
+  IFS='|' read -r orphan_ids wo_profile wo_role orphan_prof orphan_role admins a7_bad wo_id with_pw <<<"$rules"
+  note "account rules: A1 identities without a user $orphan_ids; A2 users without a profile $wo_profile; A3 users without a role $wo_role;"
+  note "               A4 profiles without a user $orphan_prof; A5 roles without a user $orphan_role; A6 admin roles $admins (max 1);"
+  note "               A7 admin role / allowlist mismatches $( [[ "$phase2" == t ]] && echo "$a7_bad" || echo "n/a (Phase 2 not present)")"
+  note "info: users without an identity $wo_id; users with a password hash $with_pw"
+  [[ "$orphan_ids" == 0 ]]  || fail3 "A1: $orphan_ids identities belong to no user"
+  [[ "$wo_profile" == 0 ]]  || fail3 "A2: $wo_profile users have no profile"
+  [[ "$wo_role" == 0 ]]     || fail3 "A3: $wo_role users have no role"
+  [[ "$orphan_prof" == 0 ]] || fail3 "A4: $orphan_prof profiles belong to no user"
+  [[ "$orphan_role" == 0 ]] || fail3 "A5: $orphan_role role rows belong to no user"
+  [[ "$admins" -le 1 ]]     || fail3 "A6: $admins admin roles (at most 1 allowed)"
+  [[ "$a7_bad" == 0 ]]      || fail3 "A7: $a7_bad mismatches between admin roles and admin_allowlist"
+else
+  fail3 "could not evaluate the account rules: $(head -1 "$work/rules.err")"
+fi
 echo "   => ${R[3]}"
 
 # ------------------------------------------------------------------ 4. storage files

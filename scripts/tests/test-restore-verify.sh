@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Claude Learning Hub: tests for scripts/supabase-restore-verify.sh, run ONLY against throwaway local
+# containers (scripts/tests/local-supabase-stack.sh). It never connects to a Supabase project.
+#
+# It builds a local source database (initial schema + Phase 2, 3 users signed up through the local
+# Auth server, an admin, course content, one Storage object row), takes real backups of it with
+# scripts/supabase-backup.sh, and restores each into a fresh local target.
+#
+#   P0  untouched backup                                   -> must be DATABASE VERIFIED
+#   R1  restored tables cannot be read, and every table is marked as changed during the backup
+#       (the case where the old unconditional R[3]=PASS hid the read failure) -> must FAIL
+#   R2  restored tables cannot be read                     -> must FAIL
+#   R3  every table marked as changed during the backup (nothing can be asserted) -> must FAIL
+#   A2  source user without a profile                      -> must FAIL (rule A2)
+#   A3  source user without a role row                     -> must FAIL (rule A3)
+#   A4  profile and role row of a non-existent user        -> must FAIL (rules A4, A5)
+#   A7  admin allowlisted but its role row is 'learner'    -> must FAIL (rule A7)
+#   A7b role row 'admin' without an allowlist entry        -> must FAIL (rule A7)
+# R1-R3 edit the manifests and then regenerate SHA256SUMS, as someone who edits the files would:
+# checksums detect accidental damage, not deliberate edits, so section 3 must catch these itself.
+#
+# Requirements: Docker, psql, curl, python3, Supabase CLI >= 3 on PATH (backup method cli; set
+# METHOD=pgdump to use pg_dump/pg_restore instead). VERIFIER=<path> tests another copy of the script.
+# Usage: scripts/tests/test-restore-verify.sh [case ...]   (default: all cases)
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
+stack="$here/local-supabase-stack.sh"
+VERIFIER="${VERIFIER:-$root/scripts/supabase-restore-verify.sh}"
+METHOD="${METHOD:-cli}"
+SRC_PORT=55432; SRC_AUTH=59999; TGT_PORT=57432; TGT_AUTH=59997; PW=localtestpw
+SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
+TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
+cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b)
+log="$(mktemp -d)"; pass=0; fail=0
+admin_sql() { docker exec -i src-db psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@"; }
+cd "$root"
+
+setup_source() {
+  "$stack" down src >/dev/null; timeout 300 "$stack" up src $SRC_PORT $SRC_AUTH --emulate-storage >/dev/null || exit 1
+  psql "$SRC" -q -X -v ON_ERROR_STOP=1 -f supabase/migrations/202612100001_initial_schema.sql \
+    -f supabase/migrations/202612110001_phase2_security_hardening.sql >/dev/null 2>&1 || { echo "migrations failed"; exit 1; }
+  for u in "jaykaransingh9388@gmail.com|Admin-Pass-123" "learner.one@example.com|Learner-Pass-1" "learner.two@example.com|Learner-Pass-2"; do
+    IFS='|' read -r e p <<<"$u"
+    curl -sf -X POST "http://127.0.0.1:$SRC_AUTH/signup" -H 'Content-Type: application/json' \
+      -d "{\"email\":\"$e\",\"password\":\"$p\"}" >/dev/null || { echo "signup failed"; exit 1; }
+  done
+  psql "$SRC" -q -X -v ON_ERROR_STOP=1 >/dev/null <<'SQL' || { echo "seed failed"; exit 1; }
+select public.bootstrap_admin((select id from auth.users where email = 'jaykaransingh9388@gmail.com'));
+insert into public.courses (id, slug, title, status) values ('11111111-0000-4000-8000-000000000001', 'basics', 'Basics', 'published');
+insert into public.modules (id, course_id, slug, title, sort_order, status) values ('22222222-0000-4000-8000-000000000001', '11111111-0000-4000-8000-000000000001', 'm1', 'Module 1', 1, 'published');
+insert into public.lessons (module_id, slug, title, sort_order, status) values ('22222222-0000-4000-8000-000000000001', 'l1', 'Lesson 1', 1, 'published');
+insert into storage.buckets (id, name) values ('docs', 'docs');
+insert into storage.objects (bucket_id, name) values ('docs', 'readme.txt');
+SQL
+}
+
+backup() {  # backup <label> -> prints the folder
+  rm -rf backups/"$1"-*
+  printf '%s\nlocal-test\n' "$SRC" | CLH_ALLOW_LOCAL_TEST_TARGET=1 timeout 600 \
+    scripts/supabase-backup.sh --method "$METHOD" --label "$1" --ref local-test > "$log/$1.backup.log" 2>&1
+  grep -q 'STATUS: WRITTEN' "$log/$1.backup.log" || { echo "backup $1 failed:" >&2; tail -5 "$log/$1.backup.log" >&2; exit 1; }
+  ls -d backups/"$1"-* | tail -1
+}
+
+resum() { (cd "$1" && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name MANIFEST.txt -printf '%f\n' | LC_ALL=C sort | xargs sha256sum -- > SHA256SUMS); }
+
+tamper_manifest() {  # tamper_manifest <dir> <badcols 0|1> <allchanged 0|1>
+  python3 -I - "$@" <<'PY'
+import sys
+d, badcols, allchanged = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "1"
+def edit(name, f):
+    rows = open(f"{d}/{name}").read().split("\n")
+    out = []
+    for r in rows:
+        c = r.split("\t")
+        if len(c) >= 5 and c[0] == "covered":
+            c = f(c)
+        out.append("\t".join(c))
+    open(f"{d}/{name}", "w").write("\n".join(out))
+if badcols:   # the restored tables cannot be read: a column that does not exist
+    def bc(c):
+        if c[1] == "public.courses": c[4] = c[4] + ', "no_such_column"'
+        return c
+    edit("manifest_before.tsv", bc); edit("manifest_after.tsv", bc)
+if allchanged:  # every covered table looks changed during the backup
+    def ac(c):
+        c[2] = str(int(c[2]) + 1); return c
+    edit("manifest_after.tsv", ac)
+PY
+  resum "$1"
+}
+
+verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that must appear]
+  local c="$1" d="$2" want="$3" must="${4:-}"
+  "$stack" down tgt >/dev/null; timeout 300 "$stack" up tgt $TGT_PORT $TGT_AUTH --emulate-storage >/dev/null || exit 1
+  "$VERIFIER" "$d" --target-url "$TGT" > "$log/$c.out" 2>&1; rc=$?
+  local got s3; got="$(grep -m1 '^RESULT:' "$log/$c.out")"; s3="$(awk '/^3\./{f=1} f&&/=> /{print $2; exit}' "$log/$c.out")"
+  local ok=1
+  [[ "$got" == "RESULT: $want"* ]] || ok=0
+  [[ -z "$must" ]] || grep -qF -- "$must" "$log/$c.out" || ok=0
+  if [[ "$want" == FAIL* ]]; then [[ $rc -ne 0 && "$s3" == FAIL ]] || ok=0; else [[ $rc -eq 0 ]] || ok=0; fi
+  if [[ $ok -eq 1 ]]; then pass=$((pass+1)); st=PASS; else fail=$((fail+1)); st="TEST FAILED"; fi
+  printf '%-4s %-11s section 3: %-5s exit %s  %s\n' "$c" "$st" "${s3:-?}" "$rc" "$got"
+  grep -E 'FAIL: |account rules|A4 profiles|A7 admin' "$log/$c.out" | sed 's/^/        /'
+}
+
+echo "Local tests only (containers on 127.0.0.1). Verifier: $VERIFIER  method: $METHOD"
+setup_source
+base="$(backup t-base)"
+for c in "${cases[@]}"; do
+  case "$c" in
+    P0) verify P0 "$base" "DATABASE VERIFIED" "A2 users without a profile 0" ;;
+    R1|R2|R3)
+      d="backups/t-$c"; rm -rf "$d"; cp -a "$base" "$d"
+      case "$c" in R1) tamper_manifest "$d" 1 1 ;; R2) tamper_manifest "$d" 1 0 ;; R3) tamper_manifest "$d" 0 1 ;; esac
+      case "$c" in R3) m="no table could be asserted" ;; *) m="FAIL: could not read the restored tables" ;; esac
+      verify "$c" "$d" FAIL "$m" ;;
+    A2) admin_sql -c "delete from public.profiles where id = (select id from auth.users where email = 'learner.two@example.com')"
+        d="$(backup t-a2)"
+        admin_sql -c "insert into public.profiles (id) select id from auth.users where email = 'learner.two@example.com'"
+        verify A2 "$d" FAIL "FAIL: A2: 1 users have no profile" ;;
+    A3) admin_sql -c "delete from public.user_roles where user_id = (select id from auth.users where email = 'learner.two@example.com')"
+        d="$(backup t-a3)"
+        admin_sql -c "insert into public.user_roles (user_id, role) select id, 'learner' from auth.users where email = 'learner.two@example.com'"
+        verify A3 "$d" FAIL "FAIL: A3: 1 users have no role" ;;
+    A4) admin_sql <<'SQL'
+set session_replication_role = replica;
+insert into public.profiles (id) values ('99999999-0000-4000-8000-000000000009');
+insert into public.user_roles (user_id, role) values ('99999999-0000-4000-8000-000000000009', 'learner');
+SQL
+        d="$(backup t-a4)"
+        admin_sql -c "delete from public.user_roles where user_id = '99999999-0000-4000-8000-000000000009'; delete from public.profiles where id = '99999999-0000-4000-8000-000000000009'"
+        verify A4 "$d" FAIL "FAIL: A4: 1 profiles belong to no user" ;;
+    A7) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where role = 'admin'"
+        d="$(backup t-a7)"
+        admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
+        verify A7 "$d" FAIL "FAIL: A7: 1 mismatches" ;;
+    A7b) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'learner' where user_id = (select user_id from public.admin_allowlist)"
+        d="$(backup t-a7b)"
+        admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
+        verify A7b "$d" FAIL "FAIL: A7: 2 mismatches" ;;
+    *) echo "unknown case $c"; fail=$((fail+1)) ;;
+  esac
+done
+"$stack" down tgt >/dev/null; "$stack" down src >/dev/null
+rm -rf backups/t-*
+echo; echo "$pass passed, $fail failed (outputs kept in $log)"
+[[ $fail -eq 0 ]]

@@ -31,6 +31,7 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `supabase/reports/environment_snapshot.sql` | Quick fingerprint and row counts (limitations in its header) | No |
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
+| `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
 
 ---
 
@@ -189,7 +190,7 @@ This practises the backup on dev's test data only. It never touches production.
 |---|---|---|---|
 | **Backup file integrity** | SHA-256 of every file. CLI data files must end with pg_dump's completion marker and the CLI's `RESET ALL;`. The pg_dump archive must be readable, with a data entry for every non-empty table | Truncation is caught even when the checksums were regenerated to match | — |
 | **Successful local restore** | Everything restored in **one transaction** into an empty local Supabase database | Both methods. The first pg_dump attempt failed safely and rolled back; fixed (§1.4 of the evidence) | Restoring into a **new hosted** project (recovery R-C) |
-| **Auth users and identities** | Row count **and checksum** of every `auth.*` table, compared with the source manifest; no orphaned identities; **sign-in with the original password** through the Auth server after restore | 26 Auth tables identical; restored users sign in; a wrong password is rejected | The hosted Auth version may differ from the local stack's |
+| **Auth users and identities** | Row count **and checksum** of every `auth.*` table, compared with the source manifest; account rules A1–A7 (every user has a profile and a role row, no orphans, at most one admin, admin role matches the allowlist), failing even if the source broke them; **sign-in with the original password** through the Auth server after restore | 26 Auth tables identical; restored users sign in; a wrong password is rejected | The hosted Auth version may differ from the local stack's |
 | **Storage files** | Not in any database backup. Object metadata (`storage.objects`) is restored and checked | Metadata only. **Files not tested:** the Storage image couldn't be downloaded here | The whole file path. The app doesn't use Storage, which the snapshot confirms (§4.4) |
 | **Application after restore** | Schema report identical to the source; Phase 2 verification `PASS`; a new sign-up gets its profile and role | Both methods | Website and REST API against a restored stack (§4.6, manual) |
 
