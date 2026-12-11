@@ -22,7 +22,7 @@ The source database had the initial schema plus Phase 2, 3 users with identities
 | 1.2 | File integrity: SHA-256 of every file plus completeness markers | 10 files OK; 3 data files complete | Archive lists; every non-empty table has data |
 | 1.3 | Restore in one transaction into an empty local database | Pass | Pass, after a fix (see note below) |
 | 1.4 | Rows: count and checksum per table, compared with the source manifest | 42 tables identical | 42 tables identical |
-| 1.5 | `auth.users` / `auth.identities` checksums | 3/3 and 3/3 identical; 0 orphans | Same |
+| 1.5 | `auth.users` / `auth.identities` checksums; account rules A1–A7 (section 2a) | 3/3 and 3/3 identical; rules all pass | Same |
 | 1.6 | Sign-in with the original password through the Auth server after restore | learner account PASS | admin account PASS |
 | 1.7 | New sign-up after restore creates a profile and learner role (trigger restored) | PASS | PASS |
 | 1.8 | Schema report: restored vs source | 0 DIFF | 0 DIFF |
@@ -48,6 +48,55 @@ pg_dump 16 against a Postgres 17 server was refused before any folder was create
 | N5 | CLI files only, without the customizations and privilege replay | All 42 tables' data identical, **but** 8 Phase 2 checks failed (1, 2, 3, 5, 6, 8, 9, 14) and a new sign-up got no profile → FAIL. This shows data-only checks would mislead |
 | N6 | A lesson inserted during the backup | `STATUS: UNSTABLE` (public.lessons), exit 6 |
 | N7 | A sign-in during the backup | `STATUS: UNSTABLE` (auth.users `last_sign_in_at`), exit 6 |
+
+## 2a. Restore-verifier corrections (section 3 status; account rules)
+
+Run with `scripts/tests/test-restore-verify.sh`. It ran locally only, with the CLI method. Each case
+has its own real backup and its own fresh local target. The same cases were also run against the
+previous verifier (commit `6fe3040`) for comparison.
+
+**What was fixed:**
+- Section 3 used to set `R[3]=PASS` unconditionally after reading the restored tables, which erased
+  an earlier read failure. Now it is set to PASS once, and only ever lowered to FAIL. It also fails
+  when only part of the tables could be read, or when no table could be compared at all.
+- When the tables couldn't be read, the summary lines stopped the script (`set -u`) before it printed
+  a RESULT. It now keeps reporting.
+- The account rules below are now enforced. They fail even if the source database already broke them.
+
+**Account rules:**
+- **A1:** every identity belongs to a user.
+- **A2:** every user has a profile.
+- **A3:** every user has a role row.
+- **A4:** every profile belongs to a user.
+- **A5:** every role row belongs to a user.
+- **A6:** there is at most one admin role.
+- **A7 (with Phase 2 only):**
+  - every admin role row has an `admin_allowlist` entry;
+  - every allowlist entry has the admin role;
+  - every allowlisted user exists.
+
+| Case | What was broken | Corrected verifier | Previous verifier |
+|---|---|---|---|
+| P0 | Nothing | `DATABASE VERIFIED - STORAGE FILES NOT VERIFIED`; rules all 0, 1 admin | Same result. The test harness marks it TEST FAILED only because the old output has no rules line |
+| R1 | Restored tables can't be read, **and** every table marked as changed during the backup | **FAIL** (read error; no table asserted) | Crashed (exit 1, no RESULT). With the crash removed, its unconditional `R[3]=PASS` would have reported PASS |
+| R2 | Restored tables can't be read | **FAIL** (read error, then 42 tables missing) | Crashed (exit 1, no RESULT) |
+| R3 | Every table marked as changed (nothing comparable) | **FAIL** (no table asserted) | **DATABASE VERIFIED** (wrong) |
+| A2 | One user without a profile | **FAIL** (A2: 1) | **DATABASE VERIFIED** (wrong; it only printed the count) |
+| A3 | One user without a role row | **FAIL** (A3: 1) | **DATABASE VERIFIED** (wrong) |
+| A4 | Profile and role row of a non-existent user | **FAIL** (A4: 1, A5: 1) | **DATABASE VERIFIED** (wrong) |
+| A7 | Allowlisted admin whose role row is `learner` | **FAIL** (A7: 1) | FAIL, but only through the Phase 2 query in section 5; section 3 said PASS |
+| A7b | `learner` account holds the admin role; allowlisted admin doesn't | **FAIL** (A7: 2) | FAIL in section 5 only; section 3 said PASS |
+
+**Result:** corrected verifier 9 / 9 as expected. Previous verifier: 4 wrongly reported as verified,
+2 crashed, 2 caught only in section 5, and the clean backup gave the same result as before.
+
+**About the test:**
+- Every source change is checked before the backup is taken, and the test stops if any setup step or
+  backup fails.
+- A first run of A7b had silently tested an unchanged backup, because its source change was refused
+  by the one-admin index. That is why these checks were added.
+- R1–R3 edit the manifests and then regenerate `SHA256SUMS`. Checksums detect accidental damage, not
+  deliberate edits, so section 3 has to catch these itself.
 
 ## 3. Development guard and marker (`00_…`, `01_…`, `build-dev-sql.sh`)
 
