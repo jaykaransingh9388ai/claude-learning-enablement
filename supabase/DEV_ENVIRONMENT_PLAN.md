@@ -6,7 +6,7 @@
 > labels. No SQL, guard, check or builder logic changed since that commit.
 >
 > **Revision 4** (Stage C, before C1): the read-only snapshot now verifies the Development marker's
-> identity, not only that schema `clh_env` exists (commit `2a633dd`; evidence section 9.7). The
+> identity, not only that schema `clh_env` exists (commits `2a633dd` and `b7b3d75`; evidence sections 9.7 and 9.8). The
 > Stage C build files and their hashes are unchanged.
 
 **Status:**
@@ -17,8 +17,8 @@
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
 - **Stage C approved for C0 only; C0 and C0r done** (build commit `5fd5322`, hashes matched; tests
-  and checker revised in `cd435d7`, `4ec20d7` and `2a633dd`). C1 is on hold until the revised
-  snapshot (section 9.7 of the evidence) has been reviewed; C2 is on hold. No Stage C SQL has run. Stages D onward
+  and checker revised in `cd435d7`, `4ec20d7`, `2a633dd` and `b7b3d75`). C1 is on hold until the revised
+  snapshot (sections 9.7 and 9.8 of the evidence) has been reviewed; C2 is on hold. No Stage C SQL has run. Stages D onward
   have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
@@ -51,7 +51,7 @@ Supabase.** Section 7 lists what can only be confirmed there.
 | `scripts/lib/supabase-target.sh` | Reads the project reference from a connection string | No |
 | `scripts/tests/test-supabase-target.sh`, `scripts/tests/local-supabase-stack.sh` | Parser unit tests; throwaway local stack for tests | Local only |
 | `supabase/rollback/202612100001_initial_schema_down.sql` | Undo of the initial schema on an **empty development** database (Stage C rollback); built with `build-dev-sql.sh initial-schema-down` | Dev only, with its own approval |
-| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback, plus snapshot-checker and marker-identity cases (50 cases) | Local only |
+| `scripts/tests/test-stage-c.sh` | Local rehearsal of Stage C and its rollback, plus snapshot-checker and marker-identity cases (53 cases) | Local only |
 | `scripts/check-stage-c-snapshots.py` | Checks C1 and C3 snapshot exports: every row present, Development marker identity, pgcrypto schema, exact permissions for both documented variants | Reads files only; connects to nothing |
 | `scripts/tests/test-dev-guard.sh` | Marker, guard and builder tests (M1–M8, N1–N4, G1–G8, B1–B5) on two throwaway local stacks | Local only |
 | `scripts/tests/test-restore-verify.sh` | Restore-verifier tests: one good backup and 8 that must FAIL | Local only |
@@ -216,7 +216,7 @@ and we'll redesign.
 | Approved build commit | `5fd5322f372201c5341f8715d5a8e6b4a762ac55` |
 | `initial-schema-efvgqmkjscwwmosathan.sql` SHA-256 | `8436903372d149a6062df637553a457d68c3a1d020b6b021c00b8e62e592ee9a` |
 | `initial-schema-down-efvgqmkjscwwmosathan.sql` SHA-256 (rollback; built now, run only if needed) | `e6ba6a296cec4aca8292886b63600b3ad088b0c31902b47e3fe3b252a0e3b0b8` |
-| `supabase/reports/environment_snapshot.sql` for C1 and C3 (read-only; **use the file at commit `2a633dd` or later**, not the C0 worktree's older copy) SHA-256 | `b791d51b04b32e68367060efe81fc9c1d33d250cabf499ad4fa5ac6a0be00a3d` |
+| `supabase/reports/environment_snapshot.sql` for C1 and C3 (read-only; **use the file at commit `b7b3d75` or later**, not the C0 worktree's older copy) SHA-256 | `e19aa1043cf4ba65879530c4ac75745958c6b7e3b87fdd6b22967383f8d7dbe7` |
 
 **What the file contains.** It is exactly:
 - `begin;`;
@@ -260,7 +260,7 @@ cd ../clh-stage-c && sha256sum dev-run/initial-schema-efvgqmkjscwwmosathan.sql d
 | Row | Required value | Stop if different? |
 |---|---|---|
 | `current_user` | `postgres` | Yes |
-| `development_marker` (row 20) | exactly `environment=development; project_ref=efvgqmkjscwwmosathan; cluster_system_identifier matches this database` | Yes. Any other text says what is wrong: `no clh_env schema`, `clh_env schema without marker table`, `marker rows: N (expected exactly 1)`, another `project_ref` or `environment`, `DOES NOT MATCH this database`, or `… not readable by …` |
+| `development_marker` (row 20) | exactly `environment=development; project_ref=efvgqmkjscwwmosathan; cluster_system_identifier matches this database` | Yes. Any other text says what is wrong: `no clh_env schema`, `marker schema clh_env not usable by …`, `clh_env schema without marker table`, `marker rows: N (expected exactly 1)`, another `project_ref` or `environment`, `DOES NOT MATCH this database`, or `… not readable by …` |
 | `is_development_marker_present` (row 4) | `true`. True only when row 20 is exactly the text above | Yes |
 | `phase2_applied` | `false` | Yes |
 | `extensions` | Must include `pgcrypto … in extensions`. The rest is informational: hosted has more extensions than the local image | **Yes, if pgcrypto is missing or not in `extensions`.** The migration's `create extension if not exists pgcrypto` would otherwise install it in `public` |

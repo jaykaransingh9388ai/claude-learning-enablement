@@ -1,6 +1,6 @@
 # Test evidence: backup, restore, guard and schema-comparison tools
 
-> **Revision 4**, matching `DEV_ENVIRONMENT_PLAN.md` revision 4 (Stage C snapshot: section 9.7). The latest Stage B results are in
+> **Revision 4**, matching `DEV_ENVIRONMENT_PLAN.md` revision 4 (Stage C snapshot: sections 9.7 and 9.8). The latest Stage B results are in
 > section 3a, "Revision 3". The approved Stage B build commit is
 > `a975ddfdf5317cfab3f7e55170a9a647bee97280`. The reviewed generated files have SHA-256
 > `ec1dcec7fd04c5cb61ecb9e79a7158aa95a8828ece3e0810cb7ca45451c24ae9` (mark) and
@@ -1055,7 +1055,7 @@ test only.
   (`8436903…92ee9a`, `e6ba6a2…e3b0b8`) are unchanged: the snapshot is not part of any generated file.
 - **`environment_snapshot.sql`:** SHA-256 `b791d51b04b32e68367060efe81fc9c1d33d250cabf499ad4fa5ac6a0be00a3d`.
   It is still a single read-only SELECT.
-  - **New row 20, `development_marker`**, says what the marker holds. Each condition is checked in
+  - **New row 20, `development_marker`**, says what the marker holds (revision 5 adds the schema USAGE check, section 9.8). Each condition is checked in
     order, so no step can fail:
     1. `no clh_env schema`;
     2. `clh_env schema without marker table`;
@@ -1109,6 +1109,47 @@ that membership, inside the rolled-back transaction.
 **Still local only.** None of this is hosted validation. The hosted C1 run is the first time the
 new rows run on `efvgqmkjscwwmosathan`. Stage B's B3 already showed that the SQL Editor's
 `postgres` can read `pg_control_system()` and the marker table.
+
+### 9.8 Revision 5: USAGE on schema `clh_env` is checked before any lookup inside it (after the independent review)
+
+**Finding (reviewer).** The `mk` step checked `has_table_privilege(…, 'SELECT')` but not USAGE on
+schema `clh_env`.
+- **Checked locally, worse than expected:** without USAGE, even resolving the name
+  `clh_env.environment_marker` (in `to_regclass` and `has_table_privilege`) raises
+  `permission denied for schema clh_env`. With the revision 4 SQL (`2a633dd`), the whole snapshot
+  stopped with that error instead of reporting `false`. This was reproduced on
+  `supabase/postgres:17.12.0.002` in a rolled-back transaction.
+- **Hosted relevance:** none expected for C1. On hosted Supabase, `postgres` owns `clh_env` (B3,
+  `marked_by postgres`) and is a member of `pg_read_all_data`. The fix makes the snapshot robust
+  anyway.
+
+**Fix (implementation commit `b7b3d75d8ac69009bb843d50d5747a07d42526dc`).** Snapshot and test only.
+- **Unchanged:** the checker (since `2a633dd`); the Stage C SQL and builder (since `5fd5322`); the
+  Stage B marker and guard (since `a975ddf`). The C0 hashes are unchanged.
+- **`environment_snapshot.sql`:** SHA-256 `e19aa1043cf4ba65879530c4ac75745958c6b7e3b87fdd6b22967383f8d7dbe7`.
+- **Order of checks:**
+  1. schema exists (`to_regnamespace`, needs no privilege);
+  2. **new:** `has_schema_privilege('clh_env', 'USAGE')`; if it is false, the row reads
+     `marker schema clh_env not usable by <role>` and nothing inside the schema is looked up;
+  3. table exists;
+  4. table SELECT;
+  5. `pg_control_system()` EXECUTE;
+  6. only then the `query_to_xml` read.
+
+**New cases.** Each is a change in a rolled-back transaction on stack D, in the C1 state.
+
+| Case | Test | Result (both images) |
+|---|---|---|
+| K13p | Precondition: USAGE on `clh_env` revoked from `postgres` and `pg_read_all_data` membership removed. Checked as `supabase_admin` | `postgres` still has SELECT on the marker table (`true`) and no USAGE on `clh_env` (`false`) |
+| K13s | Snapshot as `postgres` in that state | Completes, exit 0, all 40 rows |
+| K13 | Its row 4 / row 20; checker `c1` | `false` / `marker schema clh_env not usable by postgres`; checker exit 1 with exactly the 2 marker failures |
+
+K8 (SELECT revoked, USAGE kept) still reports `marker table not readable by postgres`. So both
+messages are reached separately.
+
+**Results: 53 / 53 on `supabase/postgres:17.12.0.002` and 53 / 53 on `17.12.0.006`.** These are the
+50 revision 4 cases, unchanged and passing, plus K13p, K13s and K13. Local only, not hosted
+validation.
 
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
