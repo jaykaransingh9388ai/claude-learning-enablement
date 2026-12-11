@@ -32,7 +32,12 @@ SRC="postgresql://postgres:$PW@127.0.0.1:$SRC_PORT/postgres"
 TGT="postgresql://postgres:$PW@127.0.0.1:$TGT_PORT/postgres"
 cases=("$@"); [[ ${#cases[@]} -gt 0 ]] || cases=(P0 R1 R2 R3 A2 A3 A4 A7 A7b)
 log="$(mktemp -d)"; pass=0; fail=0
-admin_sql() { docker exec -i src-db psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@"; }
+# Every change to the source must succeed and be checked, or the test stops (a setup step that silently
+# failed would test an unchanged backup and prove nothing).
+admin_sql() { docker exec -i src-db psql -q -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@" || { echo "SETUP FAILED: $*" >&2; exit 1; }; }
+expect_src() {  # expect_src <label> <query that must return t>
+  [[ "$(docker exec src-db psql -X -tA -U supabase_admin -d postgres -c "$2")" == t ]] || { echo "SETUP CHECK FAILED ($1): $2" >&2; exit 1; }
+}
 cd "$root"
 
 setup_source() {
@@ -106,7 +111,7 @@ verify() {  # verify <case> <dir> <expected RESULT prefix> [section-3 line that 
 
 echo "Local tests only (containers on 127.0.0.1). Verifier: $VERIFIER  method: $METHOD"
 setup_source
-base="$(backup t-base)"
+base="$(backup t-base)" || { echo "SETUP FAILED: backup t-base" >&2; exit 1; }
 for c in "${cases[@]}"; do
   case "$c" in
     P0) verify P0 "$base" "DATABASE VERIFIED" "A2 users without a profile 0" ;;
@@ -116,11 +121,13 @@ for c in "${cases[@]}"; do
       case "$c" in R3) m="no table could be asserted" ;; *) m="FAIL: could not read the restored tables" ;; esac
       verify "$c" "$d" FAIL "$m" ;;
     A2) admin_sql -c "delete from public.profiles where id = (select id from auth.users where email = 'learner.two@example.com')"
-        d="$(backup t-a2)"
+        expect_src A2 "select count(*) = 1 from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id)"
+        d="$(backup t-a2)" || { echo "SETUP FAILED: backup t-a2" >&2; exit 1; }
         admin_sql -c "insert into public.profiles (id) select id from auth.users where email = 'learner.two@example.com'"
         verify A2 "$d" FAIL "FAIL: A2: 1 users have no profile" ;;
     A3) admin_sql -c "delete from public.user_roles where user_id = (select id from auth.users where email = 'learner.two@example.com')"
-        d="$(backup t-a3)"
+        expect_src A3 "select count(*) = 1 from auth.users u where not exists (select 1 from public.user_roles r where r.user_id = u.id)"
+        d="$(backup t-a3)" || { echo "SETUP FAILED: backup t-a3" >&2; exit 1; }
         admin_sql -c "insert into public.user_roles (user_id, role) select id, 'learner' from auth.users where email = 'learner.two@example.com'"
         verify A3 "$d" FAIL "FAIL: A3: 1 users have no role" ;;
     A4) admin_sql <<'SQL'
@@ -128,15 +135,18 @@ set session_replication_role = replica;
 insert into public.profiles (id) values ('99999999-0000-4000-8000-000000000009');
 insert into public.user_roles (user_id, role) values ('99999999-0000-4000-8000-000000000009', 'learner');
 SQL
-        d="$(backup t-a4)"
+        expect_src A4 "select count(*) = 1 from public.profiles p where not exists (select 1 from auth.users u where u.id = p.id)"
+        d="$(backup t-a4)" || { echo "SETUP FAILED: backup t-a4" >&2; exit 1; }
         admin_sql -c "delete from public.user_roles where user_id = '99999999-0000-4000-8000-000000000009'; delete from public.profiles where id = '99999999-0000-4000-8000-000000000009'"
         verify A4 "$d" FAIL "FAIL: A4: 1 profiles belong to no user" ;;
     A7) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where role = 'admin'"
-        d="$(backup t-a7)"
+        expect_src A7 "select count(*) = 0 from public.user_roles where role = 'admin'"
+        d="$(backup t-a7)" || { echo "SETUP FAILED: backup t-a7" >&2; exit 1; }
         admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
         verify A7 "$d" FAIL "FAIL: A7: 1 mismatches" ;;
-    A7b) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'admin' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'learner' where user_id = (select user_id from public.admin_allowlist)"
-        d="$(backup t-a7b)"
+    A7b) admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select user_id from public.admin_allowlist); update public.user_roles set role = 'admin' where user_id = (select id from auth.users where email = 'learner.one@example.com')"
+        expect_src A7b "select (select u.email from public.user_roles r join auth.users u on u.id = r.user_id where r.role = 'admin') = 'learner.one@example.com'"
+        d="$(backup t-a7b)" || { echo "SETUP FAILED: backup t-a7b" >&2; exit 1; }
         admin_sql -c "set session_replication_role = replica; update public.user_roles set role = 'learner' where user_id = (select id from auth.users where email = 'learner.one@example.com'); update public.user_roles set role = 'admin' where user_id = (select user_id from public.admin_allowlist)"
         verify A7b "$d" FAIL "FAIL: A7: 2 mismatches" ;;
     *) echo "unknown case $c"; fail=$((fail+1)) ;;
