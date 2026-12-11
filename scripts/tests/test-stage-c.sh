@@ -78,6 +78,10 @@
 #   K10  C1 file edited: is_development_marker_present true, development_marker for another ref -> FAILS
 #   K11  C1 without the development_marker row                     -> FAILS "missing row: development_marker"
 #   K12  C3 snapshot with the marker table dropped (C3 state)      -> checker c3 FAILS
+#   K13  D, postgres keeps SELECT on the marker table but loses USAGE on schema clh_env (USAGE revoked,
+#        pg_read_all_data membership removed; precondition asserted first) -> the snapshot completes with
+#        all rows, marker false, 'marker schema clh_env not usable by postgres'; checker FAILS
+#        (before this fix the whole snapshot stopped with "permission denied for schema clh_env")
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"; cmp_sh="$root/scripts/compare-schema-reports.sh"
@@ -345,6 +349,13 @@ expect_fail K10 "present true, detail for another project" "development_marker i
 dropr "$work/c1.txt" 'development_marker' "$work/k11.txt"
 expect_fail K11 "C1 without development_marker" "missing row: development_marker" c1 "$work/k11.txt"
 [[ "$(nfail K11 'missing row:')" == 1 ]] || bad K11b "expected exactly 1 missing row: $(tail -1 "$work/K11.chk")"
+K13CHG="revoke usage on schema clh_env from postgres; revoke pg_read_all_data from postgres"
+pre="$(docker exec -i "$D-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c 'begin' -c "$K13CHG" \
+  -c "select has_table_privilege('postgres', 'clh_env.environment_marker', 'SELECT') || '/' || has_schema_privilege('postgres', 'clh_env', 'USAGE')" -c 'rollback')"
+if [[ "$pre" == "true/false" ]]; then ok K13p "precondition: postgres has SELECT on the marker table, no USAGE on clh_env"; else bad K13p "precondition not met: SELECT/USAGE = $pre"; fi
+snapt "$D" "$work/k13.txt" "$K13CHG"; rc=$?
+if [[ $rc -eq 0 && "$(grep -c '^[0-9]*|' "$work/k13.txt")" == 40 ]]; then ok K13s "snapshot completed (exit 0), all 40 rows"; else bad K13s "rc=$rc rows=$(grep -c '^[0-9]*|' "$work/k13.txt")"; fi
+kcase K13 "marker table readable, schema not usable" "$work/k13.txt" "marker schema clh_env not usable by postgres"
 one "$UD" "$INIT" "$work/k12.out" || die "K12 apply initial schema"
 snapt "$D" "$work/k12.txt" "drop table clh_env.environment_marker" || die "K12 snapshot"
 expect_fail K12 "C3 state, marker table dropped" "development_marker is 'clh_env schema without marker table'" c3 "$work/c1b.txt" "$work/k12.txt"

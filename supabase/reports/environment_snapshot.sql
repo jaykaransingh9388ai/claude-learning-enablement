@@ -22,9 +22,10 @@
 --       development_marker             what the marker says, e.g.
 --                                      'environment=development; project_ref=efvgqmkjscwwmosathan;
 --                                       cluster_system_identifier matches this database'
---                                      or 'no clh_env schema', 'clh_env schema without marker table',
---                                      'marker rows: N (expected exactly 1)', 'marker table not readable
---                                      by <role>', 'cluster identifier not readable by <role>'.
+--                                      or 'no clh_env schema', 'marker schema clh_env not usable by
+--                                      <role>', 'clh_env schema without marker table', 'marker rows: N
+--                                      (expected exactly 1)', 'marker table not readable by <role>',
+--                                      'cluster identifier not readable by <role>'.
 --       is_development_marker_present  true ONLY when that row is exactly the text above for the
 --                                      development project efvgqmkjscwwmosathan: one marker row,
 --                                      environment development, that project_ref, and the recorded
@@ -61,6 +62,8 @@ mk as (
   -- The Stage B marker, described without ever failing (see LIMITATIONS above).
   select case
     when to_regnamespace('clh_env') is null then 'no clh_env schema'
+    -- USAGE first: without it even looking up a name inside clh_env raises "permission denied".
+    when not has_schema_privilege('clh_env', 'USAGE') then 'marker schema clh_env not usable by ' || current_user
     when to_regclass('clh_env.environment_marker') is null then 'clh_env schema without marker table'
     when not has_table_privilege('clh_env.environment_marker', 'SELECT') then 'marker table not readable by ' || current_user
     when not has_function_privilege('pg_catalog.pg_control_system()', 'EXECUTE') then 'cluster identifier not readable by ' || current_user
