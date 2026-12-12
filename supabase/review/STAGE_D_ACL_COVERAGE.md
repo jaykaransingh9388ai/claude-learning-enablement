@@ -135,6 +135,55 @@ Still **not** checked (unchanged from v3):
   not look at `is_grantable` (part 10's P3–P5 likewise). PUBLIC cannot hold a grant option. This was
   outside the v4 request; it is listed as an open observation in `STAGE_D_V4_CHANGELOG.md`.
 
+## 5b. v4.4: grant options for PUBLIC, anon and authenticated, and Q11e (SET ROLE)
+
+Approved 2026-12-12 as P-1 and P-2b (`STAGE_D_CLOSURE_PACKAGE.md` §2–3). This section supersedes two items of the "Still not checked" list in §5a: grant options of anon and authenticated, and table-level privileges through SET ROLE.
+
+### Grant options (P-1)
+
+| Check | v4.4 behaviour |
+|---|---|
+| P3 (part 10), Q2 (part 30): table privileges | An entry held WITH GRANT OPTION reads `<table> <grantee> <privilege> WITH GRANT OPTION`, so it no longer matches the expected list and the check fails |
+| P5, Q5: function EXECUTE | Same: `<function>(<args>) <grantee> WITH GRANT OPTION` |
+| Q3: column privileges | Same: `<table>.<column> <grantee> <privilege> WITH GRANT OPTION` |
+| P4, Q4 | Unchanged. They already allow no entry at all |
+
+The expected lists themselves are unchanged. PUBLIC cannot hold a grant option.
+
+### Q11e: exact scope
+
+| Dimension | Covered |
+|---|---|
+| **Objects** (exactly 5) | Tables `public.admin_allowlist` and `public.admin_role_events`; sequence `public.admin_role_events_id_seq`; functions `public.bootstrap_admin(uuid)` and `public.revoke_admin(uuid, text)` |
+| **ACLs read** | The object-level ACL of each (`pg_class.relacl` or `pg_proc.proacl`). A NULL ACL is read as the built-in default (`acldefault`), so the owner's implicit entry is included, as in Q11a. Column ACLs are Q11c's |
+| **Privileges** | Every privilege type in those ACLs, with or without grant option:<br>• tables: SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN;<br>• sequence: USAGE, SELECT, UPDATE;<br>• functions: EXECUTE |
+| **Grantees that fail** | Any role R other than `service_role` itself for which `pg_has_role('service_role', R, 'MEMBER')` is true. That is every role `service_role` belongs to, directly or through a chain, **whatever the membership's INHERIT and SET options**. So it covers:<br>(a) roles reachable only through `SET ROLE` (inherit false, set true): the gap closed here;<br>(b) inherited roles (inherit true);<br>(c) memberships with neither option |
+| **Not Q11e's** | `service_role`'s own entries (Q11a, exact). PUBLIC's entries (Q11b counts them through `has_*_privilege`; Q2 and Q5 check them exactly) |
+| **Expected result** | No entry at all, so Stage D's own state never fails it. On both local images `service_role` is a member of no role (run 3 inventory) |
+
+**Why case (b) also fails.** An inherited membership that grants only SELECT on an admin table would pass Q11b, because SELECT is allowed. Q11e still refuses it. This is deliberate: Phase 2 grants `service_role` its SELECT directly, and any other route to these objects is unexpected.
+
+**Hosted assumption (fail-closed):**
+- If the hosted platform made `service_role` a member of a role that holds any privilege on these objects, for example the owner `postgres`, Stage D would stop with a Q11e message and commit nothing.
+- The D1 inventory (read-only, optional) lists `service_role`'s memberships beforehand.
+- An entry for `authenticated` would also fail if `service_role` were a member of `authenticated`. This is not the case locally and not expected on hosted.
+
+**What Q11e does not do:**
+- It does not look at other objects or other schemas.
+- It does not check what the roles `service_role` belongs to may do elsewhere.
+- PUBLIC is not part of Q11e (see the "Not Q11e's" row).
+
+**Tests** (`STAGE_D_TEST_PLAN.md` §C): D-T3x (table), D-T3x2 (indirect chain, with grant option), D-T3y (sequence), D-T3z (function).
+- Each creates a membership usable only through SET ROLE.
+- Each first checks the premise in the same transaction: SET is true, USAGE is false, the role holds the privilege, and `service_role` does not hold it effectively.
+- Each requires the Q11e entry and requires the other checks named for that case not to fire. All four exclude Q11a and Q11b; D-T3x and D-T3x2 also exclude Q11c and Q11d; D-T3y excludes Q4 and D-T3z excludes Q5.
+- Each has a `-x` unchanged-database case.
+
+**Still not checked after v4.4:**
+- `service_role` on any other object or schema;
+- other roles' privileges, apart from PUBLIC, anon and authenticated exactly and the Q11e grantees on the 5 objects;
+- what is actually configured on hosted Supabase. These are local results only, and run 4 is not yet run.
+
 ## 6. Wording corrected in the documents (v2.1)
 
 The following now say "for PUBLIC, anon and authenticated" where they previously said only

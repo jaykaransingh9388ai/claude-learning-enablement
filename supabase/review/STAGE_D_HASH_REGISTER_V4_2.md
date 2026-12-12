@@ -1,5 +1,7 @@
 # Stage D SHA-256 hash register, v4.2
 
+> **Superseded by `STAGE_D_HASH_REGISTER_V4_4.md` (v4.4, sources `8c68b86f8cf2`). Kept unchanged below as the v4.2/v4.3 record; its generated files must no longer be used.**
+
 > **Version 4.2, 2026-12-12. Supersedes v4.1 (`STAGE_D_HASH_REGISTER.md`, kept unchanged as the
 > v4.1 record).** Nothing here has been executed against any database. No rehearsal has been run on
 > v4.2.

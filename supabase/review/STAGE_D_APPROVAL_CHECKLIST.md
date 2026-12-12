@@ -2,6 +2,13 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (v4.4 prepared).**
+> - **Decided:** D-OPT-1 = YES and D-OPT-2 = YES (lines 2 and 3); P-1, P-2b and D-T3t approved.
+> - **Prepared:** the v4.4 package (`STAGE_D_V4_4_CHANGELOG.md`, `STAGE_D_HASH_REGISTER_V4_4.md`).
+> - **Waiting:** your review (line 1), then a separate approval for local run 4 (line 5a).
+> - **Still open:** G1–G4 (line 4), which must be reconciled before line 9.
+> - Run 3 covers v4.3 only.
+>
 > **Status note, 2026-12-12 (v4.3).** Lines 5 and 6 are done:
 > - run 3 is recorded as **PASS — Local Rehearsal** (`STAGE_D_REHEARSAL_RUN3_REPORT.md`, commit `f6d9ee0`);
 > - the open points before any hosted step are in `STAGE_D_CLOSURE_PACKAGE.md`: lines 2, 3 and 4, and proposals P-1, P-2b and D-T3t.
@@ -12,14 +19,16 @@
 
 | # | What you approve | Kind | Changes anything? | Prerequisite |
 |---|---|---|---|---|
-| 1 | **Independent review of the v4.2 package** (`STAGE_D_V4_2_CHANGELOG.md`): the parts in `supabase/stage-d/`; the builder; the 8 generated files; File and Parse test logs; hash register; documents | Review | No | — |
-| 2 | **Decision D-OPT-1:** role-wide, no PUBLIC EXECUTE on future functions of `postgres` (recommended). Answer *yes* or *no*; it selects `--opt1=yes|no` | Decision | No | 1 |
-| 3 | **Decision D-OPT-2:** pin `set_updated_at()` search_path (recommended, low value). Answer *yes* or *no*; it selects `--opt2=yes|no` | Decision | No | 1 |
+| 1 | **Independent review of the v4.4 package** (`STAGE_D_V4_4_CHANGELOG.md`; before: v4.2, reviewed): the parts in `supabase/stage-d/`; the builder; the 8 generated files; File and Parse test logs; hash register `STAGE_D_HASH_REGISTER_V4_4.md`; documents | Review | No | — |
+| 2 | **Decision D-OPT-1:** role-wide, no PUBLIC EXECUTE on future functions of `postgres` (recommended). Answer *yes* or *no*; it selects `--opt1=yes|no`. **Decided 2026-12-12: YES** (`--opt1=yes`) | Decision | No | 1 |
+| 3 | **Decision D-OPT-2:** pin `set_updated_at()` search_path (recommended, low value). Answer *yes* or *no*; it selects `--opt2=yes|no`. **Decided 2026-12-12: YES** (`--opt2=yes`) | Decision | No | 1 |
 | 4 | **Stage C closure evidence:** archive the C3 snapshot export, the full C3 checker output and the C1 → C3 comparison output **you already have**, plus one line recording the C3 approval (`STAGE_C_FINAL_AUDIT.md` §8, G1–G4). **No query is re-run** | Evidence | No | — (can be done any time before 9) |
 | 4a | **Decision ACL-1 to ACL-3** (`STAGE_D_ACL_COVERAGE.md` §5). **Decided: YES.** Implemented in v3 (P1b, Q1b, Q11, notices) and extended in v4 (Q11c, Q11d, grant options); the v4 package is reviewed under line 1 before line 5 | Decision | No | 1 |
 | 5 | Local rehearsal L1–L4, exactly as in `STAGE_D_LOCAL_REHEARSAL.md`: both images, all 4 builds, both default configurations, rollback and re-application. **Needs its own approval** | Local execution | No hosted change | 1, 4a |
 | 6 | Independent review of the local results | Review | No | 5 |
-| 7 | D0/D0r: you build **only** the selected pair, `stage-d` and `stage-d-rollback` with the same `--opt1/--opt2`, from the approved commit. Check both hashes against the hash register, then check line 1 (commit and options) and the reference | Local build | No | 2, 3, 6 |
+| 5a | **Local run 4 of the v4.4 package** (all images, stacks and combinations, as line 5; `../clh-stage-d-rehearsal/run4`). **Needs its own approval** after line 1 | Local execution | No hosted change | 1 (v4.4) |
+| 6a | Independent review of run 4 | Review | No | 5a |
+| 7 | D0/D0r (after 6a): you build **only** the selected pair (with the decisions above: `--opt1=yes --opt2=yes`), `stage-d` and `stage-d-rollback` with the same `--opt1/--opt2`, from the approved commit. Check both hashes against the hash register, then check line 1 (commit and options) and the reference | Local build | No | 2, 3, 6a |
 | 8 | D1 (optional): read-only snapshot on development. The Stage D pre-flight re-checks the exact C3 state anyway | Hosted, read-only | No | 7 |
 | 9 | **D2: run the selected Stage D file on development** (one transaction: guard; exact Stage C check; Phase 2; future-object defaults; chosen options; exact Stage D check) | **Hosted write** | **Yes** | 4, 7 (8) |
 | 10 | D3: hosted tests: `phase2_security_tests.sql` and the Stage D test file (each ends in ROLLBACK) | Hosted, no lasting change | No (rolled back) | 9 |

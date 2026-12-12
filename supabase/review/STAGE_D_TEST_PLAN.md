@@ -1,5 +1,14 @@
 # Stage D test plan
 
+> **Version 4.4, 2026-12-12.** Adds:
+> - D-T2n and D-T2o: grant options in P3 and P5;
+> - D-T3t (Q11c PUBLIC branch, not Q11d);
+> - D-T3u, D-T3v, D-T3w: grant options in Q2, Q3 and Q5;
+> - D-T3x, D-T3x2, D-T3y, D-T3z: Q11e, privileges reachable through SET ROLE;
+> - "must be absent" texts (`!…`);
+> - an unchanged-database case (`-x`) for **every** negative test: each D-T2 row, D-T2k, D-T2j, D-T15a1, D-T15a2 and each D-T16 row.
+>
+> Counts: D-T2 15 → 17, D-T3 19 → 27, D-T16 15 per stack. See `STAGE_D_V4_4_CHANGELOG.md`. Not yet executed.
 > **Version 4.2, 2026-12-12.** After rehearsal run 1: D-T3m setup corrected; D-T16a expects the new Q0
 > refusal and has D-T16a-x; new `D-T2-count`, `D-T3-count`, `<stack>-D-T16-count` cases (see
 > `STAGE_D_V4_2_CHANGELOG.md`).
@@ -91,6 +100,13 @@ exactly the listed check, and change nothing.
 | D-T2k | Run as a role other than `postgres` | Role | `run as postgres` |
 | D-T2l | Several problems at once | Sim | All of them listed in one message |
 | D-T2m | `alter table public.courses owner to supabase_admin` (undone afterwards) | Sim | `P1b owners` |
+| D-T2n (v4.4) | Grant option on an expected table grant: `grant select on public.courses to anon with grant option` (undone with `revoke grant option for …`) | Sim | `courses anon SELECT WITH GRANT OPTION` (P3) |
+| D-T2o (v4.4) | Grant option on an expected EXECUTE: `grant execute on function public.current_user_is_admin() to anon with grant option` (undone) | Sim | `current_user_is_admin() anon WITH GRANT OPTION` (P5) |
+
+**Unchanged-database checks (v4.4: each one reported as its own case):**
+- **D-T2a–o:** after each row is undone, `<case>-x` checks that the schema report and the all-grantees ACL inventory equal the baseline and that the Stage C check passes. D-T2h2-x keeps its v4.3 wording.
+- **D-T2k:** D-T2k-x makes the same comparison.
+- **D-T2j:** run on the Stage D database; D-T2j-x checks that the state is unchanged and the exact Stage D check passes.
 
 ### C. Post-check: exact rejection of excess
 
@@ -118,6 +134,24 @@ build is never generated for hosted.
 | D-T3q | `create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false` (**column privilege through inherited role membership**) | `Q11d service_role effective column privileges`, `admin_role_events.email UPDATE`, `admin_role_events.email d_t3q UPDATE` (Q11c) |
 | D-T3r | `create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true` (column privilege with grant option, reachable only through `SET ROLE`; not an effective privilege, so only Q11c can see it) | `Q11c service_role column privileges`, `admin_role_events.email d_t3r SELECT WITH GRANT OPTION` |
 | D-T3s | `grant references (reason) on public.admin_role_events to public` (**column privilege through PUBLIC**) | `Q11d service_role effective column privileges`, `admin_role_events.reason REFERENCES` (Q11d), `Q11c service_role column privileges`, `admin_role_events.reason PUBLIC REFERENCES` (Q11c PUBLIC branch; Q3 also reports it) — v4.1 added the Q11c label |
+| D-T3t (v4.4) | `grant select (reason) on public.admin_role_events to public` (**Q11c PUBLIC branch without Q11d**: `service_role` already has SELECT, so its effective privileges do not change) | `Q11c service_role column privileges`, `admin_role_events.reason PUBLIC SELECT`, `Q3 column privileges`; **absent:** `Q11d`, `Q11b`, `Q11e`. Q3 cannot be made absent: it checks every PUBLIC column grant, so isolating Q11c from it would mean weakening Q3 |
+| D-T3u (v4.4) | `grant select on public.courses to anon with grant option` | `Q2 table privileges`, `courses anon SELECT WITH GRANT OPTION` |
+| D-T3v (v4.4) | `grant update (display_name) on public.profiles to authenticated with grant option` | `Q3 column privileges`, `profiles.display_name authenticated UPDATE WITH GRANT OPTION` |
+| D-T3w (v4.4) | `grant execute on function public.verify_certificate(text) to anon with grant option` | `Q5 function EXECUTE`, `verify_certificate(text) anon WITH GRANT OPTION` |
+| D-T3x (v4.4) | Role `d_t3x` with INSERT on `admin_allowlist`, granted to `service_role` **with inherit false, set true**, plus a premise block | `Q11e …`, `admin_allowlist d_t3x INSERT`; **absent:** `Q11a`, `Q11b`, `Q11c`, `Q11d` (the route is invisible to them; only Q11e sees it) |
+| D-T3x2 (v4.4) | **Indirect**: `d_t3x2a` holds DELETE WITH GRANT OPTION on `admin_role_events`; `d_t3x2a` → `d_t3x2b` (inherit true, set true) → `service_role` (inherit false, set true); premise block | `Q11e …`, `admin_role_events d_t3x2a DELETE WITH GRANT OPTION`; **absent:** `Q11a`–`Q11d` |
+| D-T3y (v4.4) | Role `d_t3y` with USAGE on `admin_role_events_id_seq`, set-only membership of `service_role`; premise block | `Q11e …`, `admin_role_events_id_seq d_t3y USAGE`; **absent:** `Q4 sequence privileges`, `Q11a`, `Q11b` |
+| D-T3z (v4.4) | Role `d_t3z` with EXECUTE on `bootstrap_admin(uuid)`, set-only membership of `service_role`; premise block | `Q11e …`, `bootstrap_admin(uuid) d_t3z EXECUTE`; **absent:** `Q5 function EXECUTE`, `Q11a`, `Q11b` |
+
+**Premise blocks (D-T3x, D-T3x2, D-T3y, D-T3z).** Each case first checks, in the same transaction, that the test really creates the SET ROLE situation Q11e is for:
+- `pg_has_role('service_role', <role>, 'SET')` is true: `service_role` may switch to the role;
+- `pg_has_role(…, 'USAGE')` is false: it does not inherit the role's privileges;
+- the role itself holds the privilege (`has_table_privilege`, `has_sequence_privilege` or `has_function_privilege`);
+- `service_role`'s own effective privilege is false.
+
+If any of these does not hold, the case raises `D-T3… premise not met` before the post-check runs, and fails because the Q11e text is missing. A PASS therefore shows both that the privilege is reachable only through SET ROLE and that Q11e, alone among the Q11 checks, refuses it.
+
+**Absent texts (`!…`)** are checked by the harness: the text must not appear anywhere in the output.
 
 Each must end with nothing committed: the database is still in the exact Stage C state. The harness
 checks this after **every** D-T3 case and reports it as its own case (`<case>-x`, PASS or FAIL): the schema report and the all-grantees ACL
@@ -172,8 +206,8 @@ These run after each build, and again after each rollback.
 |---|---|---|---|
 | D-T15 | Empty database: the matching `stage-d-rollback` for each of the 4 builds | Role (postgres) | `Success`. The final check confirms the exact Stage C state with defaults `restricted` |
 | D-T15b | Compare the schema report **and the all-grantees ACL inventory** after the rollback with the Stage C ones | Catalog | Identical, except the default-privilege rows of role `postgres`. This covers **every** grantee, `service_role` included |
-| D-T15a | Wrong options: a rollback built with different options from the applied build | Sim | `STOP (D-OPT-…)`; nothing changed |
-| D-T16 | Data present: one row in **each** of the 14 tables in turn, then one account | Sim (+ Auth for the account) | `STOP (rollback data check)`, naming that table; nothing dropped |
+| D-T15a | Wrong options: a rollback built with different options from the applied build | Sim | `STOP (D-OPT-…)`; nothing changed. v4.4: D-T15a2-x (every stack) and D-T15a1-x (opt1=no stacks) check the schema report, the ACL inventory and the exact Stage D check |
+| D-T16 | Data present: one row in **each** of the 14 tables in turn, then one account | Sim (+ Auth for the account) | `STOP (rollback data check)`, naming that table; nothing dropped. v4.4: `<stack>-D-T16-<table>-x` after **each** refusal, before the row is removed (schema report and ACL inventory equal the state before the refusals; exact Stage D check), in addition to the overall D-T16-x |
 | D-T16a | Rollback run on a Stage C database (Stage D never applied) | Sim | `STOP (Stage D state check)`, `Q0 required Stage D objects missing`, `public.admin_allowlist` (v4.2: part 30 runs first and Q0 refuses cleanly; run 1 got a raw "does not exist" error from part 50). D-T16a-x: database unchanged (schema report, ACL inventory, Stage C check) |
 | D-T17 | After the rollback: repeat D-T12a–c, then re-apply Stage D | Sim + Catalog | Future-object defaults are still restricted, and the D-OPT-1 default is still present if it was approved. The pre-flight reports `future-object defaults: restricted`, and Stage D applies again |
 | D-T17d | The re-applied state compared with the first application (schema report and all-grantees ACL inventory) | Catalog | Identical |

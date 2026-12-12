@@ -1,5 +1,10 @@
 # Stage D local rehearsal (L1–L4): exact instructions
 
+> **Version 4.4, 2026-12-12:** the v4.4 package (grant options, Q11e, D-T3t) is rehearsed as **run 4**, in a new folder `../clh-stage-d-rehearsal/run4`.
+> - Expected counts: D-T2 17, D-T3 27, D-T16 15 per stack.
+> - New case IDs and the expected total are in section 4.
+> - Run 3 (v4.3) passed; see `STAGE_D_REHEARSAL_RUN3_REPORT.md`.
+> - **Run 4 needs its own approval.**
 > **Version 4.3, 2026-12-12:** section 3 now runs both images through the run driver (R5); the D-T2h2
 > restore happens inside its loop (R4). Runs 1 and 2 (v4.1, v4.2) stopped on harness defects; see their
 > failure reports.
@@ -117,11 +122,15 @@ mkdir -p ../clh-stage-d-rehearsal
 runs image `17.12.0.002`, then `17.12.0.006` only if the first passed. It stops on the first `FAIL`
 line with SIGTERM, waits at most 300 s for the harness's cleanup, and records any timeout or SIGKILL.
 It keeps stdout, stderr and the harness's exit status in separate files, and verifies cleanup by
-exact resource name. Use a new, empty run folder outside the repository (run 1 used
-`../clh-stage-d-rehearsal/17.12.0.002/` and run 2 used `../clh-stage-d-rehearsal/run2/`; do not reuse them):
+exact resource name. Use a new, empty run folder outside the repository. Do not reuse an earlier one:
+- run 1 used `../clh-stage-d-rehearsal/17.12.0.002/`;
+- run 2 used `../clh-stage-d-rehearsal/run2/`;
+- run 3 used `../clh-stage-d-rehearsal/run3/`.
+
+v4.4 (run 4):
 
 ```bash
-scripts/tests/run-stage-d-rehearsal.sh ../clh-stage-d-rehearsal/run3; echo "driver exit code: $?"
+scripts/tests/run-stage-d-rehearsal.sh ../clh-stage-d-rehearsal/run4; echo "driver exit code: $?"
 ```
 
 Files in the run folder:
@@ -160,14 +169,34 @@ git status --porcelain
   - D-T1, the option checks D-T1a/b and D-T1c/d;
   - D-T12e, D-T4-13, D-T14, D-T12f, D-T12g, D-T8, D-T8a, D-T9;
   - D-T16 × 15, D-T16-count, D-T16-x, D-T15a1, D-T15a2, D-T17a, D-T17a-x;
+  - v4.4: D-T16-`<table>`-x × 15 and D-T15a2-x; D-T15a1-x on S3 and S4 (opt1=no) only;
   - D-T15, D-T15b, D-T17, D-T17b, D-T17c, D-T17d.
 - S1 additionally:
   - D-T2a, D-T2b, D-T2c, D-T2d, D-T2e, D-T2f1, D-T2f2, D-T2g1, D-T2g2, D-T2h1, D-T2h2, D-T2i1,
     D-T2i2, D-T2l, D-T2l-b, D-T2m, D-T2-count, D-T2h2-x, D-T2k;
   - D-T3a to D-T3s, D-T3a-x to D-T3s-x (each: the database is unchanged after that case), D-T3-count;
-  - D-T1e, D-T1e-x, D-T16a, D-T16a-x, D-T2j.
-- `*-count` cases (v4.2): each table-driven loop must execute exactly its planned rows (D-T2: 15,
-  D-T3: 19, D-T16: 15 per stack). A `FAIL` there means a planned case was skipped.
+  - D-T1e, D-T1e-x, D-T16a, D-T16a-x, D-T2j;
+  - v4.4 additions:
+    - D-T2n, D-T2o;
+    - `<case>-x` for each of D-T2a–D-T2o (17; D-T2h2-x as before);
+    - D-T2k-x, D-T2j-x;
+    - D-T3t, D-T3u, D-T3v, D-T3w, D-T3x, D-T3x2, D-T3y, D-T3z and their `-x` cases.
+- `*-count` cases (v4.2): each table-driven loop must execute exactly its planned rows. A `FAIL` there means a planned case was skipped:
+  - D-T2: 15 up to v4.3, **17 in v4.4**;
+  - D-T3: 19 up to v4.3, **27 in v4.4**;
+  - D-T16: 15 per stack.
+- Total per image: run 3 (v4.3) gave `RESULT: 224 passed, 0 failed`. For v4.4 the expected total, worked out from the harness code and not yet observed, is **`RESULT: 326 passed, 0 failed`**, 102 more:
+
+  | Addition | Cases |
+  |---|---|
+  | D-T2n and D-T2o, with 16 new D-T2 `-x` lines | 18 |
+  | D-T2k-x | 1 |
+  | 8 new D-T3 cases with their `-x` cases | 16 |
+  | D-T2j-x | 1 |
+  | D-T16 per-table `-x`, 15 × 4 stacks | 60 |
+  | D-T15a2-x × 4 and D-T15a1-x × 2 | 6 |
+
+  A different total is investigated before the run is accepted, even with 0 failed.
 - S5: D-T2, D-T2-x, D-T18, D-T4-13.
 - **Any line with `FAIL`, any `SETUP FAILED`, any `CLEANUP INCOMPLETE`, or an exit code other than 0
   means the rehearsal did not pass.** Do not proceed to any hosted step.

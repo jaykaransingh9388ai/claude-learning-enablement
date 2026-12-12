@@ -148,6 +148,9 @@ only on the 2 admin tables, nothing on their sequence, no EXECUTE on `bootstrap_
 and success notices that name the roles covered. v4 extends Q11 to `service_role`'s column
 privileges on the 2 admin tables (direct, PUBLIC and through role membership; Q11c, Q11d) and rejects
 any grant option (Q11a, Q11b, Q11c, Q11d); see `STAGE_D_ACL_COVERAGE.md` §5a.
+v4.4 does two more things (`STAGE_D_ACL_COVERAGE.md` §5b):
+- it rejects grant options held by `anon` or `authenticated` (P3, P5, Q2, Q3 and Q5; P4 and Q4 already allowed no entry);
+- it adds Q11e: no privilege on the 5 admin objects for any role `service_role` is a member of, including memberships usable only through SET ROLE.
 
 | Check | Required |
 |---|---|
