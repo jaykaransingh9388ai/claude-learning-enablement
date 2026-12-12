@@ -1,0 +1,216 @@
+## 0. Environment and sources
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-12-12T14:42:13Z
+[exit 0]
+$ git -C <repo> rev-parse --abbrev-ref HEAD
+claude/beautiful-hypatia-d5zt76
+[exit 0]
+$ git -C <repo> rev-parse HEAD
+22d78e6f5ee1e34ef577cf0d0ac7bb22f4c54150
+[exit 0]
+$ git -C <repo> rev-parse --verify 8c68b86f8cf2^{commit}
+8c68b86f8cf2c326bf6f3bb4740f53a0618a2238
+[exit 0]
+$ git -C <repo> rev-parse --verify a93a5403d404^{commit}
+a93a5403d4040c481df51478ed6bab8444f002de
+[exit 0]
+$ git -C <repo> rev-parse --verify b779d504691b^{commit}
+b779d504691b3407d01e658df3814d45331a2cba
+[exit 0]
+$ git -C <repo> merge-base --is-ancestor 8c68b86f8cf2 a93a5403d404
+[exit 0]
+$ git -C <repo> merge-base --is-ancestor a93a5403d404 b779d504691b
+[exit 0]
+$ git -C <repo> merge-base --is-ancestor b779d504691b HEAD
+[exit 0]
+SQL sources identical between 8c68b86f8cf2 and a93a5403d404 (must print nothing):
+$ git -C <repo> diff --stat 8c68b86f8cf2 a93a5403d404 -- supabase/*.sql :!supabase/stage-d/generated
+[exit 0]
+$ <pglast-8.9-python> -I -c import pglast; print("pglast", pglast.__version__)
+pglast v8.9
+[exit 0]
+
+## 1. Clean worktrees
+$ git -C <repo> worktree add --detach <A2-work>/clh-v44 8c68b86f8cf2
+Preparing worktree (detached HEAD 8c68b86)
+HEAD is now at 8c68b86 Stage D v4.4 sources: grant options in P3/P5/Q2/Q3/Q5 (P-1), Q11e SET ROLE coverage (P-2b), D-T3t; unchanged-database checks for every negative test
+[exit 0]
+$ git -C <repo> worktree add --detach <A2-work>/clh-t1 a93a5403d404
+Preparing worktree (detached HEAD a93a540)
+HEAD is now at a93a540 Stage D T-1: guarded stage-d-tests and stage-d-verify builder actions (offline tooling only)
+[exit 0]
+$ git -C clh-v44 status --porcelain   (must print nothing)
+
+$ git -C clh-t1 status --porcelain   (must print nothing)
+
+
+## 2. Builds
+$ scripts/build-dev-sql.sh check efvgqmkjscwwmosathan
+Wrote <A2-work>/clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql
+SHA-256: c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ scripts/build-dev-sql.sh stage-d efvgqmkjscwwmosathan --opt1=yes --opt2=yes
+Wrote <A2-work>/clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+SHA-256: 369e3e2c375cbdc9674336a220e023aa3e942a41162b274309b5ad79140baac5
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ scripts/build-dev-sql.sh tests efvgqmkjscwwmosathan
+Wrote <A2-work>/clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql
+SHA-256: 2b5bb438953493b179da801604baf908f6105a5f2452108dfa120e37a43867cb
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ scripts/build-dev-sql.sh stage-d-rollback efvgqmkjscwwmosathan --opt1=yes --opt2=yes
+Wrote <A2-work>/clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+SHA-256: ca4f5cfd8cbeae78503f94ccca574361adc5a33305a9a328c4a13235702af430
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ scripts/build-dev-sql.sh stage-d-tests efvgqmkjscwwmosathan
+Wrote <A2-work>/clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql
+SHA-256: 12c283c70a1e4ef7d99dc839bad7c83b498525049162a9ed312fc606c8265811
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ scripts/build-dev-sql.sh stage-d-verify efvgqmkjscwwmosathan --opt1=yes --opt2=yes
+Wrote <A2-work>/clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+SHA-256: 1aa08e09fcc3c3555e1937c1710c0963c975824cbd1ad6e3248dcbb0f423f961
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+[exit 0]
+$ git show b779d504691b:scripts/tests/check-txn-structure.py > check-txn-structure.py
+$ git -C clh-v44 status --porcelain   (after builds; must print nothing)
+
+$ git -C clh-t1 status --porcelain   (after builds; must print nothing)
+
+
+## 3. Hashes, line counts, line 1 (expected values: proposal §3, T-1 change log §5.2, A1 resolution §2)
+$ sha256sum clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql check-txn-structure.py
+c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852  clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql
+369e3e2c375cbdc9674336a220e023aa3e942a41162b274309b5ad79140baac5  clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+2b5bb438953493b179da801604baf908f6105a5f2452108dfa120e37a43867cb  clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql
+ca4f5cfd8cbeae78503f94ccca574361adc5a33305a9a328c4a13235702af430  clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+12c283c70a1e4ef7d99dc839bad7c83b498525049162a9ed312fc606c8265811  clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql
+1aa08e09fcc3c3555e1937c1710c0963c975824cbd1ad6e3248dcbb0f423f961  clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+f2cf525e5650b6b8de547e845ab9686f48c8c0f1fbbdacbfc0ea030930ff3e8d  check-txn-structure.py
+[exit 0]
+MATCH  D1a sha256: c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852
+MATCH  D2 sha256: 369e3e2c375cbdc9674336a220e023aa3e942a41162b274309b5ad79140baac5
+MATCH  D3a sha256: 2b5bb438953493b179da801604baf908f6105a5f2452108dfa120e37a43867cb
+MATCH  Rollback sha256: ca4f5cfd8cbeae78503f94ccca574361adc5a33305a9a328c4a13235702af430
+MATCH  D3b sha256: 12c283c70a1e4ef7d99dc839bad7c83b498525049162a9ed312fc606c8265811
+MATCH  D4a sha256: 1aa08e09fcc3c3555e1937c1710c0963c975824cbd1ad6e3248dcbb0f423f961
+MATCH  checker sha256: f2cf525e5650b6b8de547e845ab9686f48c8c0f1fbbdacbfc0ea030930ff3e8d
+MATCH  D1a lines: 68
+MATCH  D2 lines: 1706
+MATCH  D3a lines: 709
+MATCH  Rollback lines: 1002
+MATCH  D3b lines: 335
+MATCH  D4a lines: 389
+MATCH  D1a line 1: -- Generated by scripts/build-dev-sql.sh check for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit 8c68b86f8cf2).
+MATCH  D2 line 1: -- Generated by scripts/build-dev-sql.sh stage-d --opt1=yes --opt2=yes for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit 8c68b86f8cf2).
+MATCH  D3a line 1: -- Generated by scripts/build-dev-sql.sh tests for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit 8c68b86f8cf2).
+MATCH  Rollback line 1: -- Generated by scripts/build-dev-sql.sh stage-d-rollback --opt1=yes --opt2=yes for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit 8c68b86f8cf2).
+MATCH  D3b line 1: -- Generated by scripts/build-dev-sql.sh stage-d-tests for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit a93a5403d404).
+MATCH  D4a line 1: -- Generated by scripts/build-dev-sql.sh stage-d-verify --opt1=yes --opt2=yes for DEVELOPMENT project efvgqmkjscwwmosathan (sources: commit a93a5403d404).
+D2 and rollback byte-identical to the committed v4.4 generated files:
+$ cmp clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql <repo>/supabase/stage-d/generated/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+[exit 0]
+$ cmp clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql <repo>/supabase/stage-d/generated/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+[exit 0]
+
+## 4. Development project reference
+MATCH  check-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  check-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  check-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  check-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  check-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in check-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+MATCH  tests-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  tests-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  tests-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  tests-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  tests-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in tests-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+MATCH  stage-d-tests-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  stage-d-tests-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  stage-d-tests-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  stage-d-tests-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  stage-d-tests-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in stage-d-tests-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+MATCH  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql line 2: -- Run ONLY in the SQL Editor of the project whose dashboard URL shows efvgqmkjscwwmosathan.
+MATCH  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard expected ref (exactly one line): 1
+MATCH  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql guard placeholder left: 0
+MATCH  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref occurrences (guard refusal constant only): 1
+MATCH  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql production ref line: v_production_ref constant text := 'mxnwudtbfzytphxkcsvv';
+  quoted 20-letter tokens in stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 'efvgqmkjscwwmosathan' 'mxnwudtbfzytphxkcsvv' 
+
+## 5. Transaction checker (from b779d504691b) on the four ROLLBACK files
+$ <pglast-8.9-python> -I check-txn-structure.py clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql
+OK  check-efvgqmkjscwwmosathan.sql: 3 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (2, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 1}
+[exit 0]
+$ <pglast-8.9-python> -I check-txn-structure.py clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql
+OK  tests-efvgqmkjscwwmosathan.sql: 172 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (171, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 5, 'CreateSchemaStmt': 1, 'GrantStmt': 4, 'CreateStmt': 2, 'CreateFunctionStmt': 6, 'InsertStmt': 13, 'SelectStmt': 104, 'VariableSetStmt': 10, 'UpdateStmt': 19, 'AlterTableStmt': 6}
+[exit 0]
+$ <pglast-8.9-python> -I check-txn-structure.py clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql
+OK  stage-d-tests-efvgqmkjscwwmosathan.sql: 44 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (43, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 8, 'CreateSchemaStmt': 2, 'GrantStmt': 4, 'CreateFunctionStmt': 7, 'SelectStmt': 11, 'CreateStmt': 3, 'InsertStmt': 2, 'VariableSetStmt': 4, 'CreateSeqStmt': 1}
+[exit 0]
+$ <pglast-8.9-python> -I check-txn-structure.py --only-do clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+[exit 0]
+Parser grammar check (scripts/tests/parse-check-sql.py, unchanged since v4.4) on all six files:
+$ <pglast-8.9-python> -I clh-t1/scripts/tests/parse-check-sql.py clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK clh-v44/dev-run/check-efvgqmkjscwwmosathan.sql: 3 statements, 1 DO blocks
+OK clh-v44/dev-run/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 126 statements, 9 DO blocks
+OK clh-v44/dev-run/tests-efvgqmkjscwwmosathan.sql: 172 statements, 5 DO blocks
+OK clh-v44/dev-run/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 71 statements, 12 DO blocks
+OK clh-t1/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql: 44 statements, 8 DO blocks
+OK clh-t1/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 6 statements, 4 DO blocks
+[exit 0]
+
+## 6. D2 and rollback keep their COMMIT endings (the checker above is for ROLLBACK files only)
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql last non-blank line: commit;
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'begin;' lines: 1
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'commit;' lines: 1
+MATCH  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'rollback;' lines: 0
+$ <pglast> top-level transaction statements of stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+126 statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (125, 'TRANS_STMT_COMMIT')]
+[exit 0]
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql last non-blank line: commit;
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'begin;' lines: 1
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'commit;' lines: 1
+MATCH  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql 'rollback;' lines: 0
+$ <pglast> top-level transaction statements of stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+71 statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (70, 'TRANS_STMT_COMMIT')]
+[exit 0]
+
+## 7. Repository unchanged
+$ git status --porcelain -- supabase scripts   (must print nothing)
+
+$ git -C <repo> diff --stat 8c68b86f8cf2 HEAD -- supabase/stage-d/generated supabase/migrations supabase/rollback supabase/stage-d/*.sql supabase/dev supabase/tests
+ .../stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...tage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...ollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...ollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ ...llback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql | 69 ++++++++++++++++------
+ 8 files changed, 408 insertions(+), 144 deletions(-)
+[exit 0]
+(supabase/stage-d/generated differs from 8c68b86f8cf2 only because the 8 v4.4 files were committed after it, in e2ce92363abc; they are compared byte for byte in §3)
+SQL and generated files unchanged since the v4.4 generated-files commit e2ce92363abc (must print nothing):
+
+Run 1-4 evidence unchanged since the Run 4 evidence commit bbada8d (must print nothing):
+
+
+A2 RESULT: ALL CHECKS PASSED

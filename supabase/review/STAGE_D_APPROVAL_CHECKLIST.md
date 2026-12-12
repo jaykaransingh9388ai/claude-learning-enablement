@@ -2,6 +2,10 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A2 local build verification done).**
+> - A1 approved by you. A2 ran offline: all six files (D1a, D2, D3a, D3b, D4a, rollback) and the checker matched their expected hashes; the transaction checks passed; D2 and rollback end in COMMIT; reference `efvgqmkjscwwmosathan`. See `STAGE_D_A2_BUILD_VERIFICATION_REPORT.md`.
+> - Awaiting your review. A3 not started; A4 (D2) needs its own explicit approval.
+>
 > **Status note, 2026-12-12 (A1 evidence point resolved).**
 > - Line 4 row updated: G1–G3 are an accepted, disclosed evidence limitation (§9.11b); G4 recorded (§9.11a). The earlier notes below that call line 4 "open" are kept unchanged as history.
 > - `check-txn-structure.py` is in commit `b779d50`, not in the code commit `a93a5403d404`: see `STAGE_D_T1_A1_RESOLUTION.md`.
