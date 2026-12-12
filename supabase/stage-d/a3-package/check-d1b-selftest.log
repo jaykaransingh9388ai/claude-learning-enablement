@@ -1,0 +1,37 @@
+# Self-test of scripts/tests/check-d1b-acl-export.py (sha256 edaa105535e9bec6847bbd501feffb2ab50cd3c728afab31a9b1676828314810), 2026-12-12T14:49Z. Offline: files only, no database.
+# Reference: D1b-local-reference-stage-c.acl.tsv (run 4 rej-base.acl.tsv, 17.12.0.002; byte-identical on 17.12.0.006). Test exports: CSV with header, generated from the reference.
+
+## good.csv (must pass)
+PASS  B1 export has rows in 5 columns (520 rows; local reference 520)
+PASS  B2 service_role is a member of no role
+PASS  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19)
+PASS  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+PASS  B5 public objects equal the Stage C reference (11; reference 11)
+PASS  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+INFO  all other rows (other roles on public objects, platform, other schemas, defaults, roles): 501 identical, 0 only in the export, 0 only in the local reference
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## platform-diff.csv (must pass)
+PASS  B1 export has rows in 5 columns (520 rows; local reference 520)
+PASS  B2 service_role is a member of no role
+PASS  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19)
+PASS  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+PASS  B5 public objects equal the Stage C reference (11; reference 11)
+PASS  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+INFO  all other rows (other roles on public objects, platform, other schemas, defaults, roles): 500 identical, 1 only in the export, 1 only in the local reference
+        export only:	schema	vault	postgres	USAGE	owner=supabase_admin
+        reference only:	role_attributes	pgbouncer	pgbouncer	super=false bypassrls=false inherit=true login=true createrole=false	
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## doctored exports (each must fail, exit 1)
+n-anon-grantable.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19);FAIL  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+n-bad-columns.csv: exit 1; FAIL  B1 n-bad-columns.csv: a row has 3 columns, expected 5: ['category', 'object', 'grantee']
+n-create-public.csv: exit 1; FAIL  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+n-empty.csv: exit 1; FAIL  B1 export has rows in 5 columns (0 rows; local reference 520);FAIL  B3 API-role privileges on public objects equal the Stage C reference (0 rows; reference 19);FAIL  B5 public objects equal the Stage C reference (0; reference 11)
+n-extra-function.csv: exit 1; FAIL  B5 public objects equal the Stage C reference (12; reference 11)
+n-extra-grant.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (20 rows; reference 19)
+n-missing-grant.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (18 rows; reference 19)
+n-sr-grantable.csv: exit 1; FAIL  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+n-sr-member.csv: exit 1; FAIL  B2 service_role is a member of no role

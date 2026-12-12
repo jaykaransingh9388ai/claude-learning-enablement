@@ -1,0 +1,520 @@
+default_privilege	postgres public S	postgres	SELECT	
+default_privilege	postgres public S	postgres	UPDATE	
+default_privilege	postgres public S	postgres	USAGE	
+default_privilege	postgres public S	service_role	SELECT	
+default_privilege	postgres public S	service_role	UPDATE	
+default_privilege	postgres public S	service_role	USAGE	
+default_privilege	postgres public f	postgres	EXECUTE	
+default_privilege	postgres public f	service_role	EXECUTE	
+default_privilege	postgres public r	anon	MAINTAIN	
+default_privilege	postgres public r	anon	REFERENCES	
+default_privilege	postgres public r	anon	TRIGGER	
+default_privilege	postgres public r	anon	TRUNCATE	
+default_privilege	postgres public r	authenticated	MAINTAIN	
+default_privilege	postgres public r	authenticated	REFERENCES	
+default_privilege	postgres public r	authenticated	TRIGGER	
+default_privilege	postgres public r	authenticated	TRUNCATE	
+default_privilege	postgres public r	postgres	DELETE	
+default_privilege	postgres public r	postgres	INSERT	
+default_privilege	postgres public r	postgres	MAINTAIN	
+default_privilege	postgres public r	postgres	REFERENCES	
+default_privilege	postgres public r	postgres	SELECT	
+default_privilege	postgres public r	postgres	TRIGGER	
+default_privilege	postgres public r	postgres	TRUNCATE	
+default_privilege	postgres public r	postgres	UPDATE	
+default_privilege	postgres public r	service_role	DELETE	
+default_privilege	postgres public r	service_role	INSERT	
+default_privilege	postgres public r	service_role	MAINTAIN	
+default_privilege	postgres public r	service_role	REFERENCES	
+default_privilege	postgres public r	service_role	SELECT	
+default_privilege	postgres public r	service_role	TRIGGER	
+default_privilege	postgres public r	service_role	TRUNCATE	
+default_privilege	postgres public r	service_role	UPDATE	
+default_privilege	postgres storage S	anon	SELECT	
+default_privilege	postgres storage S	anon	UPDATE	
+default_privilege	postgres storage S	anon	USAGE	
+default_privilege	postgres storage S	authenticated	SELECT	
+default_privilege	postgres storage S	authenticated	UPDATE	
+default_privilege	postgres storage S	authenticated	USAGE	
+default_privilege	postgres storage S	postgres	SELECT	
+default_privilege	postgres storage S	postgres	UPDATE	
+default_privilege	postgres storage S	postgres	USAGE	
+default_privilege	postgres storage S	service_role	SELECT	
+default_privilege	postgres storage S	service_role	UPDATE	
+default_privilege	postgres storage S	service_role	USAGE	
+default_privilege	postgres storage f	anon	EXECUTE	
+default_privilege	postgres storage f	authenticated	EXECUTE	
+default_privilege	postgres storage f	postgres	EXECUTE	
+default_privilege	postgres storage f	service_role	EXECUTE	
+default_privilege	postgres storage r	anon	DELETE	
+default_privilege	postgres storage r	anon	INSERT	
+default_privilege	postgres storage r	anon	MAINTAIN	
+default_privilege	postgres storage r	anon	REFERENCES	
+default_privilege	postgres storage r	anon	SELECT	
+default_privilege	postgres storage r	anon	TRIGGER	
+default_privilege	postgres storage r	anon	TRUNCATE	
+default_privilege	postgres storage r	anon	UPDATE	
+default_privilege	postgres storage r	authenticated	DELETE	
+default_privilege	postgres storage r	authenticated	INSERT	
+default_privilege	postgres storage r	authenticated	MAINTAIN	
+default_privilege	postgres storage r	authenticated	REFERENCES	
+default_privilege	postgres storage r	authenticated	SELECT	
+default_privilege	postgres storage r	authenticated	TRIGGER	
+default_privilege	postgres storage r	authenticated	TRUNCATE	
+default_privilege	postgres storage r	authenticated	UPDATE	
+default_privilege	postgres storage r	postgres	DELETE	
+default_privilege	postgres storage r	postgres	INSERT	
+default_privilege	postgres storage r	postgres	MAINTAIN	
+default_privilege	postgres storage r	postgres	REFERENCES	
+default_privilege	postgres storage r	postgres	SELECT	
+default_privilege	postgres storage r	postgres	TRIGGER	
+default_privilege	postgres storage r	postgres	TRUNCATE	
+default_privilege	postgres storage r	postgres	UPDATE	
+default_privilege	postgres storage r	service_role	DELETE	
+default_privilege	postgres storage r	service_role	INSERT	
+default_privilege	postgres storage r	service_role	MAINTAIN	
+default_privilege	postgres storage r	service_role	REFERENCES	
+default_privilege	postgres storage r	service_role	SELECT	
+default_privilege	postgres storage r	service_role	TRIGGER	
+default_privilege	postgres storage r	service_role	TRUNCATE	
+default_privilege	postgres storage r	service_role	UPDATE	
+default_privilege	supabase_admin extensions S	postgres	SELECT	grantable
+default_privilege	supabase_admin extensions S	postgres	UPDATE	grantable
+default_privilege	supabase_admin extensions S	postgres	USAGE	grantable
+default_privilege	supabase_admin extensions f	postgres	EXECUTE	grantable
+default_privilege	supabase_admin extensions r	postgres	DELETE	grantable
+default_privilege	supabase_admin extensions r	postgres	INSERT	grantable
+default_privilege	supabase_admin extensions r	postgres	MAINTAIN	grantable
+default_privilege	supabase_admin extensions r	postgres	REFERENCES	grantable
+default_privilege	supabase_admin extensions r	postgres	SELECT	grantable
+default_privilege	supabase_admin extensions r	postgres	TRIGGER	grantable
+default_privilege	supabase_admin extensions r	postgres	TRUNCATE	grantable
+default_privilege	supabase_admin extensions r	postgres	UPDATE	grantable
+default_privilege	supabase_admin graphql S	anon	SELECT	
+default_privilege	supabase_admin graphql S	anon	UPDATE	
+default_privilege	supabase_admin graphql S	anon	USAGE	
+default_privilege	supabase_admin graphql S	authenticated	SELECT	
+default_privilege	supabase_admin graphql S	authenticated	UPDATE	
+default_privilege	supabase_admin graphql S	authenticated	USAGE	
+default_privilege	supabase_admin graphql S	postgres	SELECT	
+default_privilege	supabase_admin graphql S	postgres	UPDATE	
+default_privilege	supabase_admin graphql S	postgres	USAGE	
+default_privilege	supabase_admin graphql S	service_role	SELECT	
+default_privilege	supabase_admin graphql S	service_role	UPDATE	
+default_privilege	supabase_admin graphql S	service_role	USAGE	
+default_privilege	supabase_admin graphql f	anon	EXECUTE	
+default_privilege	supabase_admin graphql f	authenticated	EXECUTE	
+default_privilege	supabase_admin graphql f	postgres	EXECUTE	
+default_privilege	supabase_admin graphql f	service_role	EXECUTE	
+default_privilege	supabase_admin graphql r	anon	DELETE	
+default_privilege	supabase_admin graphql r	anon	INSERT	
+default_privilege	supabase_admin graphql r	anon	MAINTAIN	
+default_privilege	supabase_admin graphql r	anon	REFERENCES	
+default_privilege	supabase_admin graphql r	anon	SELECT	
+default_privilege	supabase_admin graphql r	anon	TRIGGER	
+default_privilege	supabase_admin graphql r	anon	TRUNCATE	
+default_privilege	supabase_admin graphql r	anon	UPDATE	
+default_privilege	supabase_admin graphql r	authenticated	DELETE	
+default_privilege	supabase_admin graphql r	authenticated	INSERT	
+default_privilege	supabase_admin graphql r	authenticated	MAINTAIN	
+default_privilege	supabase_admin graphql r	authenticated	REFERENCES	
+default_privilege	supabase_admin graphql r	authenticated	SELECT	
+default_privilege	supabase_admin graphql r	authenticated	TRIGGER	
+default_privilege	supabase_admin graphql r	authenticated	TRUNCATE	
+default_privilege	supabase_admin graphql r	authenticated	UPDATE	
+default_privilege	supabase_admin graphql r	postgres	DELETE	
+default_privilege	supabase_admin graphql r	postgres	INSERT	
+default_privilege	supabase_admin graphql r	postgres	MAINTAIN	
+default_privilege	supabase_admin graphql r	postgres	REFERENCES	
+default_privilege	supabase_admin graphql r	postgres	SELECT	
+default_privilege	supabase_admin graphql r	postgres	TRIGGER	
+default_privilege	supabase_admin graphql r	postgres	TRUNCATE	
+default_privilege	supabase_admin graphql r	postgres	UPDATE	
+default_privilege	supabase_admin graphql r	service_role	DELETE	
+default_privilege	supabase_admin graphql r	service_role	INSERT	
+default_privilege	supabase_admin graphql r	service_role	MAINTAIN	
+default_privilege	supabase_admin graphql r	service_role	REFERENCES	
+default_privilege	supabase_admin graphql r	service_role	SELECT	
+default_privilege	supabase_admin graphql r	service_role	TRIGGER	
+default_privilege	supabase_admin graphql r	service_role	TRUNCATE	
+default_privilege	supabase_admin graphql r	service_role	UPDATE	
+default_privilege	supabase_admin graphql_public S	anon	SELECT	
+default_privilege	supabase_admin graphql_public S	anon	UPDATE	
+default_privilege	supabase_admin graphql_public S	anon	USAGE	
+default_privilege	supabase_admin graphql_public S	authenticated	SELECT	
+default_privilege	supabase_admin graphql_public S	authenticated	UPDATE	
+default_privilege	supabase_admin graphql_public S	authenticated	USAGE	
+default_privilege	supabase_admin graphql_public S	postgres	SELECT	
+default_privilege	supabase_admin graphql_public S	postgres	UPDATE	
+default_privilege	supabase_admin graphql_public S	postgres	USAGE	
+default_privilege	supabase_admin graphql_public S	service_role	SELECT	
+default_privilege	supabase_admin graphql_public S	service_role	UPDATE	
+default_privilege	supabase_admin graphql_public S	service_role	USAGE	
+default_privilege	supabase_admin graphql_public f	anon	EXECUTE	
+default_privilege	supabase_admin graphql_public f	authenticated	EXECUTE	
+default_privilege	supabase_admin graphql_public f	postgres	EXECUTE	
+default_privilege	supabase_admin graphql_public f	service_role	EXECUTE	
+default_privilege	supabase_admin graphql_public r	anon	DELETE	
+default_privilege	supabase_admin graphql_public r	anon	INSERT	
+default_privilege	supabase_admin graphql_public r	anon	MAINTAIN	
+default_privilege	supabase_admin graphql_public r	anon	REFERENCES	
+default_privilege	supabase_admin graphql_public r	anon	SELECT	
+default_privilege	supabase_admin graphql_public r	anon	TRIGGER	
+default_privilege	supabase_admin graphql_public r	anon	TRUNCATE	
+default_privilege	supabase_admin graphql_public r	anon	UPDATE	
+default_privilege	supabase_admin graphql_public r	authenticated	DELETE	
+default_privilege	supabase_admin graphql_public r	authenticated	INSERT	
+default_privilege	supabase_admin graphql_public r	authenticated	MAINTAIN	
+default_privilege	supabase_admin graphql_public r	authenticated	REFERENCES	
+default_privilege	supabase_admin graphql_public r	authenticated	SELECT	
+default_privilege	supabase_admin graphql_public r	authenticated	TRIGGER	
+default_privilege	supabase_admin graphql_public r	authenticated	TRUNCATE	
+default_privilege	supabase_admin graphql_public r	authenticated	UPDATE	
+default_privilege	supabase_admin graphql_public r	postgres	DELETE	
+default_privilege	supabase_admin graphql_public r	postgres	INSERT	
+default_privilege	supabase_admin graphql_public r	postgres	MAINTAIN	
+default_privilege	supabase_admin graphql_public r	postgres	REFERENCES	
+default_privilege	supabase_admin graphql_public r	postgres	SELECT	
+default_privilege	supabase_admin graphql_public r	postgres	TRIGGER	
+default_privilege	supabase_admin graphql_public r	postgres	TRUNCATE	
+default_privilege	supabase_admin graphql_public r	postgres	UPDATE	
+default_privilege	supabase_admin graphql_public r	service_role	DELETE	
+default_privilege	supabase_admin graphql_public r	service_role	INSERT	
+default_privilege	supabase_admin graphql_public r	service_role	MAINTAIN	
+default_privilege	supabase_admin graphql_public r	service_role	REFERENCES	
+default_privilege	supabase_admin graphql_public r	service_role	SELECT	
+default_privilege	supabase_admin graphql_public r	service_role	TRIGGER	
+default_privilege	supabase_admin graphql_public r	service_role	TRUNCATE	
+default_privilege	supabase_admin graphql_public r	service_role	UPDATE	
+default_privilege	supabase_admin public S	anon	SELECT	
+default_privilege	supabase_admin public S	anon	UPDATE	
+default_privilege	supabase_admin public S	anon	USAGE	
+default_privilege	supabase_admin public S	authenticated	SELECT	
+default_privilege	supabase_admin public S	authenticated	UPDATE	
+default_privilege	supabase_admin public S	authenticated	USAGE	
+default_privilege	supabase_admin public S	postgres	SELECT	
+default_privilege	supabase_admin public S	postgres	UPDATE	
+default_privilege	supabase_admin public S	postgres	USAGE	
+default_privilege	supabase_admin public S	service_role	SELECT	
+default_privilege	supabase_admin public S	service_role	UPDATE	
+default_privilege	supabase_admin public S	service_role	USAGE	
+default_privilege	supabase_admin public f	anon	EXECUTE	
+default_privilege	supabase_admin public f	authenticated	EXECUTE	
+default_privilege	supabase_admin public f	postgres	EXECUTE	
+default_privilege	supabase_admin public f	service_role	EXECUTE	
+default_privilege	supabase_admin public r	anon	DELETE	
+default_privilege	supabase_admin public r	anon	INSERT	
+default_privilege	supabase_admin public r	anon	MAINTAIN	
+default_privilege	supabase_admin public r	anon	REFERENCES	
+default_privilege	supabase_admin public r	anon	SELECT	
+default_privilege	supabase_admin public r	anon	TRIGGER	
+default_privilege	supabase_admin public r	anon	TRUNCATE	
+default_privilege	supabase_admin public r	anon	UPDATE	
+default_privilege	supabase_admin public r	authenticated	DELETE	
+default_privilege	supabase_admin public r	authenticated	INSERT	
+default_privilege	supabase_admin public r	authenticated	MAINTAIN	
+default_privilege	supabase_admin public r	authenticated	REFERENCES	
+default_privilege	supabase_admin public r	authenticated	SELECT	
+default_privilege	supabase_admin public r	authenticated	TRIGGER	
+default_privilege	supabase_admin public r	authenticated	TRUNCATE	
+default_privilege	supabase_admin public r	authenticated	UPDATE	
+default_privilege	supabase_admin public r	postgres	DELETE	
+default_privilege	supabase_admin public r	postgres	INSERT	
+default_privilege	supabase_admin public r	postgres	MAINTAIN	
+default_privilege	supabase_admin public r	postgres	REFERENCES	
+default_privilege	supabase_admin public r	postgres	SELECT	
+default_privilege	supabase_admin public r	postgres	TRIGGER	
+default_privilege	supabase_admin public r	postgres	TRUNCATE	
+default_privilege	supabase_admin public r	postgres	UPDATE	
+default_privilege	supabase_admin public r	service_role	DELETE	
+default_privilege	supabase_admin public r	service_role	INSERT	
+default_privilege	supabase_admin public r	service_role	MAINTAIN	
+default_privilege	supabase_admin public r	service_role	REFERENCES	
+default_privilege	supabase_admin public r	service_role	SELECT	
+default_privilege	supabase_admin public r	service_role	TRIGGER	
+default_privilege	supabase_admin public r	service_role	TRUNCATE	
+default_privilege	supabase_admin public r	service_role	UPDATE	
+default_privilege	supabase_admin realtime S	dashboard_user	SELECT	
+default_privilege	supabase_admin realtime S	dashboard_user	UPDATE	
+default_privilege	supabase_admin realtime S	dashboard_user	USAGE	
+default_privilege	supabase_admin realtime S	postgres	SELECT	
+default_privilege	supabase_admin realtime S	postgres	UPDATE	
+default_privilege	supabase_admin realtime S	postgres	USAGE	
+default_privilege	supabase_admin realtime f	dashboard_user	EXECUTE	
+default_privilege	supabase_admin realtime f	postgres	EXECUTE	
+default_privilege	supabase_admin realtime r	dashboard_user	DELETE	
+default_privilege	supabase_admin realtime r	dashboard_user	INSERT	
+default_privilege	supabase_admin realtime r	dashboard_user	MAINTAIN	
+default_privilege	supabase_admin realtime r	dashboard_user	REFERENCES	
+default_privilege	supabase_admin realtime r	dashboard_user	SELECT	
+default_privilege	supabase_admin realtime r	dashboard_user	TRIGGER	
+default_privilege	supabase_admin realtime r	dashboard_user	TRUNCATE	
+default_privilege	supabase_admin realtime r	dashboard_user	UPDATE	
+default_privilege	supabase_admin realtime r	postgres	DELETE	
+default_privilege	supabase_admin realtime r	postgres	INSERT	
+default_privilege	supabase_admin realtime r	postgres	MAINTAIN	
+default_privilege	supabase_admin realtime r	postgres	REFERENCES	
+default_privilege	supabase_admin realtime r	postgres	SELECT	
+default_privilege	supabase_admin realtime r	postgres	TRIGGER	
+default_privilege	supabase_admin realtime r	postgres	TRUNCATE	
+default_privilege	supabase_admin realtime r	postgres	UPDATE	
+default_privilege	supabase_auth_admin auth S	dashboard_user	SELECT	
+default_privilege	supabase_auth_admin auth S	dashboard_user	UPDATE	
+default_privilege	supabase_auth_admin auth S	dashboard_user	USAGE	
+default_privilege	supabase_auth_admin auth S	postgres	SELECT	
+default_privilege	supabase_auth_admin auth S	postgres	UPDATE	
+default_privilege	supabase_auth_admin auth S	postgres	USAGE	
+default_privilege	supabase_auth_admin auth f	dashboard_user	EXECUTE	
+default_privilege	supabase_auth_admin auth f	postgres	EXECUTE	
+default_privilege	supabase_auth_admin auth r	dashboard_user	DELETE	
+default_privilege	supabase_auth_admin auth r	dashboard_user	INSERT	
+default_privilege	supabase_auth_admin auth r	dashboard_user	MAINTAIN	
+default_privilege	supabase_auth_admin auth r	dashboard_user	REFERENCES	
+default_privilege	supabase_auth_admin auth r	dashboard_user	SELECT	
+default_privilege	supabase_auth_admin auth r	dashboard_user	TRIGGER	
+default_privilege	supabase_auth_admin auth r	dashboard_user	TRUNCATE	
+default_privilege	supabase_auth_admin auth r	dashboard_user	UPDATE	
+default_privilege	supabase_auth_admin auth r	postgres	DELETE	
+default_privilege	supabase_auth_admin auth r	postgres	INSERT	
+default_privilege	supabase_auth_admin auth r	postgres	MAINTAIN	
+default_privilege	supabase_auth_admin auth r	postgres	REFERENCES	
+default_privilege	supabase_auth_admin auth r	postgres	SELECT	
+default_privilege	supabase_auth_admin auth r	postgres	TRIGGER	
+default_privilege	supabase_auth_admin auth r	postgres	TRUNCATE	
+default_privilege	supabase_auth_admin auth r	postgres	UPDATE	
+function	public.current_user_is_admin()	anon	EXECUTE	 owner=postgres definer=true
+function	public.current_user_is_admin()	authenticated	EXECUTE	 owner=postgres definer=true
+function	public.current_user_is_admin()	postgres	EXECUTE	 owner=postgres definer=true
+function	public.current_user_is_admin()	service_role	EXECUTE	 owner=postgres definer=true
+function	public.handle_new_user()	PUBLIC	EXECUTE	 owner=postgres definer=true
+function	public.handle_new_user()	postgres	EXECUTE	 owner=postgres definer=true
+function	public.handle_new_user()	service_role	EXECUTE	 owner=postgres definer=true
+function	public.set_updated_at()	PUBLIC	EXECUTE	 owner=postgres definer=false
+function	public.set_updated_at()	postgres	EXECUTE	 owner=postgres definer=false
+function	public.set_updated_at()	service_role	EXECUTE	 owner=postgres definer=false
+membership	anon	authenticator	MEMBER	inherit=false set=true admin=false
+membership	anon	postgres	MEMBER	inherit=true set=true admin=true
+membership	authenticated	authenticator	MEMBER	inherit=false set=true admin=false
+membership	authenticated	postgres	MEMBER	inherit=true set=true admin=true
+membership	authenticator	postgres	MEMBER	inherit=true set=true admin=true
+membership	pg_create_subscription	postgres	MEMBER	inherit=true set=true admin=true
+membership	pg_monitor	postgres	MEMBER	inherit=true set=true admin=true
+membership	pg_read_all_data	postgres	MEMBER	inherit=true set=true admin=true
+membership	pg_signal_backend	postgres	MEMBER	inherit=true set=true admin=true
+membership	service_role	authenticator	MEMBER	inherit=false set=true admin=false
+membership	service_role	postgres	MEMBER	inherit=true set=true admin=true
+membership	supabase_privileged_role	postgres	MEMBER	inherit=true set=true admin=false
+role_attributes	anon	anon	super=false bypassrls=false inherit=true login=false createrole=false	
+role_attributes	authenticated	authenticated	super=false bypassrls=false inherit=true login=false createrole=false	
+role_attributes	authenticator	authenticator	super=false bypassrls=false inherit=false login=true createrole=false	
+role_attributes	dashboard_user	dashboard_user	super=false bypassrls=false inherit=true login=false createrole=true	
+role_attributes	pgbouncer	pgbouncer	super=false bypassrls=false inherit=true login=true createrole=false	
+role_attributes	postgres	postgres	super=false bypassrls=true inherit=true login=true createrole=true	
+role_attributes	service_role	service_role	super=false bypassrls=true inherit=true login=false createrole=false	
+role_attributes	supabase_admin	supabase_admin	super=true bypassrls=true inherit=true login=true createrole=true	
+role_attributes	supabase_auth_admin	supabase_auth_admin	super=false bypassrls=false inherit=false login=true createrole=true	
+role_attributes	supabase_etl_admin	supabase_etl_admin	super=false bypassrls=true inherit=true login=true createrole=false	
+role_attributes	supabase_privileged_role	supabase_privileged_role	super=false bypassrls=false inherit=true login=false createrole=false	
+role_attributes	supabase_read_only_user	supabase_read_only_user	super=false bypassrls=true inherit=true login=true createrole=false	
+role_attributes	supabase_replication_admin	supabase_replication_admin	super=false bypassrls=false inherit=true login=true createrole=false	
+role_attributes	supabase_storage_admin	supabase_storage_admin	super=false bypassrls=false inherit=false login=true createrole=true	
+schema	auth	anon	USAGE	 owner=supabase_admin
+schema	auth	authenticated	USAGE	 owner=supabase_admin
+schema	auth	dashboard_user	CREATE	 owner=supabase_admin
+schema	auth	dashboard_user	USAGE	 owner=supabase_admin
+schema	auth	postgres	USAGE	 owner=supabase_admin
+schema	auth	service_role	USAGE	 owner=supabase_admin
+schema	auth	supabase_admin	CREATE	 owner=supabase_admin
+schema	auth	supabase_admin	USAGE	 owner=supabase_admin
+schema	auth	supabase_auth_admin	CREATE	 owner=supabase_admin
+schema	auth	supabase_auth_admin	USAGE	 owner=supabase_admin
+schema	clh_env	postgres	CREATE	 owner=postgres
+schema	clh_env	postgres	USAGE	 owner=postgres
+schema	extensions	anon	USAGE	 owner=postgres
+schema	extensions	authenticated	USAGE	 owner=postgres
+schema	extensions	dashboard_user	CREATE	 owner=postgres
+schema	extensions	dashboard_user	USAGE	 owner=postgres
+schema	extensions	postgres	CREATE	 owner=postgres
+schema	extensions	postgres	USAGE	 owner=postgres
+schema	extensions	service_role	USAGE	 owner=postgres
+schema	graphql	anon	USAGE	 owner=supabase_admin
+schema	graphql	authenticated	USAGE	 owner=supabase_admin
+schema	graphql	postgres	USAGE	 owner=supabase_admin grantable
+schema	graphql	service_role	USAGE	 owner=supabase_admin
+schema	graphql	supabase_admin	CREATE	 owner=supabase_admin
+schema	graphql	supabase_admin	USAGE	 owner=supabase_admin
+schema	graphql_public	anon	USAGE	 owner=supabase_admin
+schema	graphql_public	authenticated	USAGE	 owner=supabase_admin
+schema	graphql_public	postgres	USAGE	 owner=supabase_admin grantable
+schema	graphql_public	service_role	USAGE	 owner=supabase_admin
+schema	graphql_public	supabase_admin	CREATE	 owner=supabase_admin
+schema	graphql_public	supabase_admin	USAGE	 owner=supabase_admin
+schema	pgbouncer	pgbouncer	CREATE	implicit owner=pgbouncer
+schema	pgbouncer	pgbouncer	USAGE	implicit owner=pgbouncer
+schema	public	PUBLIC	USAGE	 owner=pg_database_owner
+schema	public	anon	USAGE	 owner=pg_database_owner
+schema	public	authenticated	USAGE	 owner=pg_database_owner
+schema	public	pg_database_owner	CREATE	 owner=pg_database_owner
+schema	public	pg_database_owner	USAGE	 owner=pg_database_owner
+schema	public	postgres	USAGE	 owner=pg_database_owner
+schema	public	service_role	USAGE	 owner=pg_database_owner
+schema	realtime	postgres	USAGE	 owner=supabase_admin
+schema	realtime	supabase_admin	CREATE	 owner=supabase_admin
+schema	realtime	supabase_admin	USAGE	 owner=supabase_admin
+schema	storage	anon	USAGE	 owner=supabase_admin
+schema	storage	authenticated	USAGE	 owner=supabase_admin
+schema	storage	dashboard_user	CREATE	 owner=supabase_admin
+schema	storage	dashboard_user	USAGE	 owner=supabase_admin
+schema	storage	postgres	USAGE	 owner=supabase_admin grantable
+schema	storage	service_role	USAGE	 owner=supabase_admin
+schema	storage	supabase_admin	CREATE	 owner=supabase_admin
+schema	storage	supabase_admin	USAGE	 owner=supabase_admin
+schema	storage	supabase_storage_admin	CREATE	 owner=supabase_admin grantable
+schema	storage	supabase_storage_admin	USAGE	 owner=supabase_admin grantable
+schema	vault	postgres	USAGE	 owner=supabase_admin grantable
+schema	vault	service_role	USAGE	 owner=supabase_admin
+schema	vault	supabase_admin	CREATE	 owner=supabase_admin
+schema	vault	supabase_admin	USAGE	 owner=supabase_admin
+table	public.certificates	authenticated	SELECT	 owner=postgres
+table	public.certificates	postgres	DELETE	 owner=postgres
+table	public.certificates	postgres	INSERT	 owner=postgres
+table	public.certificates	postgres	MAINTAIN	 owner=postgres
+table	public.certificates	postgres	REFERENCES	 owner=postgres
+table	public.certificates	postgres	SELECT	 owner=postgres
+table	public.certificates	postgres	TRIGGER	 owner=postgres
+table	public.certificates	postgres	TRUNCATE	 owner=postgres
+table	public.certificates	postgres	UPDATE	 owner=postgres
+table	public.certificates	service_role	DELETE	 owner=postgres
+table	public.certificates	service_role	INSERT	 owner=postgres
+table	public.certificates	service_role	MAINTAIN	 owner=postgres
+table	public.certificates	service_role	REFERENCES	 owner=postgres
+table	public.certificates	service_role	SELECT	 owner=postgres
+table	public.certificates	service_role	TRIGGER	 owner=postgres
+table	public.certificates	service_role	TRUNCATE	 owner=postgres
+table	public.certificates	service_role	UPDATE	 owner=postgres
+table	public.courses	anon	SELECT	 owner=postgres
+table	public.courses	authenticated	SELECT	 owner=postgres
+table	public.courses	postgres	DELETE	 owner=postgres
+table	public.courses	postgres	INSERT	 owner=postgres
+table	public.courses	postgres	MAINTAIN	 owner=postgres
+table	public.courses	postgres	REFERENCES	 owner=postgres
+table	public.courses	postgres	SELECT	 owner=postgres
+table	public.courses	postgres	TRIGGER	 owner=postgres
+table	public.courses	postgres	TRUNCATE	 owner=postgres
+table	public.courses	postgres	UPDATE	 owner=postgres
+table	public.courses	service_role	DELETE	 owner=postgres
+table	public.courses	service_role	INSERT	 owner=postgres
+table	public.courses	service_role	MAINTAIN	 owner=postgres
+table	public.courses	service_role	REFERENCES	 owner=postgres
+table	public.courses	service_role	SELECT	 owner=postgres
+table	public.courses	service_role	TRIGGER	 owner=postgres
+table	public.courses	service_role	TRUNCATE	 owner=postgres
+table	public.courses	service_role	UPDATE	 owner=postgres
+table	public.lesson_progress	authenticated	INSERT	 owner=postgres
+table	public.lesson_progress	authenticated	SELECT	 owner=postgres
+table	public.lesson_progress	authenticated	UPDATE	 owner=postgres
+table	public.lesson_progress	postgres	DELETE	 owner=postgres
+table	public.lesson_progress	postgres	INSERT	 owner=postgres
+table	public.lesson_progress	postgres	MAINTAIN	 owner=postgres
+table	public.lesson_progress	postgres	REFERENCES	 owner=postgres
+table	public.lesson_progress	postgres	SELECT	 owner=postgres
+table	public.lesson_progress	postgres	TRIGGER	 owner=postgres
+table	public.lesson_progress	postgres	TRUNCATE	 owner=postgres
+table	public.lesson_progress	postgres	UPDATE	 owner=postgres
+table	public.lesson_progress	service_role	DELETE	 owner=postgres
+table	public.lesson_progress	service_role	INSERT	 owner=postgres
+table	public.lesson_progress	service_role	MAINTAIN	 owner=postgres
+table	public.lesson_progress	service_role	REFERENCES	 owner=postgres
+table	public.lesson_progress	service_role	SELECT	 owner=postgres
+table	public.lesson_progress	service_role	TRIGGER	 owner=postgres
+table	public.lesson_progress	service_role	TRUNCATE	 owner=postgres
+table	public.lesson_progress	service_role	UPDATE	 owner=postgres
+table	public.lessons	anon	SELECT	 owner=postgres
+table	public.lessons	authenticated	SELECT	 owner=postgres
+table	public.lessons	postgres	DELETE	 owner=postgres
+table	public.lessons	postgres	INSERT	 owner=postgres
+table	public.lessons	postgres	MAINTAIN	 owner=postgres
+table	public.lessons	postgres	REFERENCES	 owner=postgres
+table	public.lessons	postgres	SELECT	 owner=postgres
+table	public.lessons	postgres	TRIGGER	 owner=postgres
+table	public.lessons	postgres	TRUNCATE	 owner=postgres
+table	public.lessons	postgres	UPDATE	 owner=postgres
+table	public.lessons	service_role	DELETE	 owner=postgres
+table	public.lessons	service_role	INSERT	 owner=postgres
+table	public.lessons	service_role	MAINTAIN	 owner=postgres
+table	public.lessons	service_role	REFERENCES	 owner=postgres
+table	public.lessons	service_role	SELECT	 owner=postgres
+table	public.lessons	service_role	TRIGGER	 owner=postgres
+table	public.lessons	service_role	TRUNCATE	 owner=postgres
+table	public.lessons	service_role	UPDATE	 owner=postgres
+table	public.modules	anon	SELECT	 owner=postgres
+table	public.modules	authenticated	SELECT	 owner=postgres
+table	public.modules	postgres	DELETE	 owner=postgres
+table	public.modules	postgres	INSERT	 owner=postgres
+table	public.modules	postgres	MAINTAIN	 owner=postgres
+table	public.modules	postgres	REFERENCES	 owner=postgres
+table	public.modules	postgres	SELECT	 owner=postgres
+table	public.modules	postgres	TRIGGER	 owner=postgres
+table	public.modules	postgres	TRUNCATE	 owner=postgres
+table	public.modules	postgres	UPDATE	 owner=postgres
+table	public.modules	service_role	DELETE	 owner=postgres
+table	public.modules	service_role	INSERT	 owner=postgres
+table	public.modules	service_role	MAINTAIN	 owner=postgres
+table	public.modules	service_role	REFERENCES	 owner=postgres
+table	public.modules	service_role	SELECT	 owner=postgres
+table	public.modules	service_role	TRIGGER	 owner=postgres
+table	public.modules	service_role	TRUNCATE	 owner=postgres
+table	public.modules	service_role	UPDATE	 owner=postgres
+table	public.profiles	authenticated	SELECT	 owner=postgres
+table	public.profiles	authenticated	UPDATE	 owner=postgres
+table	public.profiles	postgres	DELETE	 owner=postgres
+table	public.profiles	postgres	INSERT	 owner=postgres
+table	public.profiles	postgres	MAINTAIN	 owner=postgres
+table	public.profiles	postgres	REFERENCES	 owner=postgres
+table	public.profiles	postgres	SELECT	 owner=postgres
+table	public.profiles	postgres	TRIGGER	 owner=postgres
+table	public.profiles	postgres	TRUNCATE	 owner=postgres
+table	public.profiles	postgres	UPDATE	 owner=postgres
+table	public.profiles	service_role	DELETE	 owner=postgres
+table	public.profiles	service_role	INSERT	 owner=postgres
+table	public.profiles	service_role	MAINTAIN	 owner=postgres
+table	public.profiles	service_role	REFERENCES	 owner=postgres
+table	public.profiles	service_role	SELECT	 owner=postgres
+table	public.profiles	service_role	TRIGGER	 owner=postgres
+table	public.profiles	service_role	TRUNCATE	 owner=postgres
+table	public.profiles	service_role	UPDATE	 owner=postgres
+table	public.quiz_attempts	authenticated	INSERT	 owner=postgres
+table	public.quiz_attempts	authenticated	SELECT	 owner=postgres
+table	public.quiz_attempts	postgres	DELETE	 owner=postgres
+table	public.quiz_attempts	postgres	INSERT	 owner=postgres
+table	public.quiz_attempts	postgres	MAINTAIN	 owner=postgres
+table	public.quiz_attempts	postgres	REFERENCES	 owner=postgres
+table	public.quiz_attempts	postgres	SELECT	 owner=postgres
+table	public.quiz_attempts	postgres	TRIGGER	 owner=postgres
+table	public.quiz_attempts	postgres	TRUNCATE	 owner=postgres
+table	public.quiz_attempts	postgres	UPDATE	 owner=postgres
+table	public.quiz_attempts	service_role	DELETE	 owner=postgres
+table	public.quiz_attempts	service_role	INSERT	 owner=postgres
+table	public.quiz_attempts	service_role	MAINTAIN	 owner=postgres
+table	public.quiz_attempts	service_role	REFERENCES	 owner=postgres
+table	public.quiz_attempts	service_role	SELECT	 owner=postgres
+table	public.quiz_attempts	service_role	TRIGGER	 owner=postgres
+table	public.quiz_attempts	service_role	TRUNCATE	 owner=postgres
+table	public.quiz_attempts	service_role	UPDATE	 owner=postgres
+table	public.user_roles	authenticated	SELECT	 owner=postgres
+table	public.user_roles	postgres	DELETE	 owner=postgres
+table	public.user_roles	postgres	INSERT	 owner=postgres
+table	public.user_roles	postgres	MAINTAIN	 owner=postgres
+table	public.user_roles	postgres	REFERENCES	 owner=postgres
+table	public.user_roles	postgres	SELECT	 owner=postgres
+table	public.user_roles	postgres	TRIGGER	 owner=postgres
+table	public.user_roles	postgres	TRUNCATE	 owner=postgres
+table	public.user_roles	postgres	UPDATE	 owner=postgres
+table	public.user_roles	service_role	DELETE	 owner=postgres
+table	public.user_roles	service_role	INSERT	 owner=postgres
+table	public.user_roles	service_role	MAINTAIN	 owner=postgres
+table	public.user_roles	service_role	REFERENCES	 owner=postgres
+table	public.user_roles	service_role	SELECT	 owner=postgres
+table	public.user_roles	service_role	TRIGGER	 owner=postgres
+table	public.user_roles	service_role	TRUNCATE	 owner=postgres
+table	public.user_roles	service_role	UPDATE	 owner=postgres
