@@ -1,6 +1,12 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
-> **Revision 2.3, 2026-12-12: for acceptance review. A3 remains PENDING the owner's explicit acceptance.** Evidence update (§2, §2a):
+> **Revision 2.4, 2026-12-12: for acceptance review. A3 remains PENDING the owner's explicit acceptance.** §2a: the offline `clh_env` check of the existing D1b CSV is **completed**. The CSV contains `schema,clh_env,postgres,CREATE` and `schema,clh_env,postgres,USAGE`.
+> - This supports D1b having run against the marked Development project.
+> - It does **not** independently establish where D1a was executed.
+> - The original D1a screenshot remains **unavailable**.
+> - No SQL was re-run and no replacement evidence was generated. The B3 FAIL and its observation are unchanged.
+>
+> **Revision 2.3, 2026-12-12.** Evidence update (§2, §2a):
 > - the owner's local SHA-256 outputs for D1a and D1b are **verified**: they match the approved hashes;
 > - the original D1a Development execution screenshot is **unavailable**;
 > - a screenshot that shows a Production environment is **excluded** and is not treated as Development evidence;
@@ -98,20 +104,23 @@
 | Project `Claude-learning-hub-dev`, the address containing `/project/efvgqmkjscwwmosathan`, and the orange **"PRODUCTION"** badge next to the branch `main` | That badge is Supabase's label for a project's default branch. The project is still Development (record 9.10; isolation record, N-4d) | Not a Production session. It still cannot replace the missing D1a evidence unless it is the original D1a screenshot |
 | The address `/project/mxnwudtbfzytphxkcsvv` or the Production project name | A SQL Editor session on the **Production** project | **To be reported and reviewed separately as a possible deviation, before A3 acceptance.** Production access was not authorised. If D1a was run there, its guard would refuse (no marker; Production reference); D1b has no guard. No conclusion is drawn here |
 
-**An offline indicator, with no SQL (owner or independent reviewer):**
-- Search the existing D1b CSV (`cd4634df…ea14`) for `clh_env`.
-- That schema holds the Development marker. It is created only by the Development marker script (`supabase/dev/00_mark_development_project.sql`, Stage B), and Production has no marker.
-- D1b lists every non-system schema, so on Development the CSV should contain `schema,clh_env,postgres,…` rows. The local reference has two such rows.
-- **Interpretation:**
-  - `clh_env` rows present: corroborates that D1b ran on the marked Development project;
-  - absent: an identity question, which must be resolved before A3 acceptance.
+**Offline `clh_env` check (revision 2.4): completed.**
+- **Observed:** the existing D1b CSV (SHA-256 `cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`) was checked independently. It contains exactly these two `clh_env` rows, as reported:
+  - `schema,clh_env,postgres,CREATE`
+  - `schema,clh_env,postgres,USAGE`
 
-  This is an indicator from records, not a substitute for the D1a evidence. Nothing is concluded until it is checked.
+  They match the two `clh_env` rows of the local reference TSV.
+- **No SQL was run** for this check; it searched only the existing CSV.
+- **Interpretation:**
+  - `clh_env` is the Development marker schema. It is created only by `supabase/dev/00_mark_development_project.sql` (Stage B, Development only), and Production has no marker.
+  - Its presence **supports D1b having run against the marked Development project**.
+  - It is corroborating evidence from the export's content and the project records, not a guard result.
+- **Limitation:** this check concerns the D1b export only. It **does not independently establish where D1a was executed**, or that D1a returned "Success. No rows returned". Those still rest on the owner's statement, because the original D1a screenshot remains **unavailable**.
 
 **Recommendation**
 - Record the D1a screenshot as **unavailable**, with the limitation above.
 - The owner to state what the excluded screenshot shows (project name and address).
-- Check the existing CSV for `clh_env` (no SQL).
+- The `clh_env` check on the existing CSV is **completed** (revision 2.4). It supports D1b's Development identity; it does not establish D1a's.
 - Then decide whether to accept A3 with this limitation disclosed. **Do not re-run D1a to recreate the evidence:** that would be a new execution needing its own approval, and would not be the original evidence.
 
 ## 3. Checker v2 result
@@ -297,7 +306,7 @@ Notes on the D2 statements:
    - B1, B2, B4, B5 and B6 pass;
    - B3's only differences are the `implicit` annotation on two PUBLIC EXECUTE rows, whose effective privilege for PUBLIC, anon and authenticated is equivalent (sections 4 and 5);
    - the D1b evidence is independently verified.
-3. **D1a evidence (revision 2.3):** the local hash outputs are verified; the original D1a Development screenshot is unavailable. Resolve the open points in §2a (what the excluded screenshot shows; the `clh_env` check on the existing CSV), then decide on acceptance with the limitation disclosed. No re-run.
+3. **D1a evidence (revision 2.3):** the local hash outputs are verified; the original D1a Development screenshot is unavailable. The `clh_env` check is completed and supports D1b's Development identity (§2a). Still open in §2a: what the excluded screenshot shows. Then decide on acceptance with the D1a limitation disclosed. No re-run.
 4. **Keep the `service_role` gap (section 6) as a separate A4 design decision.** No grant and no D2 change without a separately reviewed proposal and explicit approval.
 
 ## 7a. A3 acceptance is not A4 readiness
