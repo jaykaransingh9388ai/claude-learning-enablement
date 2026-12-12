@@ -2,6 +2,11 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A1 evidence point resolved).**
+> - Line 4 row updated: G1–G3 are an accepted, disclosed evidence limitation (§9.11b); G4 recorded (§9.11a). The earlier notes below that call line 4 "open" are kept unchanged as history.
+> - `check-txn-structure.py` is in commit `b779d50`, not in the code commit `a93a5403d404`: see `STAGE_D_T1_A1_RESOLUTION.md`.
+> - No SQL, generated file, hash or Run 1–4 evidence changed. Nothing hosted is authorised.
+>
 > **Status note, 2026-12-12 (T-1 prepared).**
 > - A0 decided: DEC-1, DEC-2, DEC-3 and D4 = YES; D2 and rollback hashes confirmed by you against the v4.4 register.
 > - T-1 implemented offline (code commit `a93a5403d404`): `stage-d-tests` and `stage-d-verify`. It awaits **A1** review: `STAGE_D_T1_CHANGELOG.md`.
@@ -38,7 +43,7 @@
 | 1 | **Independent review of the v4.4 package** (`STAGE_D_V4_4_CHANGELOG.md`; before: v4.2, reviewed): the parts in `supabase/stage-d/`; the builder; the 8 generated files; File and Parse test logs; hash register `STAGE_D_HASH_REGISTER_V4_4.md`; documents | Review | No | — |
 | 2 | **Decision D-OPT-1:** role-wide, no PUBLIC EXECUTE on future functions of `postgres` (recommended). Answer *yes* or *no*; it selects `--opt1=yes|no`. **Decided 2026-12-12: YES** (`--opt1=yes`) | Decision | No | 1 |
 | 3 | **Decision D-OPT-2:** pin `set_updated_at()` search_path (recommended, low value). Answer *yes* or *no*; it selects `--opt2=yes|no`. **Decided 2026-12-12: YES** (`--opt2=yes`) | Decision | No | 1 |
-| 4 | **Stage C closure evidence:** archive the C3 snapshot export, the full C3 checker output and the C1 → C3 comparison output **you already have**, plus one line recording the C3 approval (`STAGE_C_FINAL_AUDIT.md` §8, G1–G4). **No query is re-run** | Evidence | No | — (can be done any time before 9) |
+| 4 | **Stage C closure evidence:** archive the C3 snapshot export, the full C3 checker output and the C1 → C3 comparison output **you already have**, plus one line recording the C3 approval (`STAGE_C_FINAL_AUDIT.md` §8, G1–G4). **No query is re-run** <br>**Status, 2026-12-12: closed with a disclosed evidence limitation.** G4 is recorded verbatim (`BACKUP_RESTORE_EVIDENCE.md` §9.11a). G1 (C3 snapshot export), G2 (C3 checker full output) and G3 (C1 → C3 comparison) are not available: by your decision they are retained as outstanding gaps, accepted as an evidence limitation that is formally disclosed (§9.11b, hosted proposal §0), not recreated, and no C3 query is re-run. Stage C stays PASS WITH OBSERVATIONS. Line 4 no longer blocks line 9; any Stage D closure report must repeat this disclosure | Evidence | No | — (can be done any time before 9) |
 | 4a | **Decision ACL-1 to ACL-3** (`STAGE_D_ACL_COVERAGE.md` §5). **Decided: YES.** Implemented in v3 (P1b, Q1b, Q11, notices) and extended in v4 (Q11c, Q11d, grant options); the v4 package is reviewed under line 1 before line 5 | Decision | No | 1 |
 | 5 | Local rehearsal L1–L4, exactly as in `STAGE_D_LOCAL_REHEARSAL.md`: both images, all 4 builds, both default configurations, rollback and re-application. **Needs its own approval** | Local execution | No hosted change | 1, 4a |
 | 6 | Independent review of the local results | Review | No | 5 |

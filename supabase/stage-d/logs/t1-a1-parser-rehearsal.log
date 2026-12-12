@@ -1,0 +1,26 @@
+# A1 resolution: rehearsal of the A2 parser commands, 2026-12-12T14:34Z. Offline only: clean temporary worktrees, pglast v8.9. No database.
+$ scripts/build-dev-sql.sh stage-d-tests efvgqmkjscwwmosathan
+Wrote <worktree at a93a5403d404>/dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql
+SHA-256: 12c283c70a1e4ef7d99dc839bad7c83b498525049162a9ed312fc606c8265811
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+$ scripts/build-dev-sql.sh stage-d-verify efvgqmkjscwwmosathan --opt1=yes --opt2=yes
+Wrote <worktree at a93a5403d404>/dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+SHA-256: 1aa08e09fcc3c3555e1937c1710c0963c975824cbd1ad6e3248dcbb0f423f961
+Check before pasting: the dashboard URL of the project you paste into must show efvgqmkjscwwmosathan.
+$ git show b779d504691b:scripts/tests/check-txn-structure.py > ../check-txn-structure.py
+$ sha256sum ../check-txn-structure.py
+f2cf525e5650b6b8de547e845ab9686f48c8c0f1fbbdacbfc0ea030930ff3e8d  ../check-txn-structure.py
+$ git status --porcelain   (must print nothing: the worktree stays clean)
+(end of status)
+$ <venv>/bin/python -I ../check-txn-structure.py dev-run/stage-d-tests-efvgqmkjscwwmosathan.sql
+OK  stage-d-tests-efvgqmkjscwwmosathan.sql: 44 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (43, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 8, 'CreateSchemaStmt': 2, 'GrantStmt': 4, 'CreateFunctionStmt': 7, 'SelectStmt': 11, 'CreateStmt': 3, 'InsertStmt': 2, 'VariableSetStmt': 4, 'CreateSeqStmt': 1}
+exit 0
+$ <venv>/bin/python -I ../check-txn-structure.py --only-do dev-run/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+exit 0
+## informational: the two v4.4 files that also end in ROLLBACK (D1a check, D3a tests), built at 8c68b86f8cf2
+c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852  dev-run/check-efvgqmkjscwwmosathan.sql
+2b5bb438953493b179da801604baf908f6105a5f2452108dfa120e37a43867cb  dev-run/tests-efvgqmkjscwwmosathan.sql
+OK  check-efvgqmkjscwwmosathan.sql: 3 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (2, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 1}
+OK  tests-efvgqmkjscwwmosathan.sql: 172 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (171, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 5, 'CreateSchemaStmt': 1, 'GrantStmt': 4, 'CreateStmt': 2, 'CreateFunctionStmt': 6, 'InsertStmt': 13, 'SelectStmt': 104, 'VariableSetStmt': 10, 'UpdateStmt': 19, 'AlterTableStmt': 6}
+exit 0
