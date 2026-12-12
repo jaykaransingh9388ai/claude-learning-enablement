@@ -21,6 +21,12 @@
 
 ### O-3: N-4a, Development user count
 
+> **Outcome (2026-12-12): CLOSED: PASS, on the owner's confirmation and acceptance (not independently verified by Claude).**
+> - Users page: no rows; search empty; footer "Total: 10 users (estimated)", whose tooltip says the value is an estimate that may not be accurate.
+> - Table Editor → `auth.users`: empty, 0 records.
+> - The owner accepted that the 10 is an estimate and that both views showed no actual users.
+> - The D2 P9 fail-closed safeguard is retained, and N-4a is repeated before D2 (O-9).
+
 | | |
 |---|---|
 | **Known** | Authentication → Users shows "No users in your project", with no search or filter. The same page's footer shows "Total: 10 users (estimated)" (E-5) |
@@ -34,6 +40,12 @@
 
 ### O-4: N-4b, sign-up and Confirm email
 
+> **Outcome (2026-12-12): CLOSED: PASS, on the owner's decision, Option A:** "Retain sign-up and Confirm email ON, relying on the fail-closed safeguards."
+> - Settings: sign-up ON, Confirm email ON, manual linking OFF, anonymous sign-ins OFF.
+> - No setting was changed.
+> - Any unexpected registration in the controlled window triggers the fail-closed safeguards.
+> - No configuration change without separate explicit approval.
+
 | | |
 |---|---|
 | **Known** | "Allow new users to sign up": On; "Confirm email": On; manual linking and anonymous sign-ins: Off (E-7). The Development project ID is public (E-27). No Development key was found in the repository |
@@ -44,6 +56,9 @@
 | **PENDING** | No decision yet |
 
 ### O-5: N-4d, API Gateway and Auth logs
+
+> **Status (2026-12-12): IN PROGRESS.** Guided one step at a time.
+> - The earlier observations (121 API Gateway entries loaded, about 24 inspected; 7 Auth entries loaded, 5 inspected) are **historical observations, not a completed validation**.
 
 | | |
 |---|---|

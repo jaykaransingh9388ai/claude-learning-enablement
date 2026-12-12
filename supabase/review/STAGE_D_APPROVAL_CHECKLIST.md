@@ -2,6 +2,17 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-12 (A4 readiness: O-3 and O-4 closed). This supersedes the notes below for current status; those notes are kept as history.**
+> - **A3: CLOSED** (PASS WITH DOCUMENTED OBSERVATION; results report revision 2.6). B3 FAIL and the D1a screenshot limitation are retained.
+> - **O-3 (N-4a): CLOSED, PASS**, on the owner's confirmation and acceptance (not independently verified by Claude):
+>   - no user rows on the Users page or in Table Editor `auth.users` (0 records);
+>   - "Total: 10 users (estimated)" accepted as an estimate.
+>
+>   The D2 P9 fail-closed safeguard is retained.
+> - **O-4 (N-4b): CLOSED, PASS**, on the owner's decision, Option A: sign-up ON, Confirm email ON, manual linking OFF, anonymous sign-ins OFF, relying on the fail-closed safeguards. **No setting changed.**
+> - **Open:** O-5 (logs, in progress), O-6, O-7, O-8 and O-9 (`STAGE_D_OUTSTANDING_ITEMS_REGISTER.md`).
+> - **A4/D2: NOT AUTHORISED.** No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-12 (A3 formally accepted; results report revision 2.6). This supersedes the notes below for current status; those notes are kept as history.**
 > - **A3: CLOSED.** Executed on 12 December 2026, and **formally accepted by the owner as PASS WITH DOCUMENTED OBSERVATION** on Revision 2.5. The owner's statement is recorded verbatim in the results report §9. O-2 is closed.
 > - **Retained:**
