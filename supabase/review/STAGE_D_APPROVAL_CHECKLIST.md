@@ -2,6 +2,20 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 results report, revision 2).**
+> - **D1b evidence independently verified:** CSV SHA-256 `cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`, 486 data rows. The checker v2 result was independently reviewed; P-1 to P-4 were independently confirmed.
+> - **Still pending:** the D1a screenshot and the local hash outputs.
+> - **Checker v2: B3 FAIL is retained.** Checker v2 and the reference TSV are unchanged.
+> - **Outcome:** PASS WITH DOCUMENTED OBSERVATION. SUBJECT TO USER ACCEPTANCE.
+> - **`service_role` gap documented** (report §6 and §6a):
+>   - Q5 and P5 cover PUBLIC, anon and authenticated only, and Q11 covers only the admin objects;
+>   - after D2, `service_role` would hold EXECUTE on 0 of 22 functions on Development, versus 20 of 22 locally;
+>   - trigger firing is unaffected; direct RPC as `service_role` is affected.
+>
+>   This is a **separate A4 design decision**. No grant and no D2 change without a separately reviewed proposal and explicit approval.
+> - **A3 acceptance is not A4 readiness** (report §7a). A4 also needs N-4, N-5 and N-6 closed, the `service_role` decision made, N-1 to N-4 repeated before D2, and a separate explicit approval.
+> - Nothing executed or changed.
+>
 > **Status note, 2026-12-12 (A3 results report).**
 > - The owner reports that D1a and D1b were executed on Development. `STAGE_D_A3_RESULTS_REPORT.md` records the outcome as **PASS WITH DOCUMENTED OBSERVATION: SUBJECT TO USER ACCEPTANCE**:
 >   - checker v2: B1, B2, B4, B5 and B6 PASS; **B3 FAIL (preserved)**;

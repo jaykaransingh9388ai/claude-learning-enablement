@@ -1,11 +1,19 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
+> **Revision 2, 2026-12-12.** Revision 1 is commit `64ce348`. Revision 2 adds, at the owner's request:
+> - the independently verified CSV evidence;
+> - the `service_role` gap, stated explicitly;
+> - the trigger and RPC invocation paths, with their definitions;
+> - the difference between A3 acceptance and A4 readiness.
+>
+> The B3 FAIL, checker v2 and the reference TSV are unchanged.
+>
 > **Outcome: PASS WITH DOCUMENTED OBSERVATION. SUBJECT TO USER ACCEPTANCE.** This is not a plain PASS.
 > - **Checker v2 result as produced:** B1, B2, B4, B5 and B6 PASS; **B3 FAIL**. The FAIL is preserved, not overridden.
-> - **Observation:** B3 fails only because the `note` field of two PUBLIC EXECUTE rows carries the D1b label `implicit`. The effective PUBLIC EXECUTE privilege on both functions is equivalent (sections 3 and 4).
-> - **Not authorised by this report:** A4 (D2). A4 needs the owner's acceptance of this report and then a separate explicit approval.
+> - **Observation:** B3 fails only because the `note` field of two PUBLIC EXECUTE rows carries the D1b label `implicit`. The effective PUBLIC EXECUTE privilege on both functions is equivalent (sections 3 to 5).
+> - **Separate finding, for A4 design:** after D2, `service_role` would hold no EXECUTE on any of the 22 Phase 2 functions on Development, unlike in the local rehearsal (section 6). This is **not** resolved by A3. No grant or D2 change is proposed here.
+> - **A3 acceptance is not A4 readiness** (section 7a). A4 also requires N-4, N-5 and N-6 to be closed, and a separate explicit approval.
 > - **No SQL was re-run.** No permission was changed and no hosted setting was modified. Checker v2, the reference TSV, the D1a and D1b SQL and the migration SQL are all unchanged.
-> - Date: 2026-12-12.
 > - Labels used: **Observed**, **PostgreSQL interpretation**, **Security implication** and **Recommendation**.
 
 ## 1. Execution scope (owner-reported)
@@ -20,30 +28,31 @@
 
 ## 2. Evidence and hashes
 
-| Item | SHA-256 | Verified by |
-|---|---|---|
-| D1a `check-efvgqmkjscwwmosathan.sql` (commit `3a6802b`) | `c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852` | Reviewer: the commit-pinned download, before execution |
-| D1b `acl_inventory_all_grantees.sql` (commit `8c68b86`) | `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800` | Reviewer: the commit-pinned download, before execution |
-| Reference TSV `supabase/stage-d/a3-package/D1b-local-reference-stage-c.acl.tsv` (commit `0afc848`; 520 rows, 32,795 bytes) | `ccca34b0655e8f0f10e021818176f251643e7d8a9cc270bbbd9834db4f9628f3` | Reviewer: working copy, the committed blob and a fresh raw download all match |
-| Checker v2 `scripts/tests/check-d1b-acl-export.py` (commit `36f8139`; 88 lines, 6,802 bytes) | `9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544` | Reviewer |
-| **D1b CSV export** (owner-reported: 31,797 bytes, 486 physical lines including the header `category,object,grantee,privilege,note`) | **Not yet received by the reviewer: to be recorded** | Owner (file to be supplied) |
-| Owner's local hash outputs for D1a and D1b (package §4.3) | **Not yet received by the reviewer** | Owner |
-| D1a result screenshot (`Success. No rows returned`, address, time) | **Not yet received by the reviewer** | Owner |
-| D1b row count shown in Supabase, reconciled with the checker's B1 count | **Not yet received by the reviewer** | Owner |
-| **Checker v2 output, verbatim** | **Not yet received by the reviewer.** Section 3 records the owner's summary until the verbatim text is supplied; it must then be pasted in unchanged | Owner |
+| Item | Value or SHA-256 | Status | Verified by |
+|---|---|---|---|
+| D1a `check-efvgqmkjscwwmosathan.sql` (commit `3a6802b`) | `c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852` | Verified | Reviewer: the commit-pinned download, before execution |
+| D1b `acl_inventory_all_grantees.sql` (commit `8c68b86`) | `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800` | Verified | Reviewer: the commit-pinned download, before execution |
+| Reference TSV `supabase/stage-d/a3-package/D1b-local-reference-stage-c.acl.tsv` (commit `0afc848`; 520 rows, 32,795 bytes) | `ccca34b0655e8f0f10e021818176f251643e7d8a9cc270bbbd9834db4f9628f3` | Verified, unchanged | Reviewer: working copy, the committed blob and a fresh raw download all match |
+| Checker v2 `scripts/tests/check-d1b-acl-export.py` (commit `36f8139`; 88 lines, 6,802 bytes) | `9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544` | Verified, unchanged | Reviewer |
+| **D1b CSV export** (exported directly from Supabase; header `category,object,grantee,privilege,note`; 31,797 bytes) | **`cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`** | **Independently verified** | Owner's independent review |
+| D1b data rows | **486** | **Independently verified.** This matches the 486 rows shown in Supabase. The earlier figure of "486 physical lines including the header" was a line count, now superseded by this verification | Owner's independent review |
+| Checker v2 output on this CSV | B1, B2, B4, B5, B6 PASS; B3 FAIL (section 3) | **Independently reviewed** | Owner's independent review. The verbatim text is held by the owner and is not reproduced in this repository |
+| Predictions P-1 to P-4 | All confirmed (section 4) | **Independently confirmed** | Owner's independent review, against the CSV and the reference TSV |
+| D1a result screenshot (`Success. No rows returned`, address, time) | — | **Pending** | Owner (to be supplied) |
+| Owner's local hash outputs for D1a and D1b (package §4.3) | — | **Pending** | Owner (to be supplied) |
 
-**Evidence completeness condition.** The outcome above stays **provisional** until the "not yet received" items are supplied and recorded in this report:
-- the CSV with its hash;
-- the verbatim checker output;
-- the D1a evidence;
-- the two hash outputs;
-- the row-count reconciliation.
+**Evidence status.**
+- The D1b evidence is complete and independently verified.
+- **Two items remain pending:** the D1a evidence and the local hash outputs.
+  - D1a's pass rests on the owner's report until its screenshot is supplied.
+  - The local hash outputs confirm that the files pasted were the approved ones.
 
-The reviewer has not independently seen the CSV. The findings that depend on it (section 3 and P-1 to P-4) are the owner's verification, recorded as such.
+  Both are needed before the A3 outcome is final.
+- The reviewer has not handled the CSV directly. The CSV findings are the owner's independent verification, recorded as such.
 
 ## 3. Checker v2 result
 
-**Owner-reported summary** (the verbatim output is to be inserted below when received):
+**Result** (independently reviewed by the owner):
 
 | Check | Result | Note |
 |---|---|---|
@@ -61,9 +70,7 @@ The reviewer has not independently seen the CSV. The findings that depend on it 
 | `public.handle_new_user()` | `function  public.handle_new_user()  PUBLIC  EXECUTE  " owner=postgres definer=true"` | the same, with note `"implicit owner=postgres definer=true"` |
 | `public.set_updated_at()` | `function  public.set_updated_at()  PUBLIC  EXECUTE  " owner=postgres definer=false"` | the same, with note `"implicit owner=postgres definer=false"` |
 
-```
-[Verbatim checker v2 output: to be inserted unchanged when received]
-```
+The verbatim checker v2 output has been independently reviewed by the owner and is held by the owner. The summary above is the result it reports. No re-run or altered output is used.
 
 ### Why B3 fails
 
@@ -74,11 +81,11 @@ The reviewer has not independently seen the CSV. The findings that depend on it 
 
 **Interpretation:** the FAIL is produced by the `note` annotation, not by the privilege columns. The checker is unchanged and its result stands as recorded.
 
-## 4. The four predictions (verified by the owner)
+## 4. The four predictions (independently confirmed)
 
-These were stated before the CSV was examined, as conditions that must **all** hold for the explanation in section 5 to be correct. The owner reports that all four are confirmed against the uploaded CSV and the reference TSV.
+These were stated before the CSV was examined, as conditions that must **all** hold for the explanation in section 5 to be correct. All four were independently confirmed against the D1b CSV (SHA-256 `cd4634df…ea14`) and the reference TSV (`ccca34b0…28f3`).
 
-| # | Prediction | Result (owner-verified) |
+| # | Prediction | Result (independently confirmed) |
 |---|---|---|
 | P-1 | `handle_new_user()` and `set_updated_at()` each have exactly two rows in the export, PUBLIC and `postgres`, both EXECUTE, both noted `implicit owner=postgres definer=…` | Confirmed |
 | P-2 | The export has no `service_role` row for those two functions. The reference has one for each, which are INFO-only differences | Confirmed |
@@ -104,7 +111,9 @@ These were stated before the CSV was examined, as conditions that must **all** h
 4. **On Development,** no such default exists (P-3). Nothing granted or revoked anything on these two functions afterwards. So their lists are NULL, and they show as `implicit`, with no `service_role` row (P-1, P-2).
 5. **`current_user_is_admin()`** received an explicit REVOKE and GRANT in the migration, so its list is stored in both environments. No `implicit` label appears there (P-4).
 6. **The two PUBLIC EXECUTE entries are equivalent.** Both environments grant EXECUTE to PUBLIC, without grant option (B4 PASS). One is stored explicitly and the other comes from the built-in default; the access they give is the same.
-7. **D2 sees them as equal.** D2's own Stage C state check (part 10, P5) builds the same `coalesce(proacl, acldefault('f', proowner))` expansion. It compares only the function, the grantee and the grant option, with no annotation. Its expected list contains `handle_new_user() PUBLIC` and `set_updated_at() PUBLIC`. On this point the hosted state matches what D2 requires.
+7. **D2 sees them as equal, for PUBLIC, anon and authenticated only.** D2's Stage C state check (part 10, P5) builds the same `coalesce(proacl, acldefault('f', proowner))` expansion. It compares only the function, the grantee (**restricted to PUBLIC, anon and authenticated**) and the grant option, with no annotation. Its expected list contains `handle_new_user() PUBLIC` and `set_updated_at() PUBLIC`.
+   - **P5 and Q5 do not check `service_role`.** They therefore do **not** establish that `service_role`'s EXECUTE privileges are equivalent between the two environments. They do not.
+   - **Q11** checks `service_role` only on its defined admin objects: the two admin tables, their sequence, `bootstrap_admin(uuid)` and `revoke_admin(uuid, text)` (D2 verify build `supabase/stage-d/a2-build/stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql`, lines 257–274; `STAGE_D_ACL_COVERAGE.md`).
 
 ### Security implications
 - **PUBLIC, anon and authenticated: no difference.** Every role can execute both functions in both environments, through PUBLIC.
@@ -114,44 +123,110 @@ These were stated before the CSV was examined, as conditions that must **all** h
 - **No grant option** is held by any API role (B4).
 - **No broader privilege** was found: B2, B5 and B6 pass.
 
-## 6. Wider implications of the default-privilege difference
+## 6. The `service_role` function-permission gap (separate A4 design decision)
 
-**Observed:** Development has no default-privilege entry for functions created by `postgres` (P-3). The local reference has one in `public`, granting EXECUTE to `postgres` and `service_role`.
+**Observed**
+- Development has no default-privilege entry for functions created by `postgres` (P-3).
+- The local reference has one in `public`: EXECUTE to `postgres` and `service_role`.
+- D2 revokes EXECUTE on all 22 functions from `public, anon, authenticated` only (D2 build, lines 1317–1340).
+- D2 revokes `service_role` explicitly only on `bootstrap_admin(uuid)` and `revoke_admin(uuid, text)` (lines 1343–1344).
+- D2 grants EXECUTE to anon or authenticated only (lines 1347–1362). It grants nothing to `service_role` on functions.
+- D2's own checks cover `service_role` only through Q11 (admin objects).
 
-**Interpretation: future functions created by `postgres`**
+**PostgreSQL interpretation**
 
-| Period | Local rehearsal environment | Development | Difference |
-|---|---|---|---|
-| **Before D2** (now) | A new function in `public` gets a stored list: PUBLIC, owner, `service_role` | A new function gets a NULL list (built-in default): PUBLIC and owner | None in effect: PUBLIC (so anon and authenticated) can execute in both. Only `service_role`'s entry is explicit in one and inherited through PUBLIC in the other |
-| **D2's own functions** | D2 explicitly revokes EXECUTE from PUBLIC, anon and authenticated on all 22 functions, then grants exactly what the app needs | Same statements | **PUBLIC, anon and authenticated: same**, and enforced by D2's exact check Q5 (it uses the same `acldefault` expansion, so a function left with a NULL list would show PUBLIC and fail Q5) |
-| | `service_role` keeps its explicit EXECUTE on the Phase 2 functions (from the local default), except `bootstrap_admin` and `revoke_admin`, which D2 revokes | `service_role` has **no** EXECUTE on the Phase 2 functions once PUBLIC is revoked, because it never had an entry of its own | **Yes:** `service_role` would hold fewer function privileges on Development than in the local rehearsal. D2 checks `service_role` only on the admin objects (Q11; `STAGE_D_ACL_COVERAGE.md`), so this difference is untested |
-| **After D2: new functions** | D-OPT-1 (role-wide, part 21) removes PUBLIC EXECUTE from future `postgres` functions in both. Part 20 removes schema-level entries for anon and authenticated. The local `service_role` schema entry remains | Same D-OPT-1 and part 20 effects. There is no `service_role` entry | PUBLIC, anon and authenticated: same (nothing unless granted). `service_role`: gets EXECUTE on new functions locally, but not on Development |
+| Environment | `service_role` EXECUTE after D2 |
+|---|---|
+| Local rehearsal | Every Phase 2 function created by `postgres` received an explicit `service_role` entry from the local schema default. D2 removes it only from `bootstrap_admin` and `revoke_admin`. So `service_role` keeps EXECUTE on **20 of the 22** functions |
+| Development | The functions start with no stored list, and `service_role`'s access comes only through PUBLIC. D2's `revoke … from public` stores a list holding only the owner. So `service_role` would hold EXECUTE on **none of the 22**, unless a later explicit grant is made |
+| Future functions after D2 | D-OPT-1 (part 21, role-wide) removes PUBLIC from new `postgres` functions in both environments. Locally the schema default still adds `service_role`; on Development nothing does |
+
+**This gap is real and untested.**
+- No D2 check (P5, Q5 or Q11) compares `service_role`'s EXECUTE on the 20 non-admin functions.
+- The local rehearsal therefore ran with broader `service_role` function privileges than Development will have.
 
 **Security implication**
-- The difference is in the **restrictive** direction for `service_role` on Development: fewer privileges, not more.
-- It creates no exposure for the browser roles.
-- **Possible functional consequence, after D2 only:** anything that calls a Phase 2 function as `service_role` (for example with the server key, over `/rest/v1/rpc/…`) would get "permission denied" on Development, where the local rehearsal would allow it.
-  - **Trigger firing is not affected:** PostgreSQL checks EXECUTE on a trigger function when the trigger is created, not when it fires.
-  - **Known server-key test:** PHASE2_REVIEW V10 expects `service_role` to be denied on `bootstrap_admin`, which holds in both environments.
-  - **Not identified:** any other planned `service_role` RPC call (V16 uses the Auth Admin API, not an RPC). This has not been tested on Development.
+- The difference is restrictive on Development: `service_role` has fewer privileges there.
+- It gives the browser roles nothing.
+- The functional risk is limited to **direct calls made as `service_role`**. See section 6a for which paths are affected.
 
-**Recommendation for this section**
-- Record it as an **A4 review point**, not an A3 defect.
-- Before A4 is approved, confirm that no planned Stage E step needs `service_role` to execute a Phase 2 function. If one does, the grant must be explicit and separately approved.
-- No change is proposed now.
+**Recommendation**
+- Treat this as a **separate A4 design decision**, to be decided before A4 is considered. The options:
+  - (a) accept that `service_role` cannot call Phase 2 functions directly, which is consistent with "the server key cannot change the admin" and with the app not using the server key;
+  - (b) a separately reviewed proposal for explicit `service_role` grants on named functions.
+- **No grant is added and no D2 SQL is changed here.** Either option needs a separately reviewed proposal and explicit approval.
+
+## 6a. Trigger functions and invocation paths
+
+**Observed** (definitions: initial migration `supabase/migrations/202612100001_initial_schema.sql`; D2 build `supabase/stage-d/a2-build/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql`):
+- All 22 functions are owned by `postgres`. D2 check Q6 requires it; for the three existing functions it is shown in the D1b export (`owner=postgres`).
+- 17 are SECURITY DEFINER and 5 are invoker (Q6; D2 lines 1430–1434).
+
+**Trigger functions (9)**
+
+| Function | Security | Trigger(s) (definition) | Fired by (invocation path) |
+|---|---|---|---|
+| `set_updated_at()` | invoker | `profiles_set_updated_at`, `courses_set_updated_at`, `lessons_set_updated_at`, BEFORE UPDATE (migration lines 109–114); `quizzes_…`, `quiz_questions_…`, `quiz_answer_keys_set_updated_at` (D2 lines 742–749) | Any UPDATE on those tables: a learner or admin through PostgREST (`authenticated`), or `postgres` |
+| `handle_new_user()` | definer | `on_auth_user_created`, AFTER INSERT ON `auth.users` (migration lines 134–136) | Supabase Auth creating a user (sign-up, admin invite) |
+| `handle_user_updated()` | definer | `on_auth_user_updated_check_admin`, AFTER UPDATE OF email, email_confirmed_at, deleted_at ON `auth.users` (D2 lines 593–595) | Supabase Auth updating or soft-deleting a user (for example the Auth Admin API, V16) |
+| `validate_admin_allowlist()` | definer | `admin_allowlist_validate`, BEFORE INSERT OR UPDATE ON `admin_allowlist` (D2 lines 399–401) | Writes to the allowlist: only `bootstrap_admin` or `revoke_admin`, run as `postgres` |
+| `mirror_admin_allowlist()` | definer | `admin_allowlist_mirror`, AFTER INSERT OR DELETE ON `admin_allowlist` (D2 lines 429–431) | As above |
+| `enforce_single_admin()` | definer | `user_roles_enforce_single_admin`, BEFORE INSERT OR UPDATE ON `user_roles` (D2 lines 487–489) | Writes to `user_roles` (by the mirror trigger or `postgres`) |
+| `validate_quiz()` | invoker | `quizzes_validate`, BEFORE INSERT OR UPDATE ON `quizzes` (D2 lines 768–769) | Admin quiz edits through PostgREST (`authenticated`) |
+| `validate_answer_key()` | invoker | `quiz_answer_keys_validate`, BEFORE INSERT OR UPDATE ON `quiz_answer_keys` (D2 lines 798–799) | Admin answer-key edits (`authenticated`) |
+| `remove_option_from_answer_key()` | invoker | `quiz_options_cleanup_answer_key`, AFTER DELETE ON `quiz_options` (D2 lines 816–817) | Admin option deletes (`authenticated`) |
+
+**Directly callable functions (13)**
+
+| Group | Functions | Granted EXECUTE (D2 lines 1347–1362) | Invocation path |
+|---|---|---|---|
+| RPC and policy helpers | `current_user_is_admin()`, `lesson_is_published(uuid)`, `quiz_is_published(uuid)` | anon, authenticated | Inside RLS policies (evaluated as the querying role) and `/rest/v1/rpc/…` |
+| Public RPC | `verify_certificate(text)` | anon, authenticated | `/rest/v1/rpc/verify_certificate` |
+| Learner and admin RPC | `start_lesson(uuid)`, `complete_lesson(uuid)`, `issue_certificate_if_eligible(uuid)`, `submit_quiz(uuid, jsonb)`, `admin_list_learners()` | authenticated | `/rest/v1/rpc/…` from the website |
+| Internal helpers | `admin_email()` (invoker), `is_designated_admin(uuid)` (definer) | none | Called only from inside SECURITY DEFINER functions, which run as the owner `postgres` |
+| Owner-only | `bootstrap_admin(uuid)`, `revoke_admin(uuid, text)` | none; `service_role` explicitly revoked | The database owner in the SQL Editor only |
+
+**PostgreSQL interpretation: three kinds of invocation**
+1. **Trigger execution.**
+   - PostgreSQL checks EXECUTE on a trigger function when the trigger is **created** (`CREATE TRIGGER`), not each time it **fires**.
+   - So a trigger fires whoever performs the triggering write, including `service_role`, `authenticated` and the Auth service, without EXECUTE on the function.
+   - **Local supporting evidence:** in the Phase 2 suite, test C7 has `authenticated` update its own profile (tests build, line 466). This fires `profiles_set_updated_at`, and `authenticated` holds no EXECUTE on `set_updated_at()` after D2 in either environment. The suite ran after Stage D as step D-T14 (`scripts/tests/test-stage-d.sh` line 305, "ALL PHASE 2 SECURITY TESTS PASSED"), within Run 4's 326 passed checks on both images (`STAGE_D_REHEARSAL_RUN4_REPORT.md`).
+   - That is local evidence, not Supabase validation.
+2. **Direct RPC** (`/rest/v1/rpc/<function>`, or a direct call in SQL).
+   - EXECUTE **is** checked against the calling role.
+   - For `anon` and `authenticated`, D2 sets the privileges exactly, and Q5 checks them. They are the same in both environments.
+3. **Backend `service_role` invocation** (the server key calling `/rest/v1/rpc/…`, or SQL as `service_role`).
+   - EXECUTE is checked against `service_role`.
+   - **This is the only path affected by the gap.** On Development after D2, every such call to a Phase 2 function would be refused; locally, 20 of 22 would be allowed.
+
+**Observed, about current use of `service_role`**
+- The application source (`src/`) does not reference `service_role`. The website reads only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (`src/lib/supabase.js`).
+- The only planned server-key steps are:
+  - **V10:** `service_role` must be **denied** `bootstrap_admin`; the outcome is the same in both environments.
+  - **V16:** the Auth Admin API, which writes `auth.users` through Supabase Auth. Its triggers fire regardless of EXECUTE.
+- The Phase 2 suite's `service_role` tests are A21 to A23, all of which expect denial.
+
+**Interpretation:** no current or planned path is known to need `service_role` to call a Phase 2 function directly. This is an inference from the repository and the plan, not a hosted test.
 
 ## 7. Recommendation
 
-1. **Keep** the checker v2 result exactly as produced: B3 **FAIL**. Do not alter the checker, the reference or the SQL to obtain a pass.
+1. **Keep** the checker v2 result exactly as produced: B3 **FAIL**. Do not alter checker v2, the reference TSV or the SQL to obtain a pass.
 2. **Record** the A3 outcome as **PASS WITH DOCUMENTED OBSERVATION: SUBJECT TO USER ACCEPTANCE**, on these grounds:
    - B1, B2, B4, B5 and B6 pass;
-   - B3's only differences are the `implicit` annotation on two PUBLIC EXECUTE rows, whose effective privilege is equivalent (sections 4 and 5);
-   - D2's own Stage C state check treats them as equal.
-3. **Complete the evidence** (section 2: CSV and hash, verbatim checker output, D1a evidence, hash outputs, row-count reconciliation). Then the outcome can stop being provisional.
-4. **Carry forward to the A4 review:**
-   - the `service_role` function-privilege difference after D2 (section 6);
-   - the isolation items still open (N-4a, N-4b, N-4d, N-5 computer scope, N-6).
-5. **A4 (D2)** requires the owner's acceptance of this report and then a separate explicit approval.
+   - B3's only differences are the `implicit` annotation on two PUBLIC EXECUTE rows, whose effective privilege for PUBLIC, anon and authenticated is equivalent (sections 4 and 5);
+   - the D1b evidence is independently verified.
+3. **Supply the pending A3 evidence:** the D1a screenshot and the local hash outputs.
+4. **Keep the `service_role` gap (section 6) as a separate A4 design decision.** No grant and no D2 change without a separately reviewed proposal and explicit approval.
+
+## 7a. A3 acceptance is not A4 readiness
+
+| | A3 acceptance | A4 readiness |
+|---|---|---|
+| **What it decides** | Whether D1a and D1b gave acceptable read-only evidence of the Development project's identity and current privilege state | Whether D2 (the Phase 2 migration, a write) may be considered for approval at all |
+| **Required** | This report; the pending D1a evidence and local hash outputs; the owner's explicit acceptance of the documented B3 observation | **All of the following:**<br>• A3 accepted;<br>• **N-4 closed:** N-4a confirmed 0 users (the conflict with "Total: 10 users (estimated)" resolved); N-4b decided; N-4d log coverage and caller limitation resolved or accepted;<br>• **N-5 closed:** the owner's own computer evidenced or accepted;<br>• **N-6 closed:** who holds the Development keys evidenced;<br>• the `service_role` design decision (section 6) made;<br>• N-1 to N-4 repeated immediately before D2 |
+| **Authorises** | Nothing beyond recording A3 | Nothing by itself. A4 still needs a **separate explicit approval** |
+
+**Current position:** A3 is awaiting the owner's acceptance, and two evidence items are pending. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
 
 ## 8. Change control statement
 
@@ -161,4 +236,4 @@ These were stated before the CSV was examined, as conditions that must **all** h
 - **No Production, Netlify or GitHub setting was touched.**
 - The analysis used only:
   - the committed repository files;
-  - the owner's report of the checker output and the four predictions.
+  - the owner's independently verified CSV evidence, checker result and predictions.
