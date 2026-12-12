@@ -164,6 +164,38 @@ All four sub-checks are recorded with evidence, **and**:
 - So nothing about the log contents is recorded here: no request counts, no Auth events, no errors.
 - N-4d stays **pending independent review** until the screenshots, or a typed description of what each log page shows, are received and assessed against the N-4d rule above.
 
+### N-4d: assessment of the API Gateway screenshot received (2026-12-12)
+
+**What the screenshot shows**
+- Project `Claude-learning-hub-dev`, branch `main`. The "PRODUCTION" label is Supabase's name for a project's default branch (9.10); the project is Development.
+- Logs → API Gateway collection.
+- Time filter: **"Last hour"**. Footer: "Showing 9 results". 8 entries are visible:
+
+| Time (as displayed) | Status | Method | Path | Assessment |
+|---|---|---|---|---|
+| 21:45:20, 21:44:18, 21:40:06, 21:38:55 | 200 | GET | `/auth/v1/admin/custom-providers` | Dashboard: Authentication settings pages |
+| 21:38:55 | 200 | OPTIONS | `/auth/v1/admin/custom-providers` | Browser pre-check for the same dashboard call |
+| 21:38:33, 21:34:34 | 200 | POST | `/admin/v1/network-bans/retrieve` | Dashboard: network-restrictions panel |
+| 21:34:34 | 200 | GET | `/rest-admin/v1/ready` | Dashboard: API health check |
+
+**Assessment of what is visible**
+1. **API Gateway activity:** only administrative and health endpoints, which the Supabase dashboard calls while you browse the project. They match your Authentication and URL Configuration inspection at about that time.
+   - `/auth/v1/admin/*` and `/admin/v1/*` need the service role, which the public website does not hold.
+   - **No application request appears:** no `/rest/v1/` data request, and no `/auth/v1/signup`, `/auth/v1/token` or other sign-in call.
+2. **Auth activity:** none visible in the API Gateway entries: no sign-up, sign-in or token request. **The Auth log collection itself was not shown.**
+3. **Errors or unusual activity:** none visible. All 8 entries returned 200, and each can be attributed to the dashboard.
+4. **Does it support the isolation assessment?** **Yes, for the hour shown.** It agrees with N-1 to N-3, which show the website uses Production. **It is not yet sufficient for N-4d**, for three reasons:
+   - the range is **"Last hour"**, not the last 24 hours;
+   - the **9th result** is not visible;
+   - the **Auth** log collection has not been seen.
+
+**Still needed to assess N-4d.** Changing the time filter or scrolling is part of viewing the logs; it changes no setting.
+- API Gateway with the range set to **Last 24 hours** (or the longest available), including every result. Use "Load older" or scroll until no more appear, and note the total shown.
+- **Auth** logs with the same range: the total, and whether any sign-up, sign-in, token or password-reset event appears.
+- Optional: in API Gateway, search `rest/v1` and `signup` / `token`, and record "no results" if so.
+
+**Screenshot handling:** the screenshot shows part of your account name. It is not added to the repository (which is public); this written record stands in for it.
+
 ### N-4 sub-check records (to be filled from your evidence)
 
 | Sub-check | Date/time (UTC) | Observed | Evidence | Result |
@@ -171,4 +203,4 @@ All four sub-checks are recorded with evidence, **and**:
 | N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
 | N-4b sign-up setting | | | | **Open** |
 | N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
-| N-4d API Gateway and Auth logs (24 h) | 2026-12-12 (time not stated) | Owner reports a completed read-only review of the API Gateway and Auth logs for the last 24 hours. **The screenshots have not been received by the reviewer**, so no finding is recorded yet | Screenshots held by the owner; not yet received | **Pending independent review** |
+| N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all dashboard admin or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. **Not yet seen:** 24-hour range, the 9th entry, Auth logs | One API Gateway screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** |
