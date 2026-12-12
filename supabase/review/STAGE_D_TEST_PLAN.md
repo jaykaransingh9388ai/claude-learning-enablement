@@ -1,61 +1,178 @@
 # Stage D test plan
 
-> **Version 1, 2026-12-12. Plan only; nothing executed.**
-> Each test is one of three kinds:
-> - **Role**: a real database role, switched to with `SET ROLE anon` / `SET ROLE authenticated` plus
->   the JWT claims PostgREST would set;
-> - **Auth**: through the real Auth server (sign-up);
-> - **Sim**: a controlled simulation, such as a privilege deliberately re-granted inside a
->   rolled-back transaction, or an edited input file.
+> **Version 2, 2026-12-12 (v1: commit `76f5623`).**
+> - So far only the file-level tests (kinds **File** and **Parse**) have been run; section 5 has
+>   the results.
+> - No database test has run.
+> - Local rehearsal will not start until this package passes independent review.
+
+## 0. Kinds of test, and what each can prove
+
+| Kind | What it is | What it proves | What it does not prove |
+|---|---|---|---|
+| **File** | `scripts/tests/test-build-stage-d.sh`, with no database | How the files are assembled: byte-for-byte composition, unchanged sources, options, refusals | Anything about PostgreSQL behaviour |
+| **Parse** | `scripts/tests/parse-check-sql.py`, the PostgreSQL 17 parser with no database | SQL grammar and PL/pgSQL structure of every part | Names, types, privileges or behaviour |
+| **Role** | A **real PostgreSQL role**, on a real Supabase Postgres image: `SET ROLE anon` or `SET ROLE authenticated`, plus the JWT claims PostgREST sets (`request.jwt.claims`) | What that role can really do | REST/PostgREST routing, network or platform behaviour |
+| **Auth** | A real Auth server: `supabase/gotrue` locally, or the hosted Auth (manual) | Sign-up, email confirmation and the triggers they fire | — |
+| **Sim** | A deliberately prepared state: an extra grant, a row, a changed default, or a test-only file. Always on a throwaway local database, or inside a transaction that is rolled back | That a check **refuses** the bad state | That such a state can occur on hosted |
+| **Catalog** | A query of `pg_class`, `pg_proc` or `has_*_privilege` | What is granted | That the privilege is usable (Role tests show that) |
+
+**Local results are not hosted validation.** Hosted confirmation comes only from H1–H4, each with
+its own approval.
 
 ## 1. Where tests run
 
 | Phase | Where | What | Approval |
 |---|---|---|---|
-| L1–L4 (local rehearsal) | Throwaway Docker stacks (official `supabase/postgres:17.12.0.002` and `.006`, `supabase/gotrue`), 127.0.0.1 only | The whole package, in the reproduced `dxtm-defaults` variant | Yours, as a local-only step (no hosted access) |
-| H1 (hosted pre-check) | Development SQL Editor, read-only | Environment snapshot + schema report (as C3) | Separate approval |
-| H2 (hosted apply) | Development | The Stage D file (one transaction) | Separate approval |
-| H3 (hosted tests) | Development | `supabase/tests/phase2_security_tests.sql` (ends in ROLLBACK, keeps nothing) + new D tests (also ROLLBACK) | Separate approval |
-| H4 (hosted post-check) | Development, read-only | Snapshot + schema report + checker | Separate approval |
+| F (done) | This repository | File and Parse tests | None needed (no database) |
+| L1–L4 (local rehearsal) | Throwaway Docker stacks bound to 127.0.0.1: `supabase/postgres:17.12.0.002` and `.006`, `supabase/gotrue:v2.199.0` | Everything in section 2, for all **4 option builds** in **2 default-privilege configurations** | Yours, local only, **after** independent review of this package |
+| H1 | Development SQL Editor, read-only | Optional: environment snapshot and schema report (the Stage D pre-flight re-checks the C3 state anyway) | Separate |
+| H2 | Development | The approved `stage-d-opt1…-opt2…` file, in one transaction | Separate |
+| H3 | Development | `phase2_security_tests.sql` and the Stage D test file. Both end in ROLLBACK and keep nothing | Separate |
+| H4 | Development, read-only | Snapshot, schema report and checker after Stage D | Separate |
 
 **Local rehearsal steps:**
-- **L1:** build the package and check that the Phase 2 file inside is byte-identical.
-- **L2:** apply it on stack D in `dxtm-defaults` and expect `STAGE D POST-CHECK PASSED`.
-- **L3:** run all the tests below.
-- **L4:** apply the rollback wrapper, then confirm the C3 state again (checker and schema report
-  equal to C3, except the expected default-privilege rows), then re-apply.
+- **L1:** start both stacks, apply Stage C exactly as on hosted (the C2 file), and confirm
+  `dxtm-defaults`.
+- **L2:** apply each of the 4 `stage-d` builds, each on a fresh stack.
+- **L3:** run every test in section 2.
+- **L4:** run the matching `stage-d-rollback`, confirm the exact Stage C state, then re-apply
+  Stage D (D-T17).
 
-## 2. Functional and security tests
+**The two default-privilege configurations:**
+- **(a) `dxtm-defaults`**, as observed on development. The pre-flight must pass.
+- **(b) `supabase-defaults`**, the images' own full defaults. The pre-flight must **refuse** at P8
+  (D-T2). Separately, a Sim build without the pre-flight (test-only, never for hosted) checks that
+  Phase 2 + part 20 + part 30 reach the **same end state** from (b) (D-T18).
 
-The existing suite `phase2_security_tests.sql` already covers many of them (97 checks; sections A–H,
-P, T). They are referenced, not duplicated.
+## 2. Tests
 
-| # | Requirement | Test | Kind | Expected | Existing? |
-|---|---|---|---|---|---|
-| 1 | Anonymous users see only published content | As anon: select courses, modules, lessons, quizzes, questions and options, with published and draft rows present | Role | Only published rows; answer keys: permission denied | Phase 2 suite B |
-| 2 | Learners read their own profile | As learner A: select profiles | Role | Own row only (admin: all) | Suite C/E |
-| 3 | Learners cannot change other users' profiles | As A: update B's profile; update own `id`/`created_at` | Role | 0 rows affected; column not permitted | Suite C/E |
-| 4 | Learners update their own progress | As A: `start_lesson`, `complete_lesson` on a published lesson; direct insert/update on `lesson_progress` | Role | Function works; direct write: permission denied | Suite C/D |
-| 5 | Admin authorization | Allowlisted verified admin: content writes and `admin_list_learners`; learner: refused | Role | As designed | Suite A/G |
-| 6 | Sign-up creates profile and role | Sign-up through the Auth server; check profile + `learner` row | Auth (local); manual procedure on hosted (Phase 2 review §10) | 1 profile, role learner | Local test-stage-c F1/H6; new for Stage D (D-T6) |
-| 7 | Triggers still execute | Update own profile (updated_at), quiz validation triggers, auth.users update trigger | Role + Auth | updated_at changes; invalid quiz refused; admin removed on email change | Suite A/H; new D-T7 for updated_at as authenticated |
-| 8 | TRUNCATE rejected | As anon and authenticated: `truncate … cascade` on each of the 14 tables | Role | permission denied, 28/28 | **New D-T8** |
-| 9 | CREATE TRIGGER rejected | As both roles: `create trigger … execute function public.set_updated_at()` on each table | Role | permission denied | **New D-T9** |
-| 10 | REFERENCES rejected | `has_table_privilege(role, t, 'REFERENCES')` for both roles on all tables (they cannot create tables, so this is a privilege check) | Role (catalog) | false everywhere | **New D-T10** |
-| 11 | MAINTAIN restricted | As both roles: `analyze`, `vacuum`, `lock table … access exclusive` on each table | Role | Refused on every table without table-level write. **Residual:** `authenticated` can LOCK the 7 tables with table-level INSERT/UPDATE/DELETE (documented F2), which must be exactly that list | **New D-T11** |
-| 12 | Future tables get no excessive privileges | As postgres, inside a rolled-back transaction: `create table public.d_probe(id int)`, `create function public.d_probe_fn() …`, `create sequence public.d_probe_seq` | Sim | anon/authenticated: no privilege on any; PUBLIC: no EXECUTE on the function (D-OPT-1) | **New D-T12** |
-| 13 | Required functions stay executable | `has_function_privilege` for the 13 expected (function, role) pairs; calls through the suite | Role | true for exactly those, false otherwise | Post-check PART 3 #5 + suite |
-| 14 | RLS on and effective | `relrowsecurity` on all 14; cross-user reads return 0 rows | Role | All on; isolation holds | Post-check #7 + suite E |
-| 15 | Post-check fails closed | Sim: an event trigger re-grants TRUNCATE during the Stage D file | Sim | `STOP (D post-check)`, nothing changed | **New D-T15** (as C2's H7) |
-| 16 | Pre-flight refuses a wrong start | Sim: one user in auth.users / an extra table / defaults not dxtm | Sim | `STOP (D pre-flight)`, nothing changed | **New D-T16** |
-| 17 | Rollback refuses with data, and restores C3 exactly | Sim: a quiz row → refused; empty → C3 checker OK (variant explicit-only), function grants as C3 | Sim | As stated | **New D-T17** |
-| 18 | Variant independence | L2–L4 on `dxtm-defaults` **and** `supabase-defaults` | Sim | Same end state | **New D-T18** |
+### A. Builds, options and transaction safety
+
+| # | Test | Kind | Expected |
+|---|---|---|---|
+| D-T1 | Each of the 4 builds on configuration (a) | Role (postgres) | `Success`. Notices `STAGE C STATE CONFIRMED` and `STAGE D STATE CONFIRMED`, plus the option notices of that build only |
+| D-T1a | D-OPT-1 **yes**: the role-wide default is present (`pg_default_acl`, `defaclnamespace = 0`, type `f`, no PUBLIC) | Catalog | Present |
+| D-T1b | D-OPT-1 **no**: the role-wide default for functions is the same before and after Stage D (compare `pg_default_acl`) | Catalog | Unchanged |
+| D-T1c | D-OPT-2 **yes**: `set_updated_at()` has `proconfig = {search_path=""}` and the `updated_at` triggers still work | Catalog + Role | Pinned, and `updated_at` changes |
+| D-T1d | D-OPT-2 **no**: `proconfig` is null and the definition md5 is still `4d6804d5…` | Catalog | Unchanged |
+| D-T1e | A failing statement injected after Phase 2 (Sim test-only build) | Sim | Error. Afterwards the database is identical to before: equal schema report, no Phase 2 objects |
+
+### B. Pre-flight: exact rejection
+
+Each test runs on a fresh Stage C stack. Each must fail with `STOP (Stage C state check)`, name
+exactly the listed check, and change nothing.
+
+| # | Prepared state | Kind | Expected message part |
+|---|---|---|---|
+| D-T2 | Configuration (b): Supabase's full defaults | Sim | `P8 default privileges in public` |
+| D-T2a | Extra table grant: `grant truncate on public.courses to anon` | Sim | `P3 table privileges` |
+| D-T2b | Missing grant: `revoke select on public.lessons from anon` | Sim | `P3 table privileges` |
+| D-T2c | Column grant: `grant update (display_name) on public.profiles to anon` | Sim | `P4 column privileges` |
+| D-T2d | Extra EXECUTE: `grant execute on function public.handle_new_user() to anon` | Sim | `P5 function EXECUTE` |
+| D-T2e | Missing EXECUTE: `revoke execute on function public.current_user_is_admin() from anon` | Sim | `P5 function EXECUTE` |
+| D-T2f | RLS off on one table; one policy dropped | Sim | `P6 RLS disabled`, `P6 policies` |
+| D-T2g | `on_auth_user_created` disabled; an extra trigger on `auth.users` | Sim | `P7 auth.users triggers` |
+| D-T2h | `set_updated_at()` body or setting changed | Sim | `P2 functions` or `P2b function definitions` |
+| D-T2i | One account in `auth.users`; one row in `courses` | Sim (Auth for the account) | `P9 …rows` |
+| D-T2j | Phase 2 already applied (Stage D run a second time) | Sim | `P1 relations`, among others |
+| D-T2k | Run as a role other than `postgres` | Role | `run as postgres` |
+| D-T2l | Several problems at once | Sim | All of them listed in one message |
+
+### C. Post-check: exact rejection of excess
+
+Each test is a Sim: a test-only build inserts one statement between part 20 and part 30. Such a
+build is never generated for hosted.
+
+| # | Inserted statement | Expected |
+|---|---|---|
+| D-T3a | `grant truncate on public.quizzes to authenticated` | `Q2 table privileges` |
+| D-T3b | `grant select on public.quiz_answer_keys to anon` | `Q2` |
+| D-T3c | `grant update (user_id) on public.certificates to authenticated` | `Q3 column privileges` |
+| D-T3d | `grant usage on sequence public.admin_role_events_id_seq to anon` | `Q4 sequence privileges` |
+| D-T3e | `grant execute on function public.bootstrap_admin(uuid) to authenticated` | `Q5 function EXECUTE` |
+| D-T3f | `alter function public.start_lesson(uuid) reset search_path` | `Q6 search_path not pinned` |
+| D-T3g | `create policy x on public.quizzes for select using (true)` | `Q7 policies` |
+| D-T3h | `alter default privileges for role postgres in schema public grant select on tables to anon` | `Q10 default privileges` |
+| D-T3i | `grant create on schema public to authenticated` | `Q9` |
+
+Each must end with nothing committed: the database is still in the exact Stage C state.
+
+### D. Every table, and every privilege RLS does not control
+
+These run after each build, on **all 14 tables**, as `anon` and as a signed-in learner.
+
+| # | Test | Kind | Expected |
+|---|---|---|---|
+| D-T4 | `truncate public.<t> cascade` | Role | `permission denied`, 28 of 28 |
+| D-T5 | `create trigger … execute function public.set_updated_at()` on each table | Role | `permission denied`, 28 of 28 |
+| D-T6 | `has_table_privilege(role, t, …)` for `REFERENCES`, `TRIGGER`, `TRUNCATE` and `MAINTAIN` | Catalog | false, 224 of 224 |
+| D-T7 | `analyze`, `vacuum` and `lock table … in access exclusive mode` on each table | Role | Refused everywhere, with one exception: `authenticated` can LOCK exactly the 7 tables where it has table-level writes (`courses`, `modules`, `lessons`, `quizzes`, `quiz_questions`, `quiz_options`, `quiz_answer_keys`). This is residual risk F2, and the list must be exactly those 7 |
+| D-T7a | SELECT/INSERT/UPDATE/DELETE on each table, for `anon`, a learner and the admin | Role | As in section 3 of the design (grants and RLS together) |
+
+### E. Future objects
+
+These run after each build, and again after each rollback.
+
+| # | Created by `postgres` inside a rolled-back transaction | Kind | Expected |
+|---|---|---|---|
+| D-T12a | `create table public.d_probe(id int)` | Sim + Catalog | No privilege for `anon` or `authenticated` |
+| D-T12b | `create sequence public.d_probe_seq` | Sim + Catalog | No privilege for `anon` or `authenticated` |
+| D-T12c | `create function public.d_probe_fn() returns int …`, and one more in another schema (`extensions`) | Sim + Catalog | `anon` and `authenticated` have no EXECUTE. PUBLIC has no EXECUTE if D-OPT-1 = yes, and keeps EXECUTE if D-OPT-1 = no |
+| D-T12d | The same as `authenticated` (`create table`) | Role | `permission denied for schema public` |
+
+### F. Sign-up, triggers, learner and admin authorization
+
+| # | Test | Kind | Expected |
+|---|---|---|---|
+| D-T8 | Sign up through the local Auth server with `display_name`, then confirm the email | Auth | 1 profile with that name and role `learner`. The confirmation fires `on_auth_user_updated_check_admin` without error |
+| D-T8a | Sign up with only `full_name` (the earlier app version) | Auth | Name taken from `full_name` |
+| D-T9 | The learner updates their profile | Role | `updated_at` changes |
+| D-T10 | As a learner: `start_lesson`, `complete_lesson`, `submit_quiz` and `issue_certificate_if_eligible` on published and draft items; direct INSERT/UPDATE on `lesson_progress`, `quiz_attempts` and `certificates` | Role | The functions follow the rules. Direct writes get `permission denied`. The answer key is never readable |
+| D-T10a | Learner A reads or updates learner B's rows | Role | 0 rows |
+| D-T11 | Admin: run `bootstrap_admin` as `postgres` for a local throwaway account with the designated address (no password, no reusable credential). Then try content writes, `admin_list_learners` and a certificate revoke. Repeat as a learner | Role | Allowed for the admin, refused for the learner. The Phase 2 admin policy is not changed for the test |
+| D-T11a | The admin's email is changed or unverified | Auth/Role | Admin removed, and an audit row written |
+| D-T13 | `has_function_privilege` for all 22 functions × `anon`, `authenticated` and PUBLIC | Catalog | True for exactly the 13 expected pairs |
+| D-T14 | The existing `phase2_security_tests.sql` (97 checks) | Role | `ALL PHASE 2 SECURITY TESTS PASSED` |
+
+### G. Rollback
+
+| # | Test | Kind | Expected |
+|---|---|---|---|
+| D-T15 | Empty database: the matching `stage-d-rollback` for each of the 4 builds | Role (postgres) | `Success`. The final check confirms the exact Stage C state with defaults `restricted`. The schema report equals the C3 report except for the `default_privilege` rows |
+| D-T15a | Wrong options: a rollback built with different options from the applied build | Sim | `STOP (D-OPT-…)`; nothing changed |
+| D-T16 | Data present: one row in **each** of the 14 tables in turn, then one account | Sim (+ Auth for the account) | `STOP (rollback data check)`, naming that table; nothing dropped |
+| D-T16a | Rollback run on a Stage C database (Stage D never applied) | Sim | `STOP (Stage D state check)` |
+| D-T17 | After the rollback: repeat D-T12a–c, then re-apply Stage D | Sim + Catalog | Future-object defaults are still restricted, and the D-OPT-1 default is still present if it was approved. The pre-flight reports `future-object defaults: restricted`, and Stage D applies again |
+| D-T17a | A failure injected in the rollback after the drops | Sim | Error. The Stage D state is intact (nothing dropped) |
+
+### H. Configuration independence
+
+| # | Test | Kind | Expected |
+|---|---|---|---|
+| D-T18 | Configuration (b), with a test-only build without the pre-flight: Phase 2 + part 20 + part 30 | Sim | Part 30 passes: the same end state as configuration (a) |
 
 ## 3. Pass criteria
 
-- **Local:** every case passes on both images, and no container, file or credential is left behind.
+- **File and Parse:** every case passes. Done (section 5).
+- **Local:**
+  - every case in section 2 passes on both images, for all 4 builds;
+  - nothing is left behind (no containers, files or credentials).
 - **Hosted:**
-  - H2 returns `Success. No rows returned`;
-  - H3 ends with `ALL PHASE 2 SECURITY TESTS PASSED (rolling back)` and the D tests pass;
-  - H4 snapshot rows match the local post-D snapshot, except expected differences such as hosted
+  - H2 shows `Success. No rows returned`;
+  - H3 ends with `ALL PHASE 2 SECURITY TESTS PASSED (rolling back)`, and the Stage D tests pass;
+  - H4 matches the local post-D reference, except for expected differences such as hosted
     extensions.
+
+## 4. Not covered
+
+- The REST API, GraphQL, Storage and email delivery.
+- Production.
+- Rollback with data. That needs a separate plan (risk F10).
+
+## 5. Results so far (no database involved)
+
+| Test | Result | Log |
+|---|---|---|
+| `scripts/tests/test-build-stage-d.sh` | 147 passed, 0 failed | `supabase/stage-d/logs/test-build-stage-d.log` |
+| `scripts/tests/parse-check-sql.py`, on all 13 parts and the C2 restriction file | All 14 files parse | `supabase/stage-d/logs/parse-check.log` |

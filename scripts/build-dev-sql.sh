@@ -15,7 +15,17 @@
 #   phase2          begin; guard; 202612110001_phase2_security_hardening.sql; commit;
 #   tests           the Phase 2 test suite with the guard after its own begin; (it ends in ROLLBACK)
 #   rollback        the Phase 2 rollback with the guard after its own begin; (it ends in COMMIT)
-# Output: dev-run/<action>-<ref>.sql (git-ignored). Paste the WHOLE file into the SQL Editor of the
+#   stage-d  --opt1=yes|no --opt2=yes|no   (both options are required; see supabase/stage-d/README.md)
+#                   begin; guard; stage-d/10 (exact Stage C state); Phase 2 migration (unchanged);
+#                   stage-d/20 (future-object defaults); 21 (D-OPT-1 apply or notice); 22 (D-OPT-2 apply,
+#                   only if yes); 30 (exact Stage D state); 41 (only if D-OPT-1 yes); 42 (D-OPT-2 state); commit;
+#   stage-d-rollback  --opt1=yes|no --opt2=yes|no   (the options the applied Stage D file was built with)
+#                   begin; guard; stage-d/50 (refuse if any data); 30; 41 (if yes); 42; the Phase 2 rollback
+#                   body (unchanged, its own begin;/commit; lines removed); dev/02 restriction (unchanged);
+#                   stage-d/52 (C3 function grants); 53 (only if D-OPT-2 yes); 10 (exact Stage C state);
+#                   54 (future-object defaults still restricted); 41 (if D-OPT-1 yes); commit;
+# Output: dev-run/<action>-<ref>.sql (git-ignored); for stage-d and stage-d-rollback the options are in
+# the name: dev-run/<action>-opt1<yes|no>-opt2<yes|no>-<ref>.sql. Paste the WHOLE file into the SQL Editor of the
 # project whose dashboard URL shows <dev-project-ref>, and run it once.
 # It NEVER overwrites: if dev-run/<action>-<ref>.sql already exists (for example a reviewed file),
 # it refuses with exit 5 and leaves that file untouched. To rebuild, delete the old file yourself
@@ -32,6 +42,22 @@ PLACEHOLDER="REPLACE_WITH_DEV_PROJECT_REF"
 
 action="${1:-}"; ref="${2:-}"
 [[ -n "$action" && -n "$ref" ]] || { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
+opt1=""; opt2=""; name="$action"
+if [[ "$action" == stage-d || "$action" == stage-d-rollback ]]; then
+  # Both decisions must be stated explicitly, once each; there is no default.
+  [[ $# -eq 4 ]] || { clh_err "$action needs exactly: <ref> --opt1=yes|no --opt2=yes|no"; exit 2; }
+  for a in "$3" "$4"; do
+    case "$a" in
+      --opt1=yes|--opt1=no) [[ -z "$opt1" ]] || { clh_err "--opt1 given twice"; exit 2; }; opt1="${a#--opt1=}" ;;
+      --opt2=yes|--opt2=no) [[ -z "$opt2" ]] || { clh_err "--opt2 given twice"; exit 2; }; opt2="${a#--opt2=}" ;;
+      *) clh_err "unknown option '$a' (expected --opt1=yes|no and --opt2=yes|no)"; exit 2 ;;
+    esac
+  done
+  [[ -n "$opt1" && -n "$opt2" ]] || { clh_err "$action needs both --opt1=yes|no and --opt2=yes|no"; exit 2; }
+  name="$action-opt1$opt1-opt2$opt2"
+elif [[ $# -ne 2 ]]; then
+  clh_err "$action takes no options"; exit 2
+fi
 clh_valid_ref "$ref" || { clh_err "the development reference must be exactly 20 lowercase letters"; exit 2; }
 [[ "$ref" != "$PRODUCTION_REF" ]] || { clh_err "$ref is the PRODUCTION project; refusing"; exit 3; }
 
@@ -40,15 +66,15 @@ guard_file="$root/supabase/dev/01_assert_development_project.sql"
 guard="$(sed "s/$PLACEHOLDER/$ref/" "$guard_file")"
 
 case "$action" in
-  mark|check|initial-schema|initial-schema-down|phase2|tests|rollback) ;;
+  mark|check|initial-schema|initial-schema-down|phase2|tests|rollback|stage-d|stage-d-rollback) ;;
   *) clh_err "unknown action '$action'"; exit 2 ;;
 esac
-out_dir="$root/dev-run"; mkdir -p "$out_dir"; out="$out_dir/$action-$ref.sql"
+out_dir="$root/dev-run"; mkdir -p "$out_dir"; out="$out_dir/$name-$ref.sql"
 if [[ -e "$out" || -L "$out" ]]; then
   clh_err "$out already exists; refusing to overwrite it (left unchanged). Delete it yourself first if you really mean to rebuild."
   exit 5
 fi
-tmp="$(mktemp "$out_dir/.$action-$ref.XXXXXXXX")"
+tmp="$(mktemp "$out_dir/.$name-$ref.XXXXXXXX")"
 trap 'rm -f -- "$tmp"' EXIT
 # The header has no timestamp, so the same sources and reference always give a byte-identical file:
 # a reviewer can rebuild it and compare the SHA-256 printed below.
@@ -62,10 +88,18 @@ if [[ "$action" == mark ]]; then
 -- AFTER COMMIT: a read-only report row (marker details and the same access results). It changes nothing."
 elif [[ "$action" == check ]]; then
   outcome="-- The guard runs inside a transaction that ends in ROLLBACK: this file changes nothing either way."
+elif [[ "$action" == stage-d ]]; then
+  outcome="-- One transaction: guard; exact Stage C state check; Phase 2; future-object defaults; options
+--   (D-OPT-1 $opt1, D-OPT-2 $opt2); exact Stage D state check. Any failure aborts it and nothing is committed."
+elif [[ "$action" == stage-d-rollback ]]; then
+  outcome="-- One transaction: guard; refuse if any data; exact Stage D state check (D-OPT-1 $opt1, D-OPT-2 $opt2);
+--   Phase 2 rollback; Stage C table restriction; C3 function grants; exact Stage C state check;
+--   future-object defaults still restricted. Any failure aborts it and nothing is committed."
 else
   outcome="-- If the guard fails, the transaction is aborted and nothing is committed."
 fi
-header="-- Generated by scripts/build-dev-sql.sh $action for DEVELOPMENT project $ref (sources: commit $src_rev).
+optdesc=""; [[ -z "$opt1" ]] || optdesc=" --opt1=$opt1 --opt2=$opt2"
+header="-- Generated by scripts/build-dev-sql.sh $action$optdesc for DEVELOPMENT project $ref (sources: commit $src_rev).
 -- Run ONLY in the SQL Editor of the project whose dashboard URL shows $ref.
 $outcome"
 
@@ -85,6 +119,62 @@ inject() { # inject <file>: insert the guard right after the file's first line t
   tail -n +"$((line + 1))" "$f"
 }
 
+strip_txn() { # strip_txn <file>: the file without its only "begin;" line and its only "commit;" line
+  # (which must be the last non-blank line); every other line, comments included, is kept as it is.
+  # Refuses (exit 4) otherwise.
+  local f="$1" b c last
+  [[ "$(grep -c -E '^begin;[[:space:]]*$' "$f")" == 1 ]] || { clh_err "$f must have exactly one 'begin;' line"; exit 4; }
+  [[ "$(grep -c -E '^commit;[[:space:]]*$' "$f")" == 1 ]] || { clh_err "$f must have exactly one 'commit;' line"; exit 4; }
+  ! grep -q -i -E '^(rollback|start transaction|abort);' "$f" || { clh_err "$f has another transaction-control line"; exit 4; }
+  b="$(grep -n -E '^begin;[[:space:]]*$' "$f" | cut -d: -f1)"
+  c="$(grep -n -E '^commit;[[:space:]]*$' "$f" | cut -d: -f1)"
+  last="$(grep -n -v -E '^[[:space:]]*$' "$f" | tail -n 1 | cut -d: -f1)"
+  [[ "$b" -lt "$c" && "$c" == "$last" ]] || { clh_err "$f: 'commit;' must be the last statement, after 'begin;'"; exit 4; }
+  sed -e "${b}d" -e "${c},\$d" "$f"
+}
+stage_d_files() { # the ordered source list for stage-d / stage-d-rollback (decided by $opt1 and $opt2)
+  local d="$root/supabase/stage-d"
+  if [[ "$action" == stage-d ]]; then
+    echo "$d/10_preflight_stage_c_state.sql"
+    echo "$root/supabase/migrations/202612110001_phase2_security_hardening.sql"
+    echo "$d/20_restrict_future_object_defaults.sql"
+    if [[ "$opt1" == yes ]]; then echo "$d/21_opt1_yes_apply.sql"; else echo "$d/21_opt1_no.sql"; fi
+    if [[ "$opt2" == yes ]]; then echo "$d/22_opt2_yes_apply.sql"; fi
+    echo "$d/30_postcheck_stage_d_state.sql"
+    if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+    if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
+  else
+    echo "$d/50_rollback_refuse_if_data.sql"
+    echo "$d/30_postcheck_stage_d_state.sql"
+    if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+    if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
+    echo "BODY:$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql"
+    echo "$root/supabase/dev/02_restrict_initial_schema_privileges.sql"
+    echo "$d/52_rollback_restore_c3_function_privileges.sql"
+    if [[ "$opt2" == yes ]]; then echo "$d/53_rollback_reset_opt2.sql"; fi
+    echo "$d/10_preflight_stage_c_state.sql"
+    echo "$d/54_assert_future_defaults_restricted.sql"
+    if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+  fi
+}
+assemble_stage_d() { # begin; guard; each part (blank-line separated); commit;
+  local first=1 item f
+  printf '%s\n\nbegin;\n\n%s\n\n' "$header" "$guard"
+  while IFS= read -r item; do
+    f="${item#BODY:}"
+    [[ -f "$f" ]] || { clh_err "missing source $f"; exit 4; }
+    [[ "$first" == 1 ]] || printf '\n\n'; first=0
+    if [[ "$item" == BODY:* ]]; then
+      strip_txn "$f"
+    else
+      # every other part must not control the transaction itself
+      ! grep -q -i -E '^(begin|commit|rollback|start transaction|abort);' "$f" || { clh_err "$f has a transaction-control line"; exit 4; }
+      cat "$f"
+    fi
+  done < <(stage_d_files)
+  printf '\n\ncommit;\n'
+}
+
 case "$action" in
   mark)
     f="$root/supabase/dev/00_mark_development_project.sql"
@@ -98,6 +188,14 @@ case "$action" in
   phase2)         wrap "$root/supabase/migrations/202612110001_phase2_security_hardening.sql" > "$tmp" ;;
   tests)          inject "$root/supabase/tests/phase2_security_tests.sql" > "$tmp" ;;
   rollback)       inject "$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql" > "$tmp" ;;
+  stage-d|stage-d-rollback)
+    assemble_stage_d > "$tmp"
+    # Whole-file checks: one transaction only, and no CASCADE in any DROP/TRUNCATE/REVOKE statement.
+    [[ "$(grep -c -E '^begin;[[:space:]]*$' "$tmp")" == 1 && "$(grep -c -E '^commit;[[:space:]]*$' "$tmp")" == 1 ]] \
+      || { clh_err "assembled file must have exactly one 'begin;' and one 'commit;' line; nothing written"; exit 4; }
+    if grep -v -E '^[[:space:]]*--' "$tmp" | tr '\n' ' ' | grep -q -i -E '(drop|truncate|revoke)[^;]*[[:space:]]cascade([[:space:];]|$)'; then
+      clh_err "assembled file contains CASCADE; nothing written"; exit 4
+    fi ;;
 esac
 if grep -q "$PLACEHOLDER" "$tmp"; then clh_err "placeholder left in the generated file; nothing written"; exit 4; fi
 chmod 0644 "$tmp"

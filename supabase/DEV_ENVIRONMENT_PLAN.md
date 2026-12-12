@@ -34,6 +34,14 @@
   **Warning (risk F5): do not run `supabase/rollback/202612110001_phase2_security_hardening_down.sql`
   on development as it is.** Its step 4 re-grants ALL on the 8 tables to `anon` and `authenticated`.
   Use the corrected Stage D rollback once it has been approved. Stages D onward have not started. Production and the Netlify site haven't been touched.
+- **2026-12-12 Stage D v2 package (repository only, nothing executed against any database):**
+  - parts in `supabase/stage-d/` (see its `README.md`);
+  - builder actions `stage-d` / `stage-d-rollback` with `--opt1=yes|no --opt2=yes|no`;
+  - generated review copies in `supabase/stage-d/generated/`;
+  - `STAGE_D_HASH_REGISTER.md` and `STAGE_D_V2_CHANGELOG.md`.
+
+  The Stage D table below (steps D1–D5) is **superseded** by `supabase/review/STAGE_D_APPROVAL_CHECKLIST.md`
+  v2: Stage D runs the `stage-d` file, never the plain `phase2` action.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
 
@@ -373,6 +381,9 @@ Every DIFF line must be `only in B`, i.e. an object that is new after Stage C. L
     the dev project. That means repeating Stages A and B, with a new reference and a new marker.
 
 ### Stage D: Phase 2 migration [APPROVAL D]
+
+> **Superseded (2026-12-12):** follow `supabase/review/STAGE_D_APPROVAL_CHECKLIST.md` v2 and build with
+> `build-dev-sql.sh stage-d <ref> --opt1=… --opt2=…`. The steps below are kept as the original plan.
 
 | # | Step | Expected |
 |---|---|---|

@@ -1,6 +1,9 @@
 # Stage C final audit (initial schema on the development project)
 
-> **Version 1, 2026-12-12. Review document. Nothing in it was executed.**
+> **Version 2, 2026-12-12 (v1: commit `76f5623`). Review document. Nothing in it was executed.**
+> v2 changes: evidence is now split into four categories (section 8); no hosted step, and in
+> particular no C3 query, is requested again; the Stage D pre-flight now re-asserts the exact C3 state
+> inside its own transaction (section 9).
 > - Development project: `efvgqmkjscwwmosathan`. Production `mxnwudtbfzytphxkcsvv` was never touched.
 > - Branch `claude/beautiful-hypatia-d5zt76`; audited at commit `2eaeb9b`.
 > - Every hosted step was run by the project owner, who reported the result. This review never
@@ -15,8 +18,10 @@
 - The C3 results were reported as passing. The auditor has not seen the C3 checker output, the C3
   snapshot export or the C3 schema-comparison output, and none of them is archived in the
   repository.
-- Stage C can be closed as soon as those three items are archived and checked against the
-  reference values in section 5. No hosted step needs to be repeated.
+- The C3 results **were reviewed independently** (by the owner's ChatGPT review) but are **not
+  available to this auditor** and **not archived** in the repository (section 8).
+- Status stays **PASS WITH OBSERVATIONS** until the C3 files the owner already has are archived and
+  reconciled with section 5. **No hosted step, and no C3 query, needs to be run again.**
 
 ## 2. Artifacts audited (latest commit and SHA-256)
 
@@ -129,19 +134,49 @@ See `STAGE_C_RISK_REGISTER.md`. In short:
   `anon`/`authenticated` entries.
 - **Not tested here:** Auth emails, Storage files and the REST/GraphQL API.
 
-## 8. Evidence gaps (to close Stage C)
+## 8. Evidence, in four categories
 
-| # | Item | How to close it (no hosted execution) |
-|---|---|---|
-| G1 | C3 snapshot export | Send the file you already exported, or its SHA-256 and the full checker output |
-| G2 | Full `c3` checker output | Paste it, including the two hashes it prints first |
-| G3 | C1 vs C3 schema comparison output | Paste the output of `scripts/compare-schema-reports.sh`, or the three `function` rows of the C3 schema report (section 5) |
-| G4 | C3 approval | Record it retrospectively in the evidence (read-only step) |
+Columns:
+- **Reviewed (ChatGPT):** the owner's independent reviewer saw the item itself.
+- **Available to Claude:** this auditor saw the item itself (file, screenshot or full output).
+- **Archived:** the item, or its exact text, is committed in this repository.
+- **Needs archival:** it exists with the owner and should be committed. Archival means adding a
+  file the owner already has; it never means running anything again.
+
+| Item | Reviewed (ChatGPT) | Available to Claude | Archived in repo | Needs archival |
+|---|---|---|---|---|
+| C0 / C0r repeat (hashes `5b9e0b40…`, `0df4ddbe…`; line 1, reference, restriction) | Yes | Summary only; the auditor rebuilt both files and got the same hashes | Hashes and result: evidence 9.10 | No |
+| C1 snapshot export (`c767c4f9…bfea74`, 40 rows) | Yes | Yes (the CSV itself, earlier in the review) | Hash and findings: evidence 9.7–9.9; the CSV file itself is not committed | Optional: the CSV file |
+| C1 checker run (`C1 OK … dxtm-defaults`, exit 0) | Yes | Summary only | Result: evidence 9.10 | Yes: full checker output (its two printed hashes) |
+| C2 execution (`Success. No rows returned`) | Yes | Yes (screenshot) | Result: evidence 9.10; screenshot not committed | Optional: the screenshot |
+| C3 snapshot export | Yes | **No** | **No** | **Yes** (G1): the CSV already exported |
+| C3 checker output (`C3 OK (permissions: variant dxtm-defaults)`) | Yes | Summary only | **No** | **Yes** (G2): the full output already produced |
+| C3 schema comparison C1 → C3 (and function definitions) | Yes | Summary only ("matched") | **No** | **Yes** (G3): the comparison output already produced |
+| C3 approval record | n/a | n/a | **No** | **Yes** (G4): one retrospective line in the evidence (read-only step) |
+
+Notes:
+- G1–G3 are files the owner **already has**. Committing them (or pasting them for the auditor to
+  commit) is enough. **Do not run the C3 queries again.**
+- Reconciliation, once archived: the three `function` rows must show the md5 values in section 5;
+  the checker must print `C3 OK (permissions: variant dxtm-defaults)`; every C1 → C3 difference
+  must be "only in B".
 
 ## 9. Closure recommendation
 
-**Do not close Stage C formally until G1–G3 are archived.** Everything material up to C2 is
-evidenced, and the restriction's fail-closed check makes a wrong privilege state at C2 impossible.
-So C3 is confirmation, not discovery. When G1–G3 match section 5, record Stage C as **PASS WITH
-OBSERVATIONS**, with the observations being the risks F1–F5, and close it. Stage D preparation can
-proceed in parallel; Stage D execution should wait for closure.
+**Status: PASS WITH OBSERVATIONS (not yet formally closed).**
+- Everything material up to C2 is evidenced, and the restriction's fail-closed check makes a wrong
+  privilege state at C2 impossible, so C3 is confirmation, not discovery.
+- Close Stage C when G1–G4 are archived and reconciled with section 5. The observations are the
+  risks F1–F9 in `STAGE_C_RISK_REGISTER.md`.
+- **Independent safety net (v2):** the Stage D file starts with an exact check of the C3 state
+  (`supabase/stage-d/10_preflight_stage_c_state.sql`):
+  - the 15 table grants and no column grants;
+  - the C3 function grants and the three definition fingerprints of section 5;
+  - the 19 policies and RLS;
+  - the auth and `updated_at` triggers;
+  - the `dxtm-defaults`;
+  - no data.
+
+  If the hosted database differs in any of these, Stage D stops before changing anything. This
+  check is part of the Stage D transaction. It is **not** a request to repeat C3.
+- Stage D preparation proceeds in parallel. Stage D **execution** should wait for Stage C closure.
