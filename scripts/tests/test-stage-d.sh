@@ -229,7 +229,7 @@ D-T3o|grant select on public.admin_allowlist to service_role with grant option|Q
 D-T3p|grant select (user_id) on public.admin_allowlist to service_role with grant option|Q11c service_role column privileges|admin_allowlist.user_id service_role SELECT WITH GRANT OPTION|admin_allowlist.user_id SELECT WITH GRANT OPTION
 D-T3q|create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false|Q11d service_role effective column privileges|admin_role_events.email UPDATE|admin_role_events.email d_t3q UPDATE
 D-T3r|create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true|Q11c service_role column privileges|admin_role_events.email d_t3r SELECT WITH GRANT OPTION
-D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|admin_role_events.reason PUBLIC REFERENCES
+D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|Q11c service_role column privileges|admin_role_events.reason PUBLIC REFERENCES
 EOF
   # D-T1e: a failure injected right after Phase 2 (before part 20).
   variant_insert "$F" "$SD/20_restrict_future_object_defaults.sql" "do \$\$ begin raise exception 'D-T1e injected failure'; end \$\$;" "$OUT/files/D-T1e.sql" || die "variant D-T1e"
