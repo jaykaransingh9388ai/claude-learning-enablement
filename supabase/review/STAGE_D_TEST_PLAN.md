@@ -1,6 +1,8 @@
 # Stage D test plan
 
-> **Version 3, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`; v2.1: `8ab3524`).** v3 adds D-T2m
+> **Version 4, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`; v2.1: `8ab3524`; v3: `c99db4b`).**
+> v4 adds D-T3n–s (Q11 column privileges and grant options; see `STAGE_D_V4_CHANGELOG.md`), and
+> every D-T3 case now also checks that no test role is left. v3 added D-T2m
 > (P1b ownership), D-T3j–m (Q11 `service_role`, Q1b ownership), harness step L0 (reviewed-file
 > comparison) and the v3 notice texts in D-T1. v2.1 added:
 > - the runnable harness `scripts/tests/test-stage-d.sh` and `supabase/tests/stage_d_role_tests.sql`
@@ -107,8 +109,19 @@ build is never generated for hosted.
 | D-T3k | `revoke select on public.admin_role_events from service_role` | `Q11a` |
 | D-T3l | `grant execute on function public.revoke_admin(uuid, text) to service_role` | `Q11b service_role effective privileges` |
 | D-T3m | `create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m` (all inside the rolled-back transaction) | `Q1b owners` |
+| D-T3n | `grant update (granted_by) on public.admin_allowlist to service_role` (**column-level UPDATE to service_role**) | `Q11c service_role column privileges`, `admin_allowlist.granted_by service_role UPDATE`, `Q11d service_role effective column privileges` |
+| D-T3o | `grant select on public.admin_allowlist to service_role with grant option` (**SELECT WITH GRANT OPTION**, table level) | `Q11a service_role direct privileges`, `admin_allowlist SELECT WITH GRANT OPTION`, `Q11b service_role effective privileges` |
+| D-T3p | `grant select (user_id) on public.admin_allowlist to service_role with grant option` (SELECT WITH GRANT OPTION, column level) | `Q11c service_role column privileges`, `admin_allowlist.user_id service_role SELECT WITH GRANT OPTION`, `admin_allowlist.user_id SELECT WITH GRANT OPTION` (Q11d) |
+| D-T3q | `create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false` (**column privilege through inherited role membership**) | `Q11d service_role effective column privileges`, `admin_role_events.email UPDATE`, `admin_role_events.email d_t3q UPDATE` (Q11c) |
+| D-T3r | `create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true` (column privilege with grant option, reachable only through `SET ROLE`; not an effective privilege, so only Q11c can see it) | `Q11c service_role column privileges`, `admin_role_events.email d_t3r SELECT WITH GRANT OPTION` |
+| D-T3s | `grant references (reason) on public.admin_role_events to public` (**column privilege through PUBLIC**) | `Q11d service_role effective column privileges`, `admin_role_events.reason REFERENCES`, `admin_role_events.reason PUBLIC REFERENCES` (Q11c; Q3 also reports it) |
 
-Each must end with nothing committed: the database is still in the exact Stage C state.
+Each must end with nothing committed: the database is still in the exact Stage C state. The harness
+checks this after **every** D-T3 case and reports it as its own case (`<case>-x`, PASS or FAIL): the schema report and the all-grantees ACL
+inventory equal the baseline taken before the rejections (the v4 inventory lists every role except
+`pg_*`, every membership of `service_role`, and grant options), the Stage C pre-flight passes, and no
+role named `d_t3*` exists. Every listed text must appear in the STOP message; several checks can
+report the same change, and all problems are listed in one message.
 
 ### D. Every table, and every privilege RLS does not control
 
@@ -193,3 +206,9 @@ These run after each build, and again after each rollback.
 |---|---|---|
 | `scripts/tests/test-build-stage-d.sh` | 147 passed, 0 failed | `supabase/stage-d/logs/test-build-stage-d.log` |
 | `scripts/tests/parse-check-sql.py`, on all 13 parts and the C2 restriction file | All 14 files parse | `supabase/stage-d/logs/parse-check.log` |
+| v4: `scripts/tests/test-build-stage-d.sh` at the v4 commit | 147 passed, 0 failed | `supabase/stage-d/logs/v4-test-build-stage-d.log` |
+| v4: parse checks (13 parts, C2 file, 8 generated files, role tests, ACL inventory) | 24 files parse, 0 fail | `supabase/stage-d/logs/v4-parse-check.log` |
+| v4: `bash -n` (4 scripts), shellcheck `-S warning` (harness, stack helper), line 1 of the 8 generated files, generated files = fresh build, v3→v4 diff limited to part 30, Phase 2 migration and rollback unchanged, every D-T3 label present in part 30 | All OK | `supabase/stage-d/logs/v4-static-checks.log` |
+
+D-T3n–s have **not** run. Whether PostgreSQL on the local image accepts each inserted statement
+(for example `grant … with inherit true, set false`, PostgreSQL 16+) is only proven by the rehearsal.

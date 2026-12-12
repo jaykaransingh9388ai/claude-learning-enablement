@@ -31,7 +31,8 @@ Both options are required; there is no default. The output is
 
 Privilege checks in parts 10 and 30 are exact for `PUBLIC`, `anon` and `authenticated`. v3 adds
 (ACL-1 to ACL-3): table ownership by `postgres` (P1b, Q1b) and `service_role` on the 5 Phase 2 admin
-objects (Q11). Other roles, and `service_role` elsewhere, are not checked
+objects (Q11; v4 adds their column privileges and rejects grant options). Other roles, and
+`service_role` elsewhere, are not checked
 (`supabase/review/STAGE_D_ACL_COVERAGE.md`).
 
 `generated/` holds review copies of all 8 assembled files. `logs/` holds the file-level test logs.

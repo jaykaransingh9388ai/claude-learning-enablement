@@ -1,6 +1,8 @@
 # Stage D: what the privilege checks cover, and what they do not
 
-> **Version 2 (v3 package), 2026-12-12. Nothing was executed.** You approved ACL-1 to ACL-3; they are
+> **Version 3 (v4 package), 2026-12-12. Nothing was executed.** v4 extends Q11 to column privileges
+> and grant options (section 5a) and widens the all-grantees inventory (section 4, v4 note).
+> Version 2 (v3 package): you approved ACL-1 to ACL-3; they are
 > implemented in parts 10 and 30 of the v3 package (section 5). Sections 1–4 describe the v2 state;
 > where v3 changes it, section 5 says so. The exclusions for roles other than PUBLIC, anon,
 > authenticated and (on the admin objects only) `service_role` still stand.
@@ -62,6 +64,10 @@ covers:
 - the memberships of `anon`, `authenticated`, `service_role`, `postgres` and `authenticator`;
 - the superuser, BYPASSRLS, inherit and login attributes of the access-relevant roles.
 
+**v4:** every entry held WITH GRANT OPTION is marked `grantable` (before v4 only relation entries
+were). The role attributes are listed for **every** role except the built-in `pg_*` roles, so a role
+left behind by a test, or created by anything else, shows up as a difference.
+
 **Where it runs:**
 - **Local rehearsal (in the plan, not yet run).** The harness saves it at four points:
   - after Stage C (`acl_c3.tsv`);
@@ -103,6 +109,31 @@ Development. The rehearsal produces local inventories only. Supabase's hosted de
 A failure of Q1b or Q11 stops Stage D with `STOP (Stage D state check): …` and nothing is committed,
 like every other check. The rollback file runs part 30 first, so the same checks also guard the
 rollback. P1b runs in the Stage C check (part 10) of both files.
+
+## 5a. Q11 in v4: column privileges and grant options
+
+v3's Q11 looked only at table, sequence and function ACLs, and ignored the grant option. v4:
+
+| Check | What it reads | Must be | Covers |
+|---|---|---|---|
+| Q11a | `service_role`'s **direct** ACL entries on the 2 admin tables, their sequence and the 2 admin functions, **with the grant option** (`aclexplode().is_grantable`) | Exactly `admin_allowlist SELECT` and `admin_role_events SELECT`, neither grantable. An entry held WITH GRANT OPTION appears as `… SELECT WITH GRANT OPTION` and fails | Direct table-level grants and grant options |
+| Q11b | **Effective** privileges (`has_table_privilege`, `has_sequence_privilege`, `has_function_privilege`) | SELECT on the 2 tables; nothing else; **not `SELECT WITH GRANT OPTION`**; nothing on the sequence; no EXECUTE on the 2 functions | Table-level privileges from PUBLIC and inherited membership, including grant options |
+| Q11c (new) | **Column ACLs** (`pg_attribute.attacl`) of every column of the 2 admin tables, every grantee that is PUBLIC, `service_role`, or a role `service_role` is a member of (`pg_has_role(…, 'MEMBER')`: direct or indirect, inherited or only through `SET ROLE`) | **None** (with or without grant option) | Direct column grants, column grants to PUBLIC, and column grants to roles that `service_role` can use, even ones it does not inherit |
+| Q11d (new) | **Effective column privileges** (`has_column_privilege`) of `service_role` on every column of the 2 admin tables | SELECT on every column (from the table grant); **no** INSERT, UPDATE or REFERENCES; **no** WITH GRANT OPTION of any of the four | Column privileges from any source the server applies: table level, column level, PUBLIC, inherited membership |
+
+Why both Q11c and Q11d: Q11d is what the database would actually allow `service_role` to do. Q11c
+also catches a grant that is only reachable through `SET ROLE` (membership without inherit), which
+`has_column_privilege` does not count. Negative tests D-T3n–s (`STAGE_D_TEST_PLAN.md`, section C)
+show each one rejecting, with the database unchanged afterwards.
+
+Still **not** checked (unchanged from v3):
+- `service_role` on any object other than these 5, and in schemas other than `public`.
+- Table-level privileges that `service_role` could reach only through `SET ROLE` to a role it does not
+  inherit (Q11c covers this for columns only). Assumption, not verified on hosted: `service_role` is
+  not a member of any role there. The all-grantees inventory lists its memberships.
+- Grant options held by PUBLIC, anon or authenticated: Q2–Q5 compare privilege names only, and do
+  not look at `is_grantable` (part 10's P3–P5 likewise). PUBLIC cannot hold a grant option. This was
+  outside the v4 request; it is listed as an open observation in `STAGE_D_V4_CHANGELOG.md`.
 
 ## 6. Wording corrected in the documents (v2.1)
 

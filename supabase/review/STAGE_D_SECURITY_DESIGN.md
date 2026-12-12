@@ -145,7 +145,9 @@ hold. Nothing is normalised. **Scope:** privilege checks are exact for `PUBLIC`,
 privileges (`postgres`, `service_role`, platform roles) are exact. See `STAGE_D_ACL_COVERAGE.md`.
 v3 (ACL-1 to ACL-3) adds ownership checks P1b/Q1b, the `service_role` check Q11 in part 30 (SELECT
 only on the 2 admin tables, nothing on their sequence, no EXECUTE on `bootstrap_admin`/`revoke_admin`)
-and success notices that name the roles covered.
+and success notices that name the roles covered. v4 extends Q11 to `service_role`'s column
+privileges on the 2 admin tables (direct, PUBLIC and through role membership; Q11c, Q11d) and rejects
+any grant option (Q11a, Q11b, Q11c, Q11d); see `STAGE_D_ACL_COVERAGE.md` §5a.
 
 | Check | Required |
 |---|---|

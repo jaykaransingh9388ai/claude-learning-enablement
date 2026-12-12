@@ -207,7 +207,8 @@ EOF
     variant_insert "$F" "$SD/30_postcheck_stage_d_state.sql" "$stmt;" "$OUT/files/$c.sql" || die "variant $c"
     expect_stop "$c" "post-check refuses: $stmt" "$OUT/files/$c.sql" "STOP (Stage D state check)" "${f[@]:2}"
     state "$c-after"
-    if same rej-base "$c-after" && precheck_c "$c-pc" && [[ "$(q "select count(*) from pg_roles where rolname like 'd\\_t3%'")" == 0 ]]; then :
+    if same rej-base "$c-after" && precheck_c "$c-pc" && [[ "$(q "select count(*) from pg_roles where rolname like 'd\\_t3%'")" == 0 ]]; then
+      ok "$c-x" "database unchanged after $c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role"
     else bad "$c-x" "database changed by $c"; fi
   done <<'EOF'
 D-T3a|grant truncate on public.quizzes to authenticated|Q2 table privileges

@@ -29,7 +29,7 @@
 
 | Stack | Configuration | Build | Extra |
 |---|---|---|---|
-| S1 | (a) dxtm | opt1=yes, opt2=yes | Pre-flight rejections D-T2a–m, post-check rejections D-T3a–m, D-T1e, D-T16a, D-T2j |
+| S1 | (a) dxtm | opt1=yes, opt2=yes | Pre-flight rejections D-T2a–m, post-check rejections D-T3a–s, D-T1e, D-T16a, D-T2j |
 | S2 | (a) dxtm | opt1=yes, opt2=no | — |
 | S3 | (a) dxtm | opt1=no, opt2=yes | — |
 | S4 | (a) dxtm | opt1=no, opt2=no | — |
@@ -145,7 +145,7 @@ git status --porcelain
 - S1 additionally:
   - D-T2a, D-T2b, D-T2c, D-T2d, D-T2e, D-T2f1, D-T2f2, D-T2g1, D-T2g2, D-T2h1, D-T2h2, D-T2i1,
     D-T2i2, D-T2l, D-T2l-b, D-T2m, D-T2h2-x, D-T2k;
-  - D-T3a to D-T3m;
+  - D-T3a to D-T3s, and D-T3a-x to D-T3s-x (each: the database is unchanged after that case);
   - D-T1e, D-T1e-x, D-T16a, D-T2j.
 - S5: D-T2, D-T2-x, D-T18, D-T4-13.
 - **Any line with `FAIL`, any `SETUP FAILED`, any `CLEANUP INCOMPLETE`, or an exit code other than 0
@@ -157,7 +157,7 @@ git status --porcelain
 |---|---|
 | D-T1 | `GUARD PASSED`; `STAGE C STATE CONFIRMED: 8 tables and 3 functions, all owned by postgres … exact privileges for PUBLIC, anon and authenticated (other roles not checked) … future-object defaults: dxtm-defaults`; the Phase 2 notices; `STAGE D STATE CONFIRMED: 14 tables + 1 sequence, all owned by postgres … service_role on admin objects: SELECT on the 2 admin tables only …`; and only the notices of that build's options |
 | D-T2* | `STOP (Stage C state check): …` naming the prepared problem |
-| D-T3* | `STOP (Stage D state check): …` naming the inserted excess |
+| D-T3* | `STOP (Stage D state check): …` naming the inserted excess. D-T3n–s: the Q11 label and the exact entry, for example `admin_allowlist SELECT WITH GRANT OPTION` (D-T3o) |
 | D-T15 | `ROLLBACK DATA CHECK PASSED`, `Rollback self-check passed`, `TABLE PRIVILEGES RESTRICTED`, `STAGE C STATE CONFIRMED … future-object defaults: restricted`, `FUTURE-OBJECT DEFAULTS PRESERVED` |
 | D-T15b | Empty `diff-*` files: the schema report and the ALL-grantees ACL inventory after the rollback equal the Stage C ones. Only the default-privilege rows of role `postgres` may differ |
 | D-T12g | `<tag>-D-T12g.observed.txt`: who owns the functions of an extension created by `postgres`, and whether PUBLIC can execute them (input to the D-OPT-1 decision) |
