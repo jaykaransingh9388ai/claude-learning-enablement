@@ -221,8 +221,8 @@ cascade`).
 | # | Part | Purpose |
 |---|---|---|
 | 1 | `begin;` + guard | Development project only |
-| 2 | `50_rollback_refuse_if_data.sql` | Refuse if any account or any row exists in the 14 tables (data-loss protection) |
-| 3 | `30_postcheck_stage_d_state.sql` | Refuse unless the database is exactly in the Stage D state |
+| 2 | `30_postcheck_stage_d_state.sql` | Refuse unless the database is exactly in the Stage D state. v4.2: runs first (before the data check), and its Q0 refuses with `STOP (Stage D state check): Q0 required Stage D objects missing: …` when Phase 2 objects do not exist (for example on a Stage C database) |
+| 3 | `50_rollback_refuse_if_data.sql` | Refuse if any account or any row exists in the 14 tables (data-loss protection) |
 | 4 | `41_…` (if D-OPT-1 yes), `42_…` applied/declined | Refuse unless the options match the ones Stage D was built with |
 | 5 | Phase 2 rollback body (unchanged) | Steps 0–6 above |
 | 6 | `supabase/dev/02_restrict_initial_schema_privileges.sql` (unchanged C2 file) | Revokes everything step 4 granted on the 8 tables; restores exactly the **15 explicit grants**; same fail-closed check as C2 |

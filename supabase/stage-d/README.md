@@ -19,10 +19,10 @@ Both options are required; there is no default. The output is
 | `20_restrict_future_object_defaults.sql` | Defaults of `postgres` in `public`: nothing for anon/authenticated | Yes (mandatory) | — (kept) |
 | `21_opt1_yes_apply.sql` / `21_opt1_no.sql` | D-OPT-1 statement / notice only | One of them | — |
 | `22_opt2_yes_apply.sql` | D-OPT-2 statement | If D-OPT-2 = yes | — |
-| `30_postcheck_stage_d_state.sql` | Exact Stage D state | Final check | Pre-flight |
+| `30_postcheck_stage_d_state.sql` | Exact Stage D state (v4.2: starts with Q0, all named objects must exist) | Final check | Pre-flight, first (v4.2) |
 | `41_assert_opt1_applied.sql` | D-OPT-1 check | If D-OPT-1 = yes | If D-OPT-1 = yes (before and after) |
 | `42_assert_opt2_applied.sql` / `42_assert_opt2_declined.sql` | D-OPT-2 check | One of them | One of them (pre-flight) |
-| `50_rollback_refuse_if_data.sql` | Refuse if any account or row exists | — | First |
+| `50_rollback_refuse_if_data.sql` | Refuse if any account or row exists | — | Second, after part 30 (v4.2; first before v4.2) |
 | Phase 2 rollback (`supabase/rollback/…_down.sql`) | Unchanged except its `begin;`/`commit;` lines | — | Yes |
 | `supabase/dev/02_restrict_initial_schema_privileges.sql` | Unchanged C2 file: back to the 15 grants | — | Yes |
 | `52_rollback_restore_c3_function_privileges.sql` | Trigger functions back to PUBLIC only | — | Yes |

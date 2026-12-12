@@ -8,7 +8,7 @@
 
 | # | What you approve | Kind | Changes anything? | Prerequisite |
 |---|---|---|---|---|
-| 1 | **Independent review of the v4 package:** the parts in `supabase/stage-d/`; the builder; the 8 generated files; File and Parse test logs; hash register; documents | Review | No | — |
+| 1 | **Independent review of the v4.2 package** (`STAGE_D_V4_2_CHANGELOG.md`): the parts in `supabase/stage-d/`; the builder; the 8 generated files; File and Parse test logs; hash register; documents | Review | No | — |
 | 2 | **Decision D-OPT-1:** role-wide, no PUBLIC EXECUTE on future functions of `postgres` (recommended). Answer *yes* or *no*; it selects `--opt1=yes|no` | Decision | No | 1 |
 | 3 | **Decision D-OPT-2:** pin `set_updated_at()` search_path (recommended, low value). Answer *yes* or *no*; it selects `--opt2=yes|no` | Decision | No | 1 |
 | 4 | **Stage C closure evidence:** archive the C3 snapshot export, the full C3 checker output and the C1 → C3 comparison output **you already have**, plus one line recording the C3 approval (`STAGE_C_FINAL_AUDIT.md` §8, G1–G4). **No query is re-run** | Evidence | No | — (can be done any time before 9) |

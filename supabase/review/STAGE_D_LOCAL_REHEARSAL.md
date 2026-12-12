@@ -140,13 +140,15 @@ git status --porcelain
 - The case IDs must include L0, and, for each of S1–S4:
   - D-T1, the option checks D-T1a/b and D-T1c/d;
   - D-T12e, D-T4-13, D-T14, D-T12f, D-T12g, D-T8, D-T8a, D-T9;
-  - D-T16 × 15, D-T16-x, D-T15a1, D-T15a2, D-T17a, D-T17a-x;
+  - D-T16 × 15, D-T16-count, D-T16-x, D-T15a1, D-T15a2, D-T17a, D-T17a-x;
   - D-T15, D-T15b, D-T17, D-T17b, D-T17c, D-T17d.
 - S1 additionally:
   - D-T2a, D-T2b, D-T2c, D-T2d, D-T2e, D-T2f1, D-T2f2, D-T2g1, D-T2g2, D-T2h1, D-T2h2, D-T2i1,
-    D-T2i2, D-T2l, D-T2l-b, D-T2m, D-T2h2-x, D-T2k;
-  - D-T3a to D-T3s, and D-T3a-x to D-T3s-x (each: the database is unchanged after that case);
-  - D-T1e, D-T1e-x, D-T16a, D-T2j.
+    D-T2i2, D-T2l, D-T2l-b, D-T2m, D-T2-count, D-T2h2-x, D-T2k;
+  - D-T3a to D-T3s, D-T3a-x to D-T3s-x (each: the database is unchanged after that case), D-T3-count;
+  - D-T1e, D-T1e-x, D-T16a, D-T16a-x, D-T2j.
+- `*-count` cases (v4.2): each table-driven loop must execute exactly its planned rows (D-T2: 15,
+  D-T3: 19, D-T16: 15 per stack). A `FAIL` there means a planned case was skipped.
 - S5: D-T2, D-T2-x, D-T18, D-T4-13.
 - **Any line with `FAIL`, any `SETUP FAILED`, any `CLEANUP INCOMPLETE`, or an exit code other than 0
   means the rehearsal did not pass.** Do not proceed to any hosted step.

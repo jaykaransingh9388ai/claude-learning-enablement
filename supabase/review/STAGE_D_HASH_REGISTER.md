@@ -1,3 +1,5 @@
+> **Superseded by `STAGE_D_HASH_REGISTER_V4_2.md` (v4.2). Kept unchanged below as the v4.1 record.**
+
 # Stage D SHA-256 hash register
 
 > **Version 4.1, 2026-12-12 (supersedes v4).** Every file below was produced in the repository only;

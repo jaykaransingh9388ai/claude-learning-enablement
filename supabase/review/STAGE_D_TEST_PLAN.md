@@ -1,6 +1,9 @@
 # Stage D test plan
 
-> **Version 4, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`; v2.1: `8ab3524`; v3: `c99db4b`).**
+> **Version 4.2, 2026-12-12.** After rehearsal run 1: D-T3m setup corrected; D-T16a expects the new Q0
+> refusal and has D-T16a-x; new `D-T2-count`, `D-T3-count`, `<stack>-D-T16-count` cases (see
+> `STAGE_D_V4_2_CHANGELOG.md`).
+> **Version 4 (v1: commit `76f5623`; v2: `93621cc`; v2.1: `8ab3524`; v3: `c99db4b`).**
 > v4 adds D-T3n–s (Q11 column privileges and grant options; see `STAGE_D_V4_CHANGELOG.md`), and
 > every D-T3 case now also checks that no test role is left. v3 added D-T2m
 > (P1b ownership), D-T3j–m (Q11 `service_role`, Q1b ownership), harness step L0 (reviewed-file
@@ -108,7 +111,7 @@ build is never generated for hosted.
 | D-T3j | `grant insert on public.admin_allowlist to service_role` | `Q11a service_role direct privileges` |
 | D-T3k | `revoke select on public.admin_role_events from service_role` | `Q11a` |
 | D-T3l | `grant execute on function public.revoke_admin(uuid, text) to service_role` | `Q11b service_role effective privileges` |
-| D-T3m | `create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m` (all inside the rolled-back transaction) | `Q1b owners` |
+| D-T3m | `create role d_t3m nologin; grant d_t3m to postgres; grant create on schema public to d_t3m; alter table public.quizzes owner to d_t3m` (all inside the rolled-back transaction; v4.2 added the CREATE grant, which PostgreSQL requires of a new owner — run 1 failed without it before reaching Q1b) | `quizzes owner=d_t3m`, `Q1b owners` |
 | D-T3n | `grant update (granted_by) on public.admin_allowlist to service_role` (**column-level UPDATE to service_role**) | `Q11c service_role column privileges`, `admin_allowlist.granted_by service_role UPDATE`, `Q11d service_role effective column privileges` |
 | D-T3o | `grant select on public.admin_allowlist to service_role with grant option` (**SELECT WITH GRANT OPTION**, table level) | `Q11a service_role direct privileges`, `admin_allowlist SELECT WITH GRANT OPTION`, `Q11b service_role effective privileges` |
 | D-T3p | `grant select (user_id) on public.admin_allowlist to service_role with grant option` (SELECT WITH GRANT OPTION, column level) | `Q11c service_role column privileges`, `admin_allowlist.user_id service_role SELECT WITH GRANT OPTION`, `admin_allowlist.user_id SELECT WITH GRANT OPTION` (Q11d) |
@@ -171,7 +174,7 @@ These run after each build, and again after each rollback.
 | D-T15b | Compare the schema report **and the all-grantees ACL inventory** after the rollback with the Stage C ones | Catalog | Identical, except the default-privilege rows of role `postgres`. This covers **every** grantee, `service_role` included |
 | D-T15a | Wrong options: a rollback built with different options from the applied build | Sim | `STOP (D-OPT-…)`; nothing changed |
 | D-T16 | Data present: one row in **each** of the 14 tables in turn, then one account | Sim (+ Auth for the account) | `STOP (rollback data check)`, naming that table; nothing dropped |
-| D-T16a | Rollback run on a Stage C database (Stage D never applied) | Sim | `STOP (Stage D state check)` |
+| D-T16a | Rollback run on a Stage C database (Stage D never applied) | Sim | `STOP (Stage D state check)`, `Q0 required Stage D objects missing`, `public.admin_allowlist` (v4.2: part 30 runs first and Q0 refuses cleanly; run 1 got a raw "does not exist" error from part 50). D-T16a-x: database unchanged (schema report, ACL inventory, Stage C check) |
 | D-T17 | After the rollback: repeat D-T12a–c, then re-apply Stage D | Sim + Catalog | Future-object defaults are still restricted, and the D-OPT-1 default is still present if it was approved. The pre-flight reports `future-object defaults: restricted`, and Stage D applies again |
 | D-T17d | The re-applied state compared with the first application (schema report and all-grantees ACL inventory) | Catalog | Identical |
 | D-T17a | A failure injected in the rollback after the drops | Sim | Error. The Stage D state is intact (nothing dropped) |
