@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Claude Learning Hub: tests for the stage-d and stage-d-rollback actions of scripts/build-dev-sql.sh.
+# Claude Learning Hub: tests for the stage-d, stage-d-rollback, stage-d-tests and stage-d-verify actions of
+# scripts/build-dev-sql.sh (the last two added by T-1).
 # File-level tests only: NO database is started or contacted. They prove how the files are assembled
 # (byte for byte), not what PostgreSQL or Supabase would do with them.
 # It works on a temporary copy of the working tree, so the real dev-run/ folder is never touched.
@@ -174,16 +175,157 @@ rc="$( (cd "$D" && scripts/build-dev-sql.sh stage-d "$REF" --opt1=yes --opt2=no)
 check "missing part refused (exit 4)" test "$rc" = 4
 check "nothing written after any refusal" bash -c "! ls '$D/dev-run' 2>/dev/null | grep -q ."
 
-echo "== 6. The other actions are unchanged (byte-identical output to the builder of the base commit)"
-O="$work/old"; copy "$O"; git -C "$src_root" show HEAD:scripts/build-dev-sql.sh > "$O/scripts/build-dev-sql.sh"
+BASE="8c68b86f8cf2"  # the v4.4 sources commit (register STAGE_D_HASH_REGISTER_V4_4.md)
+echo "== 6. Existing actions are unchanged: byte-identical output to the v4.4 builder (commit $BASE)"
+# T-1 must not change any file the builder already produced. The old builder is taken from the pinned v4.4
+# sources commit (not HEAD, which after T-1 holds the new builder). Line 1 names the source commit (and
+# '+uncommitted' when the working tree differs from HEAD), which legitimately differs between the two
+# trees, so it is compared with only that "(sources: ...)" field removed; every other byte is compared as is.
+O="$work/old"; copy "$O"; git -C "$src_root" show "$BASE:scripts/build-dev-sql.sh" > "$O/scripts/build-dev-sql.sh"
+check "old builder taken from $BASE has the v4.4 register hash" \
+  test "$(sha256sum < "$O/scripts/build-dev-sql.sh" | cut -d' ' -f1)" = "fd1fc2d3becd4bf7f6688c50283052bf6b21214e28ad3b184e166ec38abd29a4"
+nosrc() { head -n 1 "$1" | sed -E 's/ \(sources: commit [0-9a-f]{12}(\+uncommitted)?\)\.$//'; }
+same_as_old() { # same_as_old <name-in-dev-run> <label>
+  check "$2: lines 2+ identical to the v4.4 builder's" cmp -s <(tail -n +2 "$O/dev-run/$1") <(tail -n +2 "$R/dev-run/$1")
+  check "$2: line 1 identical apart from the source-commit field" cmp -s <(nosrc "$O/dev-run/$1") <(nosrc "$R/dev-run/$1")
+}
 for a in mark check initial-schema initial-schema-down phase2 tests rollback; do
   (cd "$O" && scripts/build-dev-sql.sh "$a" "$REF") >/dev/null 2>&1
   (cd "$R" && "$B" "$a" "$REF") >/dev/null 2>&1
-  # The header names the source commit, and both trees have identical sources and git state except
-  # for the builder itself; compare everything after the first line, and the first line separately.
-  check "$a: body identical to the old builder's" bash -c "cmp -s <(tail -n +2 '$O/dev-run/$a-$REF.sql') <(tail -n +2 '$R/dev-run/$a-$REF.sql')"
-  check "$a: first line identical to the old builder's" bash -c "cmp -s <(head -n 1 '$O/dev-run/$a-$REF.sql') <(head -n 1 '$R/dev-run/$a-$REF.sql')"
+  same_as_old "$a-$REF.sql" "$a"
 done
+for a in stage-d stage-d-rollback; do for o1 in yes no; do for o2 in yes no; do
+  (cd "$O" && scripts/build-dev-sql.sh "$a" "$REF" "--opt1=$o1" "--opt2=$o2") >/dev/null 2>&1
+  n="$(basename "$(file_for "$a" "$o1" "$o2")")"
+  same_as_old "$n" "$a opt1=$o1 opt2=$o2"
+  check "$a opt1=$o1 opt2=$o2: lines 2+ identical to the committed v4.4 generated file" \
+    cmp -s <(tail -n +2 "$R/supabase/stage-d/generated/$n") <(tail -n +2 "$R/dev-run/$n")
+  check "$a opt1=$o1 opt2=$o2: committed v4.4 generated file line 1 names sources commit $BASE" \
+    grep -q -F "(sources: commit $BASE)." <(head -n 1 "$R/supabase/stage-d/generated/$n")
+done; done; done
+check "the v4.4 builder knows neither new action" \
+  bash -c "! grep -q -E 'stage-d-(tests|verify)' '$O/scripts/build-dev-sql.sh'"
+
+echo "== 7. stage-d-tests (T-1): the role tests, guarded, ending in ROLLBACK"
+TS="$R/supabase/tests/stage_d_role_tests.sql"
+TF="$R/dev-run/stage-d-tests-$REF.sql"
+rc="$(build stage-d-tests "$REF")"; check "stage-d-tests builds (exit 0)" test "$rc" = 0
+awk 'NF == 0 { exit } { print }' "$TF" > "$work/thdr"
+python3 -I - "$TS" "$GUARD_SRC" "$REF" "$work/thdr" > "$work/texp.sql" <<'PY2'
+import sys, re
+ts, gs, ref, hf = sys.argv[1:5]
+text = open(ts).read(); guard = open(gs).read().replace('REPLACE_WITH_DEV_PROJECT_REF', ref).rstrip('\n')
+header = open(hf).read().rstrip('\n')
+lines = text.split('\n')
+i = next(k for k, l in enumerate(lines) if re.fullmatch(r'begin;\s*', l))
+pre = '\n'.join(lines[:i + 1]) + '\n'; post = '\n'.join(lines[i + 1:])
+sys.stdout.write(header + '\n\n' + pre + '\n' + guard + '\n\n' + post)
+PY2
+check "stage-d-tests is byte-identical to the independent composition" cmp -s "$TF" "$work/texp.sql"
+check "stage-d-tests header names the action and the reference" \
+  grep -q -F -- "scripts/build-dev-sql.sh stage-d-tests for DEVELOPMENT project $REF (sources: " "$TF"
+check "stage-d-tests header says it ends in ROLLBACK" grep -q -F "The tests end in ROLLBACK: nothing is kept." "$TF"
+check "stage-d-tests: exactly one 'begin;', one 'rollback;', no 'commit;' line" \
+  test "$(grep -c -E '^begin;[[:space:]]*$' "$TF")$(grep -c -E '^rollback;[[:space:]]*$' "$TF")$(grep -c -i -E '^[[:space:]]*commit[[:space:]]*;' "$TF")" = 110
+check "stage-d-tests: last non-blank line is 'rollback;'" test "$(grep -v -E '^[[:space:]]*$' "$TF" | tail -n 1)" = "rollback;"
+check "stage-d-tests: the guard is the first thing after 'begin;'" \
+  bash -c "awk '/^begin;\$/ { getline; getline; print; exit }' '$TF' | grep -q -F -- \"\$(head -n 1 '$GUARD_SRC')\""
+check "stage-d-tests: guard carries this reference, no placeholder" \
+  bash -c "grep -q -F \"'$REF'\" '$TF' && ! grep -q REPLACE_WITH '$TF'"
+check "stage-d-tests: the role tests after 'begin;' are included verbatim" \
+  bash -c "sed '1,/^begin;\$/d' '$TS' > '$work/tbody' && python3 -I -c 'import sys; sys.exit(0 if open(sys.argv[2]).read() in open(sys.argv[1]).read() else 1)' '$TF' '$work/tbody'"
+check "stage-d-tests: the role tests' own header comment is kept (before 'begin;')" \
+  bash -c "sed -n '1,/^begin;\$/p' '$TS' > '$work/tpre' && python3 -I -c 'import sys; sys.exit(0 if open(sys.argv[2]).read() in open(sys.argv[1]).read() else 1)' '$TF' '$work/tpre'"
+check "stage-d-tests: the source test file is unchanged (register hash)" \
+  test "$(sha256sum < "$TS" | cut -d' ' -f1)" = "314f333dd2dd27a96070c94080cf961431a7b4ed00e991fec2c7f63e65b6c3b2"
+rc="$(build stage-d-tests "$PROD")"; check "stage-d-tests: production reference refused (exit 3)" test "$rc" = 3
+rc="$(build stage-d-tests "$REF" --opt1=yes --opt2=yes)"; check "stage-d-tests: options refused (exit 2)" test "$rc" = 2
+rc="$(build stage-d-tests "$REF" --opt1=yes)"; check "stage-d-tests: a single option refused (exit 2)" test "$rc" = 2
+before="$(sha256sum "$TF")"; rc="$(build stage-d-tests "$REF")"
+check "stage-d-tests: existing file never overwritten (exit 5, unchanged)" bash -c "test '$rc' = 5 && test \"\$(sha256sum '$TF')\" = '$before'"
+tdoc() { # tdoc <label> <python-edit>: doctor the test file in a fresh copy and expect exit 4, nothing written
+  doctor; python3 -I -c "import sys; p=sys.argv[1]; t=open(p).read(); exec(sys.argv[2]); open(p,'w').write(t)" "$D/supabase/tests/stage_d_role_tests.sql" "$2"
+  rc="$( (cd "$D" && scripts/build-dev-sql.sh stage-d-tests "$REF") >/dev/null 2>&1; echo $?)"
+  check "stage-d-tests refused when $1 (exit 4, nothing written)" bash -c "test '$rc' = 4 && ! ls '$D/dev-run' 2>/dev/null | grep -q ."
+}
+tdoc "the test file has a 'commit;' line" "t = t + 'commit;\n'"
+tdoc "the final 'rollback;' is replaced by 'commit;'" "t = t[:t.rindex('rollback;')] + 'commit;\n'"
+tdoc "a statement follows the final 'rollback;'" "t = t + 'select 1;\n'"
+tdoc "the test file has a second 'begin;'" "t = t.replace('\nrollback;\n', '\nbegin;\nrollback;\n')"
+tdoc "the test file has no 'begin;' line" "t = t.replace('\nbegin;\n', '\n')"
+tdoc "the test file has 'start transaction;'" "t = t + 'start transaction;\n'"
+doctor; rm "$D/supabase/tests/stage_d_role_tests.sql"
+rc="$( (cd "$D" && scripts/build-dev-sql.sh stage-d-tests "$REF") >/dev/null 2>&1; echo $?)"
+check "stage-d-tests refused when the test file is missing (non-zero, nothing written)" bash -c "test '$rc' != 0 && ! ls '$D/dev-run' 2>/dev/null | grep -q ."
+
+echo "== 8. stage-d-verify (T-1): read-only Stage D checks, ending in ROLLBACK"
+vfile() { echo "$R/dev-run/stage-d-verify-opt1$1-opt2$2-$REF.sql"; }
+for o1 in yes no; do for o2 in yes no; do
+  rc="$(build stage-d-verify "$REF" "--opt1=$o1" "--opt2=$o2")"
+  check "stage-d-verify opt1=$o1 opt2=$o2 builds (exit 0)" test "$rc" = 0
+  f="$(vfile "$o1" "$o2")"
+  awk 'NF == 0 { exit } { print }' "$f" > "$work/vhdr"
+  python3 -I - "$SD" "$GUARD_SRC" "$REF" "$work/vhdr" "$o1" "$o2" > "$work/vexp.sql" <<'PY3'
+import sys, pathlib
+sd, gs, ref, hf, o1, o2 = sys.argv[1:7]; sd = pathlib.Path(sd)
+guard = open(gs).read().replace('REPLACE_WITH_DEV_PROJECT_REF', ref).rstrip('\n')
+header = open(hf).read().rstrip('\n')
+parts = [sd / '30_postcheck_stage_d_state.sql']
+if o1 == 'yes': parts.append(sd / '41_assert_opt1_applied.sql')
+parts.append(sd / ('42_assert_opt2_applied.sql' if o2 == 'yes' else '42_assert_opt2_declined.sql'))
+sys.stdout.write(header + '\n\nbegin;\n\n' + guard + '\n\n' + '\n\n'.join(p.read_text() for p in parts) + '\n\nrollback;\n')
+PY3
+  check "stage-d-verify opt1=$o1 opt2=$o2 is byte-identical to the independent composition" cmp -s "$f" "$work/vexp.sql"
+  check "stage-d-verify opt1=$o1 opt2=$o2 header names the action and both options" \
+    grep -q -F -- "scripts/build-dev-sql.sh stage-d-verify --opt1=$o1 --opt2=$o2 for DEVELOPMENT project $REF (sources: " "$f"
+  check "stage-d-verify opt1=$o1 opt2=$o2 header says it ends in ROLLBACK and changes nothing" \
+    bash -c "grep -q -F 'One transaction that ends in ROLLBACK' '$f' && grep -q -F 'It changes nothing' '$f'"
+  check "stage-d-verify opt1=$o1 opt2=$o2: one 'begin;', one 'rollback;', no 'commit;'" \
+    test "$(grep -c -E '^begin;[[:space:]]*$' "$f")$(grep -c -E '^rollback;[[:space:]]*$' "$f")$(grep -c -i -E '^[[:space:]]*commit[[:space:]]*;' "$f")" = 110
+  check "stage-d-verify opt1=$o1 opt2=$o2: ends with 'rollback;'" test "$(tail -n 1 "$f")" = "rollback;"
+  check "stage-d-verify opt1=$o1 opt2=$o2: guard right after 'begin;', this reference, no placeholder" \
+    bash -c "awk '/^begin;\$/ { getline; getline; print; exit }' '$f' | grep -q -F -- \"\$(head -n 1 '$GUARD_SRC')\" && grep -q -F \"'$REF'\" '$f' && ! grep -q REPLACE_WITH '$f'"
+  check "stage-d-verify opt1=$o1 opt2=$o2: the checks after the guard are exactly the closing checks of the stage-d file built with the same options" \
+    python3 -I -c 'import sys; v=open(sys.argv[1]).read(); s=open(sys.argv[2]).read(); g=open(sys.argv[3]).read(); a=v[v.index(g)+len(g):v.rindex("\n\nrollback;\n")]; b=s[s.index(g):s.rindex("\n\ncommit;\n")]; sys.exit(0 if b.endswith(a) and a.strip() else 1)' \
+    "$f" "$(file_for stage-d "$o1" "$o2")" "$SD/30_postcheck_stage_d_state.sql"
+  check "stage-d-verify opt1=$o1 opt2=$o2: no Stage C check, no Phase 2, no defaults or option statements" \
+    bash -c "! python3 -I -c 'import sys; t=open(sys.argv[1]).read(); sys.exit(0 if any(open(p).read() in t for p in sys.argv[2:]) else 1)' '$f' '$SD/10_preflight_stage_c_state.sql' '$MIG' '$SD/20_restrict_future_object_defaults.sql' '$SD/21_opt1_yes_apply.sql' '$SD/21_opt1_no.sql' '$SD/22_opt2_yes_apply.sql' '$RB'"
+  check "stage-d-verify opt1=$o1 opt2=$o2: no data, schema or privilege statement outside comments" \
+    bash -c "! grep -v -E '^[[:space:]]*--' '$f' | grep -q -i -E '^[[:space:]]*(insert|update|delete|drop|alter|create|grant|revoke|truncate|set|reset)[[:space:]]'"
+  if [[ "$o1" == yes ]]; then
+    check "stage-d-verify opt1=yes opt2=$o2: D-OPT-1 assertion present" grep -q 'STOP (D-OPT-1 check)' "$f"
+  else
+    check "stage-d-verify opt1=no opt2=$o2: no D-OPT-1 assertion" lacks_text "$f" "D-OPT-1 check"
+  fi
+  if [[ "$o2" == yes ]]; then
+    check "stage-d-verify opt2=yes opt1=$o1: 'applied' check, no 'declined' check" \
+      bash -c "grep -q 'STOP (D-OPT-2 check)' '$f' && ! grep -q 'D-OPT-2 declined check' '$f'"
+  else
+    check "stage-d-verify opt2=no opt1=$o1: 'declined' check, no 'applied' check" \
+      bash -c "grep -q 'D-OPT-2 declined check' '$f' && ! grep -q 'STOP (D-OPT-2 check)' '$f'"
+  fi
+done; done
+rc="$(build stage-d-verify "$PROD" --opt1=yes --opt2=yes)"; check "stage-d-verify: production reference refused (exit 3)" test "$rc" = 3
+rc="$(build stage-d-verify "$REF")"; check "stage-d-verify without options refused (exit 2)" test "$rc" = 2
+rc="$(build stage-d-verify "$REF" --opt1=yes)"; check "stage-d-verify with one option refused (exit 2)" test "$rc" = 2
+rc="$(build stage-d-verify "$REF" --opt1=yes --opt1=no)"; check "stage-d-verify duplicate option refused (exit 2)" test "$rc" = 2
+rc="$(build stage-d-verify "$REF" --opt1=yes --opt2=maybe)"; check "stage-d-verify bad option value refused (exit 2)" test "$rc" = 2
+before="$(sha256sum "$(vfile yes yes)")"; rc="$(build stage-d-verify "$REF" --opt2=yes --opt1=yes)"
+check "stage-d-verify: existing file never overwritten, options in any order (exit 5, unchanged)" \
+  bash -c "test '$rc' = 5 && test \"\$(sha256sum '$(vfile yes yes)')\" = '$before'"
+vdoc() { # vdoc <label> <file-under-stage-d> <text-to-append>
+  doctor; printf '%s' "$3" >> "$D/supabase/stage-d/$2"
+  rc="$( (cd "$D" && scripts/build-dev-sql.sh stage-d-verify "$REF" --opt1=yes --opt2=yes) >/dev/null 2>&1; echo $?)"
+  check "stage-d-verify refused when $1 (exit 4, nothing written)" bash -c "test '$rc' = 4 && ! ls '$D/dev-run' 2>/dev/null | grep -q ."
+}
+vdoc "part 30 has its own 'commit;'" 30_postcheck_stage_d_state.sql $'commit;\n'
+vdoc "part 42 has its own 'rollback;'" 42_assert_opt2_applied.sql $'rollback;\n'
+vdoc "part 41 contains an INSERT" 41_assert_opt1_applied.sql $'insert into public.courses default values;\n'
+vdoc "part 30 contains a GRANT" 30_postcheck_stage_d_state.sql $'grant select on public.courses to anon;\n'
+vdoc "part 42 contains an indented ALTER" 42_assert_opt2_applied.sql $'  alter function public.set_updated_at() reset search_path;\n'
+doctor; rm "$D/supabase/stage-d/30_postcheck_stage_d_state.sql"
+rc="$( (cd "$D" && scripts/build-dev-sql.sh stage-d-verify "$REF" --opt1=no --opt2=no) >/dev/null 2>&1; echo $?)"
+check "stage-d-verify refused when part 30 is missing (exit 4, nothing written)" bash -c "test '$rc' = 4 && ! ls '$D/dev-run' 2>/dev/null | grep -q ."
 
 echo "== Hashes of the generated files (this test's temporary copy)"
 (cd "$R/dev-run" && sha256sum stage-d-*.sql)

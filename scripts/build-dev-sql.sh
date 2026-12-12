@@ -25,6 +25,12 @@
 #                   body (unchanged, its own begin;/commit; lines removed); dev/02 restriction (unchanged);
 #                   stage-d/52 (C3 function grants); 53 (only if D-OPT-2 yes); 10 (exact Stage C state);
 #                   54 (future-object defaults still restricted); 41 (if D-OPT-1 yes); commit;
+#   stage-d-tests   (T-1) the Stage D role tests (supabase/tests/stage_d_role_tests.sql) with the guard after
+#                   their own begin; (they end in ROLLBACK: nothing is kept). No options: the tests read
+#                   the D-OPT-1 state from the catalog.
+#   stage-d-verify  --opt1=yes|no --opt2=yes|no   (T-1; the options the applied Stage D file was built with)
+#                   begin; guard; stage-d/30 (exact Stage D state); 41 (only if D-OPT-1 yes); 42 (D-OPT-2
+#                   state); rollback;  Read-only checks that change nothing; any difference raises an error.
 # Output: dev-run/<action>-<ref>.sql (git-ignored); for stage-d and stage-d-rollback the options are in
 # the name: dev-run/<action>-opt1<yes|no>-opt2<yes|no>-<ref>.sql. Paste the WHOLE file into the SQL Editor of the
 # project whose dashboard URL shows <dev-project-ref>, and run it once.
@@ -44,7 +50,7 @@ PLACEHOLDER="REPLACE_WITH_DEV_PROJECT_REF"
 action="${1:-}"; ref="${2:-}"
 [[ -n "$action" && -n "$ref" ]] || { awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
 opt1=""; opt2=""; name="$action"
-if [[ "$action" == stage-d || "$action" == stage-d-rollback ]]; then
+if [[ "$action" == stage-d || "$action" == stage-d-rollback || "$action" == stage-d-verify ]]; then
   # Both decisions must be stated explicitly, once each; there is no default.
   [[ $# -eq 4 ]] || { clh_err "$action needs exactly: <ref> --opt1=yes|no --opt2=yes|no"; exit 2; }
   for a in "$3" "$4"; do
@@ -67,7 +73,7 @@ guard_file="$root/supabase/dev/01_assert_development_project.sql"
 guard="$(sed "s/$PLACEHOLDER/$ref/" "$guard_file")"
 
 case "$action" in
-  mark|check|initial-schema|initial-schema-down|phase2|tests|rollback|stage-d|stage-d-rollback) ;;
+  mark|check|initial-schema|initial-schema-down|phase2|tests|rollback|stage-d|stage-d-rollback|stage-d-tests|stage-d-verify) ;;
   *) clh_err "unknown action '$action'"; exit 2 ;;
 esac
 out_dir="$root/dev-run"; mkdir -p "$out_dir"; out="$out_dir/$name-$ref.sql"
@@ -92,6 +98,11 @@ elif [[ "$action" == check ]]; then
 elif [[ "$action" == stage-d ]]; then
   outcome="-- One transaction: guard; exact Stage C state check; Phase 2; future-object defaults; options
 --   (D-OPT-1 $opt1, D-OPT-2 $opt2); exact Stage D state check. Any failure aborts it and nothing is committed."
+elif [[ "$action" == stage-d-verify ]]; then
+  outcome="-- One transaction that ends in ROLLBACK: guard; exact Stage D state check; option checks (D-OPT-1 $opt1,
+--   D-OPT-2 $opt2). It changes nothing; any difference raises an error."
+elif [[ "$action" == stage-d-tests ]]; then
+  outcome="-- The guard runs right after the tests' own begin;. The tests end in ROLLBACK: nothing is kept."
 elif [[ "$action" == stage-d-rollback ]]; then
   outcome="-- One transaction: guard; exact Stage D state check; refuse if any data (D-OPT-1 $opt1, D-OPT-2 $opt2);
 --   Phase 2 rollback; Stage C table restriction; C3 function grants; exact Stage C state check;
@@ -144,6 +155,10 @@ stage_d_files() { # the ordered source list for stage-d / stage-d-rollback (deci
     echo "$d/30_postcheck_stage_d_state.sql"
     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
     if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
+  elif [[ "$action" == stage-d-verify ]]; then
+    echo "$d/30_postcheck_stage_d_state.sql"
+    if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+    if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
   else
     echo "$d/30_postcheck_stage_d_state.sql"
     echo "$d/50_rollback_refuse_if_data.sql"
@@ -158,8 +173,9 @@ stage_d_files() { # the ordered source list for stage-d / stage-d-rollback (deci
     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
   fi
 }
-assemble_stage_d() { # begin; guard; each part (blank-line separated); commit;
-  local first=1 item f
+assemble_stage_d() { # begin; guard; each part (blank-line separated); commit; (stage-d-verify: rollback;)
+  local first=1 item f end="commit;"
+  [[ "$action" == stage-d-verify ]] && end="rollback;"
   printf '%s\n\nbegin;\n\n%s\n\n' "$header" "$guard"
   while IFS= read -r item; do
     f="${item#BODY:}"
@@ -173,7 +189,7 @@ assemble_stage_d() { # begin; guard; each part (blank-line separated); commit;
       cat "$f"
     fi
   done < <(stage_d_files)
-  printf '\n\ncommit;\n'
+  printf '\n\n%s\n' "$end"
 }
 
 case "$action" in
@@ -197,6 +213,25 @@ case "$action" in
     if grep -v -E '^[[:space:]]*--' "$tmp" | tr '\n' ' ' | grep -q -i -E '(drop|truncate|revoke)[^;]*[[:space:]]cascade([[:space:];]|$)'; then
       clh_err "assembled file contains CASCADE; nothing written"; exit 4
     fi ;;
+  stage-d-verify)
+    assemble_stage_d > "$tmp"
+    # Whole-file checks: one transaction that ends in ROLLBACK; no COMMIT anywhere; no data or schema change
+    # statement outside comments (the parts are read-only DO blocks).
+    [[ "$(grep -c -E '^begin;[[:space:]]*$' "$tmp")" == 1 && "$(grep -c -E '^rollback;[[:space:]]*$' "$tmp")" == 1 \
+       && "$(grep -c -i -E '^[[:space:]]*(commit|start transaction|abort)[[:space:]]*;' "$tmp")" == 0 \
+       && "$(grep -v -E '^[[:space:]]*$' "$tmp" | tail -n 1)" == "rollback;" ]] \
+      || { clh_err "stage-d-verify must be one transaction ending in 'rollback;' with no commit; nothing written"; exit 4; }
+    if grep -v -E '^[[:space:]]*--' "$tmp" | grep -q -i -E '^[[:space:]]*(insert|update|delete|drop|alter|create|grant|revoke|truncate)[[:space:]]'; then
+      clh_err "stage-d-verify contains a statement that could change the database; nothing written"; exit 4
+    fi ;;
+  stage-d-tests)
+    f="$root/supabase/tests/stage_d_role_tests.sql"
+    # The test file must be one transaction that ends in ROLLBACK and never commits.
+    [[ "$(grep -c -E '^begin;[[:space:]]*$' "$f")" == 1 && "$(grep -c -E '^rollback;[[:space:]]*$' "$f")" == 1 \
+       && "$(grep -c -i -E '^[[:space:]]*(commit|start transaction|abort)[[:space:]]*;' "$f")" == 0 \
+       && "$(grep -v -E '^[[:space:]]*$' "$f" | tail -n 1)" == "rollback;" ]] \
+      || { clh_err "$f must have one 'begin;', end with 'rollback;' and never commit; nothing written"; exit 4; }
+    inject "$f" > "$tmp" ;;
 esac
 if grep -q "$PLACEHOLDER" "$tmp"; then clh_err "placeholder left in the generated file; nothing written"; exit 4; fi
 chmod 0644 "$tmp"
