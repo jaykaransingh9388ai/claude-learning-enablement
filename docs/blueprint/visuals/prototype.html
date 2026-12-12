@@ -300,28 +300,34 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function cap(t,s){const c=$('#cap'); c.innerHTML=t+(s?'<small>'+s+'</small>':''); c.style.display='block';}
 async function point(sel,click=true){const el=$(sel); el.scrollIntoView({block:'center'}); await sleep(250); const r=el.getBoundingClientRect(), c=$('#cur');
   c.style.display='block'; c.style.left=(r.left+r.width/2)+'px'; c.style.top=(r.top+r.height/2)+'px'; await sleep(900); if(click) el.click(); await sleep(400);}
-async function card(h,pp,s,ms){$('#tch').textContent=h;$('#tcp').textContent=pp;$('#tcs').textContent=s||'';$('#tc').style.display='grid';await sleep(ms);$('#tc').style.display='none';}
+// Narration sync: if window.NARR holds clip lengths (seconds), each segment is held until its clip ends.
+window.marks=[]; let segStart=0, segIdx=0;
+function seg(i){segIdx=i; segStart=performance.now(); window.marks[i]=segStart;}
+async function hold(min){const need=Math.max(min,(window.NARR?window.NARR[segIdx]*1000+700:0)); const el=performance.now()-segStart; if(need>el) await sleep(need-el);}
+async function card(i,h,pp,s,ms){$('#tch').textContent=h;$('#tcp').textContent=pp;$('#tcs').textContent=s||'';$('#tc').style.display='grid';seg(i);await hold(ms);$('#tc').style.display='none';}
 async function type(sel,txt){const el=$(sel); for(const ch of txt){el.value+=ch; await sleep(70);} }
 window.tour=async function(){
   $('#cur').style.left='640px';$('#cur').style.top='360px';
-  await card('Claude Learning Hub','How the completed hub would look and work','Concept walkthrough · illustrative screens · invented sample data · working title',5000);
-  go('home'); await cap('1 · A visitor discovers the hub','Free, self-paced courses on using AI assistants safely and well'); await sleep(4500);
-  await point('#cta'); await cap('2 · The course catalogue','Four courses, from fundamentals to advanced workflows'); await sleep(4000);
-  await point('#opencourse'); await cap('3 · A course: modules, lessons and progress','The course quiz unlocks once every lesson is complete'); await sleep(4500);
-  await point('#startlesson'); await cap('4 · A lesson: video, explanation, worked example','Every lesson ends with a hands-on “Try it” exercise using invented data'); await sleep(5000);
-  await point('#complete'); await cap('5 · Progress is saved by a checked server function','Learners cannot fake progress or scores'); await sleep(3500);
-  await point('#toquiz'); await cap('6 · A short quiz','Answer keys stay on the server; scoring happens there'); await sleep(2500);
-  await point('#q1a'); await point('#q2a'); await point('#q3a'); await point('#submit'); await cap('7 · Instant result with explanations','Pass mark and attempt limits are set per quiz'); await sleep(4500);
-  await point('#todash'); await cap('8 · My learning dashboard','Progress, quiz average and certificates in one place'); await sleep(4500);
-  await point('#viewcert'); await cap('9 · Certificate of completion','Issued automatically when all lessons are done and the course quiz is passed'); await sleep(5000);
-  await point('#toverify'); await cap('10 · Anyone can verify a certificate','Only name, course and date are shown, never an email address');
-  await point('#code',false); $('#code').focus(); await type('#code','CLH-7Q4M-2KXD'); await point('#check'); await sleep(4000);
-  go('admin'); await cap('11 · The administrator’s view','One designated administrator; learners see only published content'); await sleep(5000);
-  await point('#adminlessons'); await cap('12 · Create, check, then publish','A publishing checklist covers facts, licences, privacy and accessibility'); await sleep(3500);
-  await point('#publish'); await sleep(3500);
+  const voice=window.NARR?' · Narration: synthetic voice':'';
+  await card(0,'Claude Learning Hub','How the completed hub would look and work','Concept walkthrough · illustrative screens · invented sample data · working title',5000);
+  go('home'); seg(1); await cap('1 · A visitor discovers the hub','Free, self-paced courses on using AI assistants safely and well'); await hold(4500);
+  await point('#cta'); seg(2); await cap('2 · The course catalogue','Four courses, from fundamentals to advanced workflows'); await hold(4000);
+  await point('#opencourse'); seg(3); await cap('3 · A course: modules, lessons and progress','The course quiz unlocks once every lesson is complete'); await hold(4500);
+  await point('#startlesson'); seg(4); await cap('4 · A lesson: video, explanation, worked example','Every lesson ends with a hands-on “Try it” exercise using invented data'); await hold(5000);
+  await point('#complete'); seg(5); await cap('5 · Progress is saved by a checked server function','Learners cannot fake progress or scores'); await hold(3500);
+  await point('#toquiz'); seg(6); await cap('6 · A short quiz','Answer keys stay on the server; scoring happens there');
+  await sleep(1200); await point('#q1a'); await point('#q2a'); await point('#q3a'); await point('#submit'); await hold(0);
+  seg(7); await cap('7 · Instant result with explanations','Pass mark and attempt limits are set per quiz'); await hold(4500);
+  await point('#todash'); seg(8); await cap('8 · My learning dashboard','Progress, quiz average and certificates in one place'); await hold(4500);
+  await point('#viewcert'); seg(9); await cap('9 · Certificate of completion','Issued automatically when all lessons are done and the course quiz is passed'); await hold(5000);
+  await point('#toverify'); seg(10); await cap('10 · Anyone can verify a certificate','Only name, course and date are shown, never an email address');
+  await point('#code',false); $('#code').focus(); await type('#code','CLH-7Q4M-2KXD'); await point('#check'); await hold(4000);
+  go('admin'); seg(11); await cap('11 · The administrator’s view','One designated administrator; learners see only published content'); await hold(5000);
+  await point('#adminlessons'); seg(12); await cap('12 · Create, check, then publish','A publishing checklist covers facts, licences, privacy and accessibility');
+  await sleep(2500); await point('#publish'); await hold(3500);
   $('#cap').style.display='none'; $('#cur').style.display='none';
-  await card('Built on independent, low-cost cloud services','Netlify (website) · Supabase (database and sign-in) · email and video providers','About ₹2,700–3,000 a month up to ~500 learners (indicative)',5500);
-  await card('Next steps','Name and employment checks → Stage D → lessons, quizzes, certificates → testing → pilot → public launch','Concept prototype for review. Not the final design or a commitment.',6000);
+  await card(13,'Built on independent, low-cost cloud services','Netlify (website) · Supabase (database and sign-in) · email and video providers','About ₹2,700–3,000 a month up to ~500 learners (indicative)',5500);
+  await card(14,'Next steps','Name and employment checks → Stage D → lessons, quizzes, certificates → testing → pilot → public launch','Concept prototype for review. Not the final design or a commitment.'+voice,6000);
   window.tourDone=true;
 };
 if(p.get('tour')) setTimeout(()=>window.tour(),500);

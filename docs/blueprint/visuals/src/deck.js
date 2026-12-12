@@ -265,8 +265,8 @@ async function icon(name, color, size = 256) {
   sec('Close');
   s = add('Title dark');
   s.addText('See it in motion', { placeholder: 'title' });
-  s.addText([{ text: 'A 1¾-minute walkthrough video and a clickable prototype accompany this deck:', options: { breakLine: true } },
-             { text: 'docs/blueprint/visuals/walkthrough.mp4 · docs/blueprint/visuals/prototype.html', options: { fontSize: 14, color: C.accent2 } }], { placeholder: 'body' });
+  s.addText([{ text: 'A 3-minute narrated walkthrough video and a clickable prototype accompany this deck:', options: { breakLine: true } },
+             { text: 'docs/blueprint/visuals/walkthrough_narrated.mp4 · docs/blueprint/visuals/prototype.html', options: { fontSize: 14, color: C.accent2 } }], { placeholder: 'body' });
   s.addNotes('Open prototype.html in any browser and click through, or add ?tour=1 to the address to play the guided tour.');
 
   await pres.writeFile({ fileName: OUT });

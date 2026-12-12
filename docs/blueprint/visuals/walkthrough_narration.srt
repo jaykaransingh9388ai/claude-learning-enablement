@@ -1,0 +1,140 @@
+1
+00:00:00,076 --> 00:00:06,690
+This is a short walkthrough of the Claude Learning Hub: a concept of how the finished hub could look and work.
+
+2
+00:00:06,690 --> 00:00:12,343
+The name is a working title, and every person and number you will see is invented sample data.
+
+3
+00:00:13,043 --> 00:00:15,196
+A visitor lands on the home page.
+
+4
+00:00:15,196 --> 00:00:23,027
+The promise is simple: free, self-paced courses on using AI assistants safely and well, with a certificate at the end.
+
+5
+00:00:25,279 --> 00:00:29,957
+The catalogue lists four courses, from the fundamentals to advanced workflows.
+
+6
+00:00:29,957 --> 00:00:33,855
+Each one shows its level, its length, and the learner's progress.
+
+7
+00:00:36,106 --> 00:00:39,070
+Inside a course, lessons are grouped into modules.
+
+8
+00:00:39,070 --> 00:00:46,005
+Finished lessons are ticked, the next one is highlighted, and the course quiz unlocks only when every lesson is done.
+
+9
+00:00:48,256 --> 00:00:54,249
+A lesson combines a short, captioned video, a clear explanation, and a worked example.
+
+10
+00:00:54,249 --> 00:01:01,845
+It ends with a hands-on exercise that uses invented details only, never personal or confidential information.
+
+11
+00:01:04,097 --> 00:01:09,518
+When the learner marks the lesson complete, a checked function on the server saves their progress.
+
+12
+00:01:09,518 --> 00:01:11,841
+Nobody can fake progress from the browser.
+
+13
+00:01:14,091 --> 00:01:15,461
+Next comes a short quiz.
+
+14
+00:01:15,461 --> 00:01:18,827
+The learner picks an answer for each question, and submits.
+
+15
+00:01:21,501 --> 00:01:25,705
+Answers are scored on the server, where the answer keys stay hidden.
+
+16
+00:01:25,705 --> 00:01:31,826
+The learner sees the result straight away, with explanations, a pass mark, and a limit on attempts.
+
+17
+00:01:34,077 --> 00:01:41,949
+The My Learning page brings it all together: lessons completed, the quiz average, the next lesson to resume, and any certificates earned.
+
+18
+00:01:44,199 --> 00:01:50,388
+When every lesson is complete and the course quiz is passed, a certificate is issued automatically.
+
+19
+00:01:50,388 --> 00:01:53,263
+Its wording is careful: it records completion.
+
+20
+00:01:53,263 --> 00:01:54,951
+It is not an accreditation.
+
+21
+00:01:57,202 --> 00:02:02,130
+Anyone, an employer for example, can check a certificate by entering its code.
+
+22
+00:02:02,130 --> 00:02:05,668
+The answer shows only the name, the course and the date.
+
+23
+00:02:05,668 --> 00:02:07,122
+Never an email address.
+
+24
+00:02:07,822 --> 00:02:09,745
+Now the administrator's view.
+
+25
+00:02:09,745 --> 00:02:12,797
+There is exactly one designated administrator.
+
+26
+00:02:12,797 --> 00:02:17,241
+The overview shows learners, activity, certificates and pass rates.
+
+27
+00:02:17,241 --> 00:02:19,961
+Learners only ever see published content.
+
+28
+00:02:22,211 --> 00:02:24,538
+Lessons are written and edited here.
+
+29
+00:02:24,538 --> 00:02:30,936
+Before anything goes live, a checklist confirms the facts, the licences, privacy and accessibility.
+
+30
+00:02:30,936 --> 00:02:33,262
+Then one click publishes the lesson.
+
+31
+00:02:33,962 --> 00:02:38,686
+Behind the scenes, the hub runs on independent, low-cost cloud services:
+
+32
+00:02:38,686 --> 00:02:44,919
+Netlify for the website, Supabase for the database and sign-in, plus email and video providers.
+
+33
+00:02:44,919 --> 00:02:50,495
+For up to about five hundred learners, that is roughly three thousand rupees a month.
+
+34
+00:02:51,196 --> 00:03:01,927
+The next steps are the name and employment checks, finishing the database hardening, building lessons, quizzes and certificates, then testing, a small pilot, and a public launch.
+
+35
+00:03:01,927 --> 00:03:03,313
+Thank you for watching.
+
