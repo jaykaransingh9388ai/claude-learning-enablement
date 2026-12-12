@@ -2,7 +2,8 @@
 -- Lists every privilege entry, for EVERY grantee (not only PUBLIC, anon and authenticated), on:
 --   schemas (all non-system schemas), relations, columns and functions in schema public (with owners),
 --   every default-privilege entry of every role (global and per schema), memberships of the API roles,
---   and the attributes of the roles that matter for access (superuser, BYPASSRLS, inherit, login).
+--   and the attributes of EVERY role except the built-in pg_* roles (so a role left behind is listed).
+-- Every entry held WITH GRANT OPTION is marked "grantable" in the note (v4).
 -- Implicit privileges are made explicit: a NULL ACL is expanded with acldefault() (owner privileges and,
 -- for functions, PUBLIC EXECUTE), and is marked "implicit".
 -- It only reads catalogs; it changes nothing. Output: one row per entry, tab-separated:
@@ -16,7 +17,8 @@ gname as (
 ),
 schemas as (
   select 'schema'::text as category, n.nspname::text as object, g.name as grantee, x.privilege_type as privilege,
-         case when n.nspacl is null then 'implicit' else '' end || ' owner=' || n.nspowner::regrole::text as note
+         case when n.nspacl is null then 'implicit' else '' end || ' owner=' || n.nspowner::regrole::text
+         || case when x.is_grantable then ' grantable' else '' end as note
   from pg_namespace n
   cross join lateral aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) x
   join gname g on g.oid = x.grantee
@@ -33,7 +35,8 @@ rels as (
   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
 ),
 cols as (
-  select 'column', 'public.' || c.relname || '.' || a.attname, g.name, x.privilege_type, ''
+  select 'column', 'public.' || c.relname || '.' || a.attname, g.name, x.privilege_type,
+         case when x.is_grantable then 'grantable' else '' end
   from pg_attribute a join pg_class c on c.oid = a.attrelid
   cross join lateral aclexplode(a.attacl) x
   join gname g on g.oid = x.grantee
@@ -42,7 +45,7 @@ cols as (
 funcs as (
   select 'function', 'public.' || p.proname || '(' || oidvectortypes(p.proargtypes) || ')', g.name, x.privilege_type,
          case when p.proacl is null then 'implicit' else '' end || ' owner=' || p.proowner::regrole::text
-         || ' definer=' || p.prosecdef::text
+         || ' definer=' || p.prosecdef::text || case when x.is_grantable then ' grantable' else '' end
   from pg_proc p
   cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
   join gname g on g.oid = x.grantee
@@ -51,7 +54,8 @@ funcs as (
 defaults as (
   select 'default_privilege', d.defaclrole::regrole::text || ' '
          || case when d.defaclnamespace = 0 then '(all schemas)' else d.defaclnamespace::regnamespace::text end
-         || ' ' || d.defaclobjtype::text, g.name, x.privilege_type, ''
+         || ' ' || d.defaclobjtype::text, g.name, x.privilege_type,
+         case when x.is_grantable then 'grantable' else '' end
   from pg_default_acl d
   cross join lateral aclexplode(d.defaclacl) x
   join gname g on g.oid = x.grantee
@@ -68,7 +72,7 @@ attrs as (
          'super=' || rolsuper::text || ' bypassrls=' || rolbypassrls::text || ' inherit=' || rolinherit::text
          || ' login=' || rolcanlogin::text || ' createrole=' || rolcreaterole::text, ''
   from pg_roles
-  where rolname in ('anon', 'authenticated', 'service_role', 'postgres', 'authenticator', 'supabase_admin')
+  where rolname !~ '^pg_'
 )
 select * from (
   select * from schemas union all select * from rels union all select * from cols union all select * from funcs

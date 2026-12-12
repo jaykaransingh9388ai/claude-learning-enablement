@@ -21,7 +21,7 @@
 # failure) removes exactly those, then reports any of them that still exists.
 # Stacks, one after another (each removed before the next starts):
 #   S1  config (a) dxtm-defaults, build opt1=yes opt2=yes: pre-flight rejections (D-T2a-m), post-check
-#       rejections (D-T3a-m), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
+#       rejections (D-T3a-s), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
 #   S2  config (a), build opt1=yes opt2=no   } apply, tests, rollback, re-apply
 #   S3  config (a), build opt1=no  opt2=yes  }
 #   S4  config (a), build opt1=no  opt2=no   }
@@ -196,11 +196,19 @@ EOF
   if [[ $? -ne 0 ]] && grep -qE 'STOP|permission denied' "$OUT/D-T2k.out" && precheck_c D-T2k-pc; then ok D-T2k "non-postgres role refused: $(grep -m1 -oE '(STOP|ERROR)[^|]{0,100}' "$OUT/D-T2k.out")"; else bad D-T2k "not refused"; fi
 
   # Post-check rejections: test-only builds with one statement inserted just before part 30.
-  while IFS='|' read -r c stmt exp; do
-    [[ -z "$c" ]] && continue
+  # Row format: case|statement|required text|more required text...  Every required text must appear in the
+  # STOP message. After each case: schema report + all-grantees ACL inventory (which lists every role and
+  # every membership of service_role) equal the baseline, the Stage C pre-flight passes, and no test role
+  # (d_t3*) exists.
+  local -a f
+  while IFS='|' read -r -a f; do
+    [[ ${#f[@]} -lt 3 ]] && continue
+    c="${f[0]}"; stmt="${f[1]}"
     variant_insert "$F" "$SD/30_postcheck_stage_d_state.sql" "$stmt;" "$OUT/files/$c.sql" || die "variant $c"
-    expect_stop "$c" "post-check refuses: $stmt" "$OUT/files/$c.sql" "STOP (Stage D state check)" "$exp"
-    state "$c-after"; same rej-base "$c-after" && precheck_c "$c-pc" || bad "$c-x" "database changed by $c"
+    expect_stop "$c" "post-check refuses: $stmt" "$OUT/files/$c.sql" "STOP (Stage D state check)" "${f[@]:2}"
+    state "$c-after"
+    if same rej-base "$c-after" && precheck_c "$c-pc" && [[ "$(q "select count(*) from pg_roles where rolname like 'd\\_t3%'")" == 0 ]]; then :
+    else bad "$c-x" "database changed by $c"; fi
   done <<'EOF'
 D-T3a|grant truncate on public.quizzes to authenticated|Q2 table privileges
 D-T3b|grant select on public.quiz_answer_keys to anon|Q2 table privileges
@@ -215,6 +223,12 @@ D-T3j|grant insert on public.admin_allowlist to service_role|Q11a service_role d
 D-T3k|revoke select on public.admin_role_events from service_role|Q11a service_role direct privileges
 D-T3l|grant execute on function public.revoke_admin(uuid, text) to service_role|Q11b service_role effective privileges
 D-T3m|create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m|Q1b owners
+D-T3n|grant update (granted_by) on public.admin_allowlist to service_role|Q11c service_role column privileges|admin_allowlist.granted_by service_role UPDATE|Q11d service_role effective column privileges
+D-T3o|grant select on public.admin_allowlist to service_role with grant option|Q11a service_role direct privileges|admin_allowlist SELECT WITH GRANT OPTION|Q11b service_role effective privileges
+D-T3p|grant select (user_id) on public.admin_allowlist to service_role with grant option|Q11c service_role column privileges|admin_allowlist.user_id service_role SELECT WITH GRANT OPTION|admin_allowlist.user_id SELECT WITH GRANT OPTION
+D-T3q|create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false|Q11d service_role effective column privileges|admin_role_events.email UPDATE|admin_role_events.email d_t3q UPDATE
+D-T3r|create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true|Q11c service_role column privileges|admin_role_events.email d_t3r SELECT WITH GRANT OPTION
+D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|admin_role_events.reason PUBLIC REFERENCES
 EOF
   # D-T1e: a failure injected right after Phase 2 (before part 20).
   variant_insert "$F" "$SD/20_restrict_future_object_defaults.sql" "do \$\$ begin raise exception 'D-T1e injected failure'; end \$\$;" "$OUT/files/D-T1e.sql" || die "variant D-T1e"
