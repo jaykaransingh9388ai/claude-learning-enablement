@@ -26,7 +26,14 @@
   - C0 and C0r repeated with the revision 5 files (build commit `d6fc385`, `5b9e0b40…f07f8`);
   - C1 checker passed on the hosted export (`dxtm-defaults`, exit 0);
   - C2 executed: `Success. No rows returned`.
-  **C3 (read-only reports and checker) is pending its own approval.** Stages D onward have not started. Production and the Netlify site haven't been touched.
+  **C3 (read-only reports and checker) is pending its own approval.**
+- **2026-12-12 review (documents only, nothing executed):** `supabase/review/STAGE_C_FINAL_AUDIT.md`,
+  `STAGE_C_RISK_REGISTER.md`, `STAGE_D_SECURITY_DESIGN.md`, `STAGE_D_TEST_PLAN.md`,
+  `STAGE_D_APPROVAL_CHECKLIST.md`; drafts in `supabase/stage-d/`. Stage C: PASS WITH OBSERVATIONS,
+  closure pending the C3 evidence (audit §8).
+  **Warning (risk F5): do not run `supabase/rollback/202612110001_phase2_security_hardening_down.sql`
+  on development as it is.** Its step 4 re-grants ALL on the 8 tables to `anon` and `authenticated`.
+  Use the corrected Stage D rollback once it has been approved. Stages D onward have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
 
