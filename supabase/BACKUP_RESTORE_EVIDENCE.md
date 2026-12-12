@@ -1359,6 +1359,31 @@ re-checks the C3 state inside the Stage D transaction. Its privilege checks cove
 and `authenticated` only (`supabase/review/STAGE_D_ACL_COVERAGE.md`). This complements the archival;
 it does not replace it.
 
+#### 9.11a G4 recorded: owner's confirmation (added 2026-12-12)
+
+Added after the entry above, which is left unchanged. The owner's confirmation is recorded **verbatim**, as given in the conversation on 2026-12-12:
+
+> "I confirm that I ran the C3 read-only snapshot, checker and schema comparison on the Development
+> project `efvgqmkjscwwmosathan` after C2 on 12 December 2026. To the best of my knowledge, no data
+> or permissions were changed during these checks. This confirmation is being recorded retrospectively
+> on 12 December 2026."
+
+**Wording compared with the draft above** (recorded so that the record is exact; nothing is inferred):
+- **Confirmed:**
+  - C3 (snapshot, checker and comparison) was run by the owner, on `efvgqmkjscwwmosathan`, after C2, on 12 December 2026;
+  - the record is retrospective, made on 12 December 2026.
+- **Qualified:** "no data or permissions were changed" is given "to the best of my knowledge".
+- **Not stated in these words:** "the approval was given by the owner at the time of running". The owner is the person who approves each step, and ran C3 personally. This record therefore serves as the C3 approval record, unless the owner says otherwise.
+
+**Status after this entry:**
+
+| Slot | Status |
+|---|---|
+| G4 | **Recorded** (this entry) |
+| G1, G2, G3 | **Still not archived.** The files have not been provided yet. No query was run, and none will be run, to recreate them |
+
+Stage C stays **PASS WITH OBSERVATIONS, not formally closed**, until G1–G3 are archived and reconciled, or until the owner decides how to proceed without them.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |
