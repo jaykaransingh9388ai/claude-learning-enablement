@@ -1,6 +1,14 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
-> **Revision 2.2, 2026-12-12: for acceptance review.** It corrects the evidence attribution in §2, §3 and §4:
+> **Revision 2.3, 2026-12-12: for acceptance review. A3 remains PENDING the owner's explicit acceptance.** Evidence update (§2, §2a):
+> - the owner's local SHA-256 outputs for D1a and D1b are **verified**: they match the approved hashes;
+> - the original D1a Development execution screenshot is **unavailable**;
+> - a screenshot that shows a Production environment is **excluded** and is not treated as Development evidence;
+> - **no SQL was re-run, and no replacement evidence was generated.**
+>
+> The B3 FAIL, the documented observation, checker v2, the reference TSV and the SQL are unchanged.
+>
+> **Revision 2.2, 2026-12-12.** It corrects the evidence attribution in §2, §3 and §4:
 > - the owner supplied the D1b CSV and verified it;
 > - the independent reviewer also inspected the CSV directly and ran checker v2 offline against the reference TSV;
 > - the report author did not handle the CSV.
@@ -54,21 +62,57 @@
 | D1b data rows | **486** | **Independently verified.** This matches the 486 rows shown in Supabase. The earlier figure of "486 physical lines including the header" was a line count, now superseded by this verification | Owner's verification; independent reviewer's direct inspection of the CSV |
 | Checker v2 output on this CSV | B1, B2, B4, B5, B6 PASS; B3 FAIL (section 3) | **Independently produced** | **The independent reviewer ran checker v2 offline** against this CSV and the reference TSV. The owner also verified the result. The verbatim output is held by the owner and the independent reviewer; it is not reproduced in this repository |
 | Predictions P-1 to P-4 | All confirmed (section 4) | **Independently confirmed** | Checked by the independent reviewer against the CSV and the reference TSV; also checked by the owner |
-| D1a result screenshot (`Success. No rows returned`, address, time) | — | **Pending** | Owner (to be supplied) |
-| Owner's local hash outputs for D1a and D1b (package §4.3) | — | **Pending** | Owner (to be supplied) |
+| Owner's local hash outputs for D1a and D1b (package §4.3) | Match `c5094d72…4852` (D1a) and `943d36cb…f800` (D1b) | **Verified** | Owner's verification (revision 2.3). The output text is held by the owner |
+| D1a original Development execution screenshot (`Success. No rows returned`, the `/project/efvgqmkjscwwmosathan` address, the time) | — | **Unavailable / pending** | The original is not available. No replacement has been generated, and D1a has not been re-run |
+| A screenshot showing a Production environment | — | **Excluded: not Development evidence** | Identified by the owner (see §2a) |
 
-**Evidence status.**
-- The D1b evidence is complete and independently verified.
-- **Two items remain pending:** the D1a evidence and the local hash outputs.
-  - D1a's pass rests on the owner's report until its screenshot is supplied.
-  - The local hash outputs confirm that the files pasted were the approved ones.
-
-  Both are needed before the A3 outcome is final.
+**Evidence status (revision 2.3).**
+- **D1b:** the evidence is complete and verified (CSV, data-row count, checker v2 result, P-1 to P-4).
+- **Local file hashes:** verified. The files used were the approved D1a and D1b.
+- **D1a execution:** **no original screenshot is available.** D1a's "Success. No rows returned" result, and the project it ran in, rest on the **owner's statement only**. This is recorded as an **evidence limitation** (§2a), not as a pass by evidence.
 - **Who handled the CSV:**
   - the owner supplied it and verified it;
   - the independent reviewer inspected it directly, ran checker v2 offline against the reference TSV, and checked P-1 to P-4.
 - **The report author did not handle the CSV.** The author's contribution is the analysis in sections 5, 6 and 6a, which rests on the repository files and on the independent reviewer's and owner's results.
 - The CSV, checker v2, the reference TSV and the SQL are unchanged.
+
+## 2a. D1a evidence limitation and project identity (revision 2.3)
+
+**Observed**
+- The original D1a Development execution screenshot is unavailable.
+- The only screenshot available to the owner shows a Production environment. **It is excluded and is not treated as Development evidence.**
+- No SQL was re-run, and no replacement screenshot or other evidence was generated.
+
+**Why this matters (package §2, §8)**
+- D1a is the step that proves the session was the marked Development database.
+- D1b has **no guard of its own**. Its Development identity rests on two things:
+  - the browser check (package §5 step 1);
+  - running it in the same session immediately after D1a passed.
+
+  Without D1a evidence, both rest on the owner's statement.
+
+**Open point, for the owner: what does the excluded screenshot show?** Without it, it cannot be determined which of these applies:
+
+| What the excluded screenshot shows | Meaning | Consequence |
+|---|---|---|
+| Project `Claude-learning-hub-dev`, the address containing `/project/efvgqmkjscwwmosathan`, and the orange **"PRODUCTION"** badge next to the branch `main` | That badge is Supabase's label for a project's default branch. The project is still Development (record 9.10; isolation record, N-4d) | Not a Production session. It still cannot replace the missing D1a evidence unless it is the original D1a screenshot |
+| The address `/project/mxnwudtbfzytphxkcsvv` or the Production project name | A SQL Editor session on the **Production** project | **To be reported and reviewed separately as a possible deviation, before A3 acceptance.** Production access was not authorised. If D1a was run there, its guard would refuse (no marker; Production reference); D1b has no guard. No conclusion is drawn here |
+
+**An offline indicator, with no SQL (owner or independent reviewer):**
+- Search the existing D1b CSV (`cd4634df…ea14`) for `clh_env`.
+- That schema holds the Development marker. It is created only by the Development marker script (`supabase/dev/00_mark_development_project.sql`, Stage B), and Production has no marker.
+- D1b lists every non-system schema, so on Development the CSV should contain `schema,clh_env,postgres,…` rows. The local reference has two such rows.
+- **Interpretation:**
+  - `clh_env` rows present: corroborates that D1b ran on the marked Development project;
+  - absent: an identity question, which must be resolved before A3 acceptance.
+
+  This is an indicator from records, not a substitute for the D1a evidence. Nothing is concluded until it is checked.
+
+**Recommendation**
+- Record the D1a screenshot as **unavailable**, with the limitation above.
+- The owner to state what the excluded screenshot shows (project name and address).
+- Check the existing CSV for `clh_env` (no SQL).
+- Then decide whether to accept A3 with this limitation disclosed. **Do not re-run D1a to recreate the evidence:** that would be a new execution needing its own approval, and would not be the original evidence.
 
 ## 3. Checker v2 result
 
@@ -253,7 +297,7 @@ Notes on the D2 statements:
    - B1, B2, B4, B5 and B6 pass;
    - B3's only differences are the `implicit` annotation on two PUBLIC EXECUTE rows, whose effective privilege for PUBLIC, anon and authenticated is equivalent (sections 4 and 5);
    - the D1b evidence is independently verified.
-3. **Supply the pending A3 evidence:** the D1a screenshot and the local hash outputs.
+3. **D1a evidence (revision 2.3):** the local hash outputs are verified; the original D1a Development screenshot is unavailable. Resolve the open points in §2a (what the excluded screenshot shows; the `clh_env` check on the existing CSV), then decide on acceptance with the limitation disclosed. No re-run.
 4. **Keep the `service_role` gap (section 6) as a separate A4 design decision.** No grant and no D2 change without a separately reviewed proposal and explicit approval.
 
 ## 7a. A3 acceptance is not A4 readiness
@@ -261,10 +305,10 @@ Notes on the D2 statements:
 | | A3 acceptance | A4 readiness |
 |---|---|---|
 | **What it decides** | Whether D1a and D1b gave acceptable read-only evidence of the Development project's identity and current privilege state | Whether D2 (the Phase 2 migration, a write) may be considered for approval at all |
-| **Required** | This report; the pending D1a evidence and local hash outputs; the owner's explicit acceptance of the documented B3 observation | **All of the following:**<br>• A3 accepted;<br>• **N-4 closed:** N-4a confirmed 0 users (the conflict with "Total: 10 users (estimated)" resolved); N-4b decided; N-4d log coverage and caller limitation resolved or accepted;<br>• **N-5 closed:** the owner's own computer evidenced or accepted;<br>• **N-6 closed:** who holds the Development keys evidenced;<br>• the `service_role` design decision (section 6) made;<br>• N-1 to N-4 repeated immediately before D2 |
+| **Required** | This report; the D1a evidence limitation (§2a) resolved or accepted, with the local hash outputs verified; the owner's explicit acceptance of the documented B3 observation | **All of the following:**<br>• A3 accepted;<br>• **N-4 closed:** N-4a confirmed 0 users (the conflict with "Total: 10 users (estimated)" resolved); N-4b decided; N-4d log coverage and caller limitation resolved or accepted;<br>• **N-5 closed:** the owner's own computer evidenced or accepted;<br>• **N-6 closed:** who holds the Development keys evidenced;<br>• the `service_role` design decision (section 6) made;<br>• N-1 to N-4 repeated immediately before D2 |
 | **Authorises** | Nothing beyond recording A3 | Nothing by itself. A4 still needs a **separate explicit approval** |
 
-**Current position:** A3 is awaiting the owner's acceptance, and two evidence items are pending. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
+**Current position (revision 2.3):** A3 is **pending** the owner's explicit acceptance. The local hashes are verified; the original D1a Development screenshot is unavailable, and its open points are in §2a. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
 
 ## 8. Change control statement
 

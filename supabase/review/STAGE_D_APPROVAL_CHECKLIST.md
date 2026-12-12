@@ -2,6 +2,15 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 results report, revision 2.3).**
+> - **Local SHA-256 outputs** for D1a and D1b: **verified**. They match `c5094d72…4852` and `943d36cb…f800`.
+> - **D1a original Development execution screenshot: unavailable.** A screenshot showing a Production environment is **excluded** and not treated as Development evidence. D1a's pass and D1b's Development identity rest on your statement; this is recorded as an evidence limitation (report §2a).
+> - **Open points (report §2a):**
+>   1. What the excluded screenshot shows: the `Claude-learning-hub-dev` default-branch "PRODUCTION" badge, or the Production project `mxnwudtbfzytphxkcsvv`. The second would be reported and reviewed separately before A3 acceptance.
+>   2. An offline check of the existing CSV for `clh_env` rows (the Development marker schema), with no SQL.
+> - **No SQL re-run; no replacement evidence generated.** The B3 FAIL and the documented observation are retained. Checker v2, the reference TSV and the SQL are unchanged.
+> - **A3: PENDING your explicit acceptance. A4/D2: not authorised.**
+>
 > **Status note, 2026-12-12 (A3 results report, revision 2.2).**
 > - **Evidence attribution corrected (report §2 to §4):**
 >   - the owner supplied the D1b CSV (`cd4634df…ea14`, 486 data rows) and verified it;
