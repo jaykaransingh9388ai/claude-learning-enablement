@@ -194,7 +194,27 @@ All four sub-checks are recorded with evidence, **and**:
 - **Auth** logs with the same range: the total, and whether any sign-up, sign-in, token or password-reset event appears.
 - Optional: in API Gateway, search `rest/v1` and `signup` / `token`, and record "no results" if so.
 
-**Screenshot handling:** the screenshot shows part of your account name. It is not added to the repository (which is public); this written record stands in for it.
+### N-4d: assessment of the Auth log screenshot received (2026-12-12)
+
+**What the screenshot shows**
+- Logs → Auth collection.
+- Time filter: **"Last hour"**. The chart spans Dec 12, 2026, 08:45pm to 09:45pm.
+- 4 entries, all severity INFO, message `/ | request completed`:
+
+| Time (as displayed) | Matching API Gateway entry |
+|---|---|
+| 21:45:20 | GET `/auth/v1/admin/custom-providers` 21:45:20 |
+| 21:44:19 | GET `/auth/v1/admin/custom-providers` 21:44:18 |
+| 21:40:06 | GET `/auth/v1/admin/custom-providers` 21:40:06 |
+| 21:38:55 | GET `/auth/v1/admin/custom-providers` 21:38:55 |
+
+**Assessment**
+- The 4 Auth entries are the Auth server's own record of the 4 dashboard admin calls seen in API Gateway. The times match to the second, with one 1-second difference.
+- **No sign-up, sign-in, token, password-reset or user-created event** appears, and there is no warning or error severity.
+- So for the hour shown, the Auth log agrees with the API Gateway log: **only your own dashboard activity, no application or user authentication activity.**
+- **Still needed:** both collections with the range **Last 24 hours**, and the 9th API Gateway result. Changing the time filter is part of viewing; it changes no setting.
+
+**Screenshot handling:** the screenshots show part of your account name. It is not added to the repository (which is public); this written record stands in for it.
 
 ### N-4 sub-check records (to be filled from your evidence)
 
@@ -203,4 +223,4 @@ All four sub-checks are recorded with evidence, **and**:
 | N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
 | N-4b sign-up setting | | | | **Open** |
 | N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
-| N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all dashboard admin or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. **Not yet seen:** 24-hour range, the 9th entry, Auth logs | One API Gateway screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** |
+| N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all dashboard admin or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. Auth, filter "Last hour": 4 INFO entries "request completed", at the same times as the 4 dashboard `/auth/v1/admin/custom-providers` calls; no sign-up, sign-in or token event. **Not yet seen:** the 24-hour range (both collections) and the 9th API Gateway entry | One API Gateway screenshot received and one Auth screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** (last hour only) |
