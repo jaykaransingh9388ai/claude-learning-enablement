@@ -8,12 +8,20 @@
 #
 # Usage: scripts/tests/test-stage-d.sh            (one image; run once per image, see the runbook)
 #   PG_IMAGE=supabase/postgres:<version>          image (default: the helper's default)
-#   CLH_STAGE_D_OUT=<folder>                      where results, outputs, schema reports and ACL
-#                                                 inventories are kept (default: a temporary folder that
-#                                                 is printed and kept)
+#   CLH_STAGE_D_OUT=<folder>                      where results, outputs, schema reports and ACL inventories
+#                                                 are kept. It must be OUTSIDE the repository, so that the
+#                                                 results never make the source tree look changed (default:
+#                                                 <parent of the repository>/clh-stage-d-rehearsal/<run id>)
+# Before any container starts it: checks every tool it needs and that the Docker daemon answers; refuses
+# unless the git tree is clean (results count only for committed sources); builds every file once and
+# refuses unless each Stage D file equals the reviewed copy in supabase/stage-d/generated/ (line 1, which
+# names the source commit, excepted) and line 1 names the current commit without "+uncommitted".
+# Docker resources: only clh-sdtd-s<1-5>-<run id>-{db,auth,net}. Their names are written to
+# <results>/STACKS before each is created; the exit trap (also on Ctrl-C, SIGTERM, SIGHUP and every setup
+# failure) removes exactly those, then reports any of them that still exists.
 # Stacks, one after another (each removed before the next starts):
-#   S1  config (a) dxtm-defaults, build opt1=yes opt2=yes: pre-flight rejections (D-T2a-l), post-check
-#       rejections (D-T3a-i), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
+#   S1  config (a) dxtm-defaults, build opt1=yes opt2=yes: pre-flight rejections (D-T2a-m), post-check
+#       rejections (D-T3a-m), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
 #   S2  config (a), build opt1=yes opt2=no   } apply, tests, rollback, re-apply
 #   S3  config (a), build opt1=no  opt2=yes  }
 #   S4  config (a), build opt1=no  opt2=no   }
@@ -24,15 +32,40 @@ here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 stack="$here/local-supabase-stack.sh"; build="$root/scripts/build-dev-sql.sh"
 REF="efvgqmkjscwwmosathan"
 SD="$root/supabase/stage-d"
-command -v docker >/dev/null && command -v psql >/dev/null && command -v curl >/dev/null && command -v flock >/dev/null \
-  || { echo "needs docker, psql, curl and flock" >&2; exit 2; }
+missing=""
+for t in docker psql curl flock python3 git timeout diff cmp sha256sum awk sed grep mktemp tee; do command -v "$t" >/dev/null || missing="$missing $t"; done
+[[ -z "$missing" ]] || { echo "missing required tools:$missing" >&2; exit 2; }
+echo x | grep -qP 'x' 2>/dev/null || { echo "grep must support -P (GNU grep)" >&2; exit 2; }
+timeout 30 docker info >/dev/null 2>&1 || { echo "the Docker daemon does not answer (docker info)" >&2; exit 2; }
+[[ -z "$(git -C "$root" status --porcelain 2>/dev/null)" ]] || { echo "the git tree is not clean: commit or move changes first (results count only for committed sources)" >&2; exit 2; }
+HEAD12="$(git -C "$root" rev-parse --short=12 HEAD)" || { echo "not a git checkout" >&2; exit 2; }
+export PGCONNECT_TIMEOUT=10
 rand() { python3 -I -c 'import secrets, string, sys; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }
 RUN_ID="$$-$(rand 8 | tr 'A-Z' 'a-z')"
 CLH_LOCAL_DB_PASSWORD="$(rand 24)"; CLH_LOCAL_JWT_SECRET="$(rand 48)"; export CLH_LOCAL_DB_PASSWORD CLH_LOCAL_JWT_SECRET
-OUT="${CLH_STAGE_D_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/clh-stage-d.XXXXXXXX")}"; mkdir -p "$OUT"
-gen="$root/dev-run"; pass=0; fail=0; declare -a RESULTS; CUR=""
-cleanup() { [[ -n "$CUR" ]] && "$stack" down "$CUR" >/dev/null 2>&1; return 0; }
+[[ "$RUN_ID" =~ ^[0-9]+-[a-z0-9]{8}$ ]] || { echo "could not create a run id" >&2; exit 2; }
+OUT="${CLH_STAGE_D_OUT:-$(dirname "$root")/clh-stage-d-rehearsal/$RUN_ID}"
+mkdir -p "$OUT" || { echo "cannot create $OUT" >&2; exit 2; }
+OUT="$(cd "$OUT" && pwd -P)"; case "$OUT/" in "$(cd "$root" && pwd -P)/"*) echo "CLH_STAGE_D_OUT must be outside the repository ($OUT)" >&2; exit 2 ;; esac
+[[ -z "$(ls -A "$OUT")" ]] || { echo "results folder $OUT is not empty" >&2; exit 2; }
+echo "$RUN_ID" >"$OUT/RUN_ID"; : >"$OUT/STACKS"
+gen="$root/dev-run"; pass=0; fail=0; declare -a RESULTS; declare -a STACKS=(); declare -A BUILT=(); CUR=""; IMAGE="${PG_IMAGE:-default}"
+cleanup() { # remove exactly the stacks of this run, then report any of their resources still present
+  local n left=""
+  for n in "${STACKS[@]}"; do "$stack" down "$n" >/dev/null 2>&1; done
+  for n in "${STACKS[@]}"; do
+    docker container inspect "$n-db" >/dev/null 2>&1 && left="$left $n-db"
+    docker container inspect "$n-auth" >/dev/null 2>&1 && left="$left $n-auth"
+    docker network inspect "$n-net" >/dev/null 2>&1 && left="$left $n-net"
+  done
+  if [[ -n "$left" ]]; then echo "CLEANUP INCOMPLETE, still present:$left (see the runbook, section 6)" >&2
+  else echo "cleanup: no container or network of run $RUN_ID remains" >&2; fi
+  return 0
+}
 trap cleanup EXIT
+trap 'echo "interrupted" >&2; exit 130' INT
+trap 'echo "terminated" >&2; exit 143' TERM
+trap 'echo "hang-up" >&2; exit 129' HUP
 die() { echo "SETUP FAILED: $*" >&2; exit 1; }
 ok()  { RESULTS+=("$1 | PASS | $2"); pass=$((pass+1)); echo "PASS  $1  $2"; }
 bad() { RESULTS+=("$1 | FAIL | $2"); fail=$((fail+1)); echo "FAIL  $1  $2"; }
@@ -42,8 +75,7 @@ genf() { # genf <action> [opt1 opt2] -> path of a private copy
   local a="$1" name f dst
   if [[ $# -eq 3 ]]; then name="$a-opt1$2-opt2$3"; else name="$a"; fi
   f="$gen/$name-$REF.sql"; dst="$OUT/files/$name.sql"; mkdir -p "$gen" "$OUT/files"
-  [[ -e "$dst" ]] && { echo "$dst"; return 0; }
-  ( flock -w 120 9 || exit 5; [[ -e "$f" ]] && exit 6
+    ( flock -w 120 9 || exit 5; [[ -e "$f" ]] && exit 6
     if [[ $# -eq 3 ]]; then "$build" "$a" "$REF" "--opt1=$2" "--opt2=$3" >/dev/null || exit 7
     else "$build" "$a" "$REF" >/dev/null || exit 7; fi
     cp "$f" "$dst" && rm -f -- "$f" ) 9>"$gen/.test-lock" || die "build $name (lock held, file already in dev-run/, or builder failed)"
@@ -85,12 +117,17 @@ expect_stop() { # expect_stop <case> <desc> <file> <required text>...  (must fai
 
 fresh() { # fresh <tag> <a|b>: new stack, Stage B marker, default-privilege config, Stage C file
   [[ -n "$CUR" ]] && { "$stack" down "$CUR" >/dev/null 2>&1; CUR=""; }
+  local t0
   read -r PDB PAUTH <<<"$(python3 -I -c 'import socket; s=[socket.socket() for _ in range(2)]; [x.bind(("127.0.0.1",0)) for x in s]; print(*[x.getsockname()[1] for x in s])')"
   CUR="clh-sdtd-$1-$RUN_ID"; URL="postgresql://postgres:$CLH_LOCAL_DB_PASSWORD@127.0.0.1:$PDB/postgres"; AUTH="http://127.0.0.1:$PAUTH"
-  "$stack" up "$CUR" "$PDB" "$PAUTH" >/dev/null || die "stack $CUR"
+  STACKS+=("$CUR"); echo "$CUR" >>"$OUT/STACKS"   # recorded BEFORE creation, so cleanup always knows it
+  timeout 300 "$stack" up "$CUR" "$PDB" "$PAUTH" >/dev/null || die "stack $CUR did not start within 300 s"
   IMAGE="$(docker inspect -f '{{.Config.Image}}' "$CUR-db")"
-  until [[ "$(q "select to_regclass('auth.users') is not null" 2>/dev/null)" == t ]]; do sleep 1; done
-  psql "$URL" -X -q -v ON_ERROR_STOP=1 -f "$(genf mark)" >/dev/null 2>&1 || die "Stage B marker on $CUR"
+  t0=$SECONDS
+  until [[ "$(q "select to_regclass('auth.users') is not null" 2>/dev/null)" == t ]]; do
+    (( SECONDS - t0 > 180 )) && die "database of $CUR not ready (auth.users) within 180 s"; sleep 1
+  done
+  psql "$URL" -X -q -v ON_ERROR_STOP=1 -f "${BUILT[mark]}" >/dev/null 2>&1 || die "Stage B marker on $CUR"
   if [[ "$2" == a ]]; then # dxtm-defaults, as observed on development at C1 (row 18)
     q "alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
        alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
@@ -98,7 +135,7 @@ fresh() { # fresh <tag> <a|b>: new stack, Stage B marker, default-privilege conf
        alter default privileges for role postgres in schema public grant truncate, references, trigger, maintain on tables to anon, authenticated" \
       || die "dxtm-defaults on $CUR"
   fi
-  one "$(genf initial-schema)" "$OUT/$1-c2.out" || die "Stage C file on $CUR: $(grep -m1 ERROR "$OUT/$1-c2.out")"
+  one "${BUILT[initial-schema]}" "$OUT/$1-c2.out" || die "Stage C file on $CUR: $(grep -m1 ERROR "$OUT/$1-c2.out")"
   grep -q "TABLE PRIVILEGES RESTRICTED" "$OUT/$1-c2.out" || die "Stage C restriction notice missing on $CUR"
 }
 sql_check() { # sql_check <case> <desc> <sql returning t/f>
@@ -146,6 +183,7 @@ D-T2h2|q "create or replace function public.set_updated_at() returns trigger lan
 D-T2i1|sar "insert into auth.users (id, aud, role, email) values ('00000000-0000-4000-8000-0000000d2101', 'authenticated', 'authenticated', 'd-t2i@example.invalid')"|sar "delete from auth.users where id = '00000000-0000-4000-8000-0000000d2101'"|P9 auth.users rows
 D-T2i2|q "insert into public.courses (slug, title) values ('d-t2i2', 'x')"|q "delete from public.courses where slug = 'd-t2i2'"|P9 public.courses rows
 D-T2l|q "grant truncate on public.courses to anon; insert into public.courses (slug, title) values ('d-t2l', 'x')"|q "revoke truncate on public.courses from anon; delete from public.courses where slug = 'd-t2l'"|P3 table privileges
+D-T2m|sa "alter table public.courses owner to supabase_admin"|sa "alter table public.courses owner to postgres"|P1b owners
 EOF
   # D-T2h2 changes the body text (the fingerprint), then restores the exact original definition.
   # (Its "undo" is the restore below; the loop's state comparison already ran, so re-check.)
@@ -173,19 +211,23 @@ D-T3f|alter function public.start_lesson(uuid) reset search_path|Q6 search_path 
 D-T3g|create policy d_t3g on public.quizzes for select using (true)|Q7 policies
 D-T3h|alter default privileges for role postgres in schema public grant select on tables to anon|Q10 default privileges
 D-T3i|grant create on schema public to authenticated|Q9 CREATE on schema public
+D-T3j|grant insert on public.admin_allowlist to service_role|Q11a service_role direct privileges
+D-T3k|revoke select on public.admin_role_events from service_role|Q11a service_role direct privileges
+D-T3l|grant execute on function public.revoke_admin(uuid, text) to service_role|Q11b service_role effective privileges
+D-T3m|create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m|Q1b owners
 EOF
   # D-T1e: a failure injected right after Phase 2 (before part 20).
   variant_insert "$F" "$SD/20_restrict_future_object_defaults.sql" "do \$\$ begin raise exception 'D-T1e injected failure'; end \$\$;" "$OUT/files/D-T1e.sql" || die "variant D-T1e"
   expect_stop D-T1e "failure after Phase 2 rolls everything back" "$OUT/files/D-T1e.sql" "D-T1e injected failure"
   state D-T1e-after; same rej-base D-T1e-after && precheck_c D-T1e-pc && ok D-T1e-x "no Phase 2 object left; exact Stage C state" || bad D-T1e-x "database changed"
   # D-T16a: the Stage D rollback on a Stage C database.
-  expect_stop D-T16a "rollback refuses on a Stage C database" "$(genf stage-d-rollback yes yes)" "STOP (Stage D state check)"
+  expect_stop D-T16a "rollback refuses on a Stage C database" "${BUILT[stage-d-rollback-opt1yes-opt2yes]}" "STOP (Stage D state check)"
 }
 
 # --- one option combination on config (a) -------------------------------------------------------
 combo() { # combo <tag> <opt1> <opt2> <with-rejections:0|1>
   local tag="$1" o1="$2" o2="$3" F RB
-  F="$(genf stage-d "$o1" "$o2")"; RB="$(genf stage-d-rollback "$o1" "$o2")"
+  F="${BUILT[stage-d-opt1$o1-opt2$o2]}"; RB="${BUILT[stage-d-rollback-opt1$o1-opt2$o2]}"
   echo "== $tag: dxtm-defaults, opt1=$o1 opt2=$o2 (image $IMAGE)"
   state "$tag-c3"; local g_before; g_before="$(global_fn_default)"
   [[ "$4" == 1 ]] && rejections "$F"
@@ -208,7 +250,7 @@ combo() { # combo <tag> <opt1> <opt2> <with-rejections:0|1>
   # L3: tests.
   expect_success "$tag-D-T4-13" "Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)" "$root/supabase/tests/stage_d_role_tests.sql" \
     "ALL STAGE D ROLE TESTS PASSED" "D-OPT-1 detected in the catalog: $o1"
-  expect_success "$tag-D-T14" "Phase 2 security suite (97 checks) after Stage D" "$(genf tests)" "ALL PHASE 2 SECURITY TESTS PASSED"
+  expect_success "$tag-D-T14" "Phase 2 security suite (97 checks) after Stage D" "${BUILT[tests]}" "ALL PHASE 2 SECURITY TESTS PASSED"
   opt1_extension_probe "$tag" "$o1"
   auth_tests "$tag"
   sql_check "$tag-empty" "no account or row left by the tests" "select (select count(*) from auth.users) = 0 and (select count(*) from public.profiles) = 0 and (select count(*) from public.user_roles) = 0"
@@ -269,9 +311,9 @@ opt1_extension_probe() { # Item 4: D-OPT-1 reach beyond public, observed (rolled
 
 auth_tests() { # D-T8, D-T8a, D-T9 through the real local Auth server; users removed afterwards
   local tag="$1" e1="d-t8-$RUN_ID@example.invalid" e2="d-t8a-$RUN_ID@example.invalid" u1 u2 upd
-  curl -sf -X POST "$AUTH/signup" -H 'Content-Type: application/json' \
+  curl -sf --max-time 30 -X POST "$AUTH/signup" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$e1\",\"password\":\"$(rand 24)\",\"data\":{\"display_name\":\"Learner D\"}}" >"$OUT/$tag-signup1.json" || { bad "$tag-D-T8" "sign-up failed"; return; }
-  curl -sf -X POST "$AUTH/signup" -H 'Content-Type: application/json' \
+  curl -sf --max-time 30 -X POST "$AUTH/signup" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$e2\",\"password\":\"$(rand 24)\",\"data\":{\"full_name\":\"Old App Name\"}}" >"$OUT/$tag-signup2.json" || { bad "$tag-D-T8a" "sign-up failed"; return; }
   u1="$(q "select id from auth.users where email = '$e1'")"; u2="$(q "select id from auth.users where email = '$e2'")"
   sql_check "$tag-D-T8" "sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)" \
@@ -312,8 +354,8 @@ EOF
   same "$tag-before-rr" "$tag-after-rr" && precheck_d "$tag-rr-pd" && ok "$tag-D-T16-x" "after the 15 refusals the database is exactly the Stage D state" || bad "$tag-D-T16-x" "state changed"
   # D-T15a: rollback built with the other D-OPT-2 answer (always refused), and with opt1=yes when opt1=no was applied.
   local w2; [[ $o2 == yes ]] && w2=no || w2=yes
-  expect_stop "$tag-D-T15a2" "rollback built with opt2=$w2 refused" "$(genf stage-d-rollback "$o1" "$w2")" "D-OPT-2"
-  if [[ $o1 == no ]]; then expect_stop "$tag-D-T15a1" "rollback built with opt1=yes refused" "$(genf stage-d-rollback yes "$o2")" "STOP (D-OPT-1 check)"
+  expect_stop "$tag-D-T15a2" "rollback built with opt2=$w2 refused" "${BUILT[stage-d-rollback-opt1$o1-opt2$w2]}" "D-OPT-2"
+  if [[ $o1 == no ]]; then expect_stop "$tag-D-T15a1" "rollback built with opt1=yes refused" "${BUILT[stage-d-rollback-opt1yes-opt2$o2]}" "STOP (D-OPT-1 check)"
   else ok "$tag-D-T15a1" "not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)"; fi
   # D-T17a: failure injected after the drops (before the Stage C restriction).
   variant_insert "$RB" "$root/supabase/dev/02_restrict_initial_schema_privileges.sql" "do \$\$ begin raise exception 'D-T17a injected failure'; end \$\$;" "$OUT/files/$tag-D-T17a.sql" || die "variant D-T17a"
@@ -321,8 +363,21 @@ EOF
   state "$tag-after-17a"; same "$tag-before-rr" "$tag-after-17a" && precheck_d "$tag-17a-pd" && ok "$tag-D-T17a-x" "Stage D state intact (nothing dropped)" || bad "$tag-D-T17a-x" "state changed"
 }
 
-# ---- run -------------------------------------------------------------------------------------------
-echo "Results folder: $OUT"
+# ---- L0: build every file once, before any container starts ----------------------------------------
+echo "Run $RUN_ID; results folder: $OUT"
+BUILT[mark]="$(genf mark)" || die "build mark"
+BUILT[initial-schema]="$(genf initial-schema)" || die "build initial-schema"
+BUILT[tests]="$(genf tests)" || die "build tests"
+for a in stage-d stage-d-rollback; do for o1 in yes no; do for o2 in yes no; do
+  n="$a-opt1$o1-opt2$o2"
+  BUILT[$n]="$(genf "$a" "$o1" "$o2")" || die "build $n"
+  # The file under test must be the reviewed one: identical to supabase/stage-d/generated/ except line 1,
+  # and line 1 must name the current, clean commit.
+  cmp -s <(tail -n +2 "${BUILT[$n]}") <(tail -n +2 "$SD/generated/$n-$REF.sql") \
+    || die "$n differs from the reviewed copy in supabase/stage-d/generated/ (beyond line 1)"
+  head -n 1 "${BUILT[$n]}" | grep -qF "(sources: commit $HEAD12)." || die "$n line 1 does not name commit $HEAD12 (clean)"
+done; done; done
+ok L0 "all 11 files built from clean commit $HEAD12; the 8 Stage D files equal the reviewed copies (line 1 excepted)"
 fresh s1 a; combo S1 yes yes 1
 fresh s2 a; combo S2 yes no 0
 fresh s3 a; combo S3 no yes 0
@@ -331,9 +386,9 @@ fresh s4 a; combo S4 no no 0
 echo "== S5: supabase-defaults (configuration b)"
 fresh s5 b
 state S5-c3
-expect_stop S5-D-T2 "pre-flight refuses Supabase's full default privileges" "$(genf stage-d yes yes)" "STOP (Stage C state check)" "P8 default privileges in public"
+expect_stop S5-D-T2 "pre-flight refuses Supabase's full default privileges" "${BUILT[stage-d-opt1yes-opt2yes]}" "STOP (Stage C state check)" "P8 default privileges in public"
 state S5-c3b; same S5-c3 S5-c3b && ok S5-D-T2-x "nothing changed" || bad S5-D-T2-x "database changed"
-variant_remove "$(genf stage-d yes yes)" "$SD/10_preflight_stage_c_state.sql" "$OUT/files/D-T18.sql" || die "variant D-T18"
+variant_remove "${BUILT[stage-d-opt1yes-opt2yes]}" "$SD/10_preflight_stage_c_state.sql" "$OUT/files/D-T18.sql" || die "variant D-T18"
 expect_success S5-D-T18 "test-only build without the pre-flight: Phase 2 + defaults + post-check pass from configuration (b)" "$OUT/files/D-T18.sql" "STAGE D STATE CONFIRMED" "D-OPT-1 CONFIRMED" "D-OPT-2 CONFIRMED"
 expect_success S5-D-T4-13 "Stage D role tests from configuration (b)" "$root/supabase/tests/stage_d_role_tests.sql" "ALL STAGE D ROLE TESTS PASSED"
 "$stack" down "$CUR" >/dev/null 2>&1; CUR=""

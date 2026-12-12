@@ -3,6 +3,8 @@
 --   * in the Stage D migration, as the final check before COMMIT;
 --   * in the Stage D rollback, as a pre-flight (the rollback runs only on exactly this state).
 -- Any difference raises an exception and the whole transaction is rolled back.
+-- Scope (v3): privileges are exact for PUBLIC, anon and authenticated; service_role is checked only on the
+-- objects Phase 2 hardens for it (Q11); ownership is checked for every relation and function in public.
 do $$
 declare
   v_list text;
@@ -66,6 +68,12 @@ begin
   select string_agg(relname, ', ' order by relname) into v_list
   from pg_class where relnamespace = 'public'::regnamespace and relkind = 'S';
   if v_list is distinct from 'admin_role_events_id_seq' then v_problems := v_problems || ('Q1 sequences: ' || coalesce(v_list, 'none')); end if;
+
+  -- Q1b. Every relation in public (14 tables, 1 sequence) is owned by postgres.
+  select string_agg(relname || ' owner=' || relowner::regrole::text, ', ' order by relname) into v_list
+  from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+    and relowner <> 'postgres'::regrole;
+  if v_list is not null then v_problems := v_problems || ('Q1b owners: ' || v_list); end if;
 
   -- Q2. Table privileges (exact; any extra privilege, e.g. TRUNCATE or MAINTAIN, is a failure).
   select coalesce(array_agg(e order by e), '{}') into v_actual from (
@@ -158,10 +166,41 @@ begin
       and x.grantee <> 0 and x.grantee::regrole::text in ('anon', 'authenticated')) s;
   if v_list is not null then v_problems := v_problems || ('Q10 default privileges in public: ' || v_list); end if;
 
+  -- Q11. service_role on the objects Phase 2 hardens for it (sections 1 and 9). Checked twice:
+  --      (a) its direct ACL entries are exactly these (SELECT on the two admin tables, nothing else);
+  --      (b) its EFFECTIVE privileges (has_*_privilege, which includes role membership) agree.
+  --      service_role is NOT checked on any other object (see STAGE_D_ACL_COVERAGE.md).
+  select coalesce(array_agg(e order by e), '{}') into v_actual from (
+    select c.relname || ' ' || x.privilege_type as e
+    from pg_class c cross join lateral aclexplode(coalesce(c.relacl, acldefault(case when c.relkind = 'S' then 's' else 'r' end::"char", c.relowner))) x
+    where c.oid in ('public.admin_allowlist'::regclass, 'public.admin_role_events'::regclass, 'public.admin_role_events_id_seq'::regclass)
+      and x.grantee = 'service_role'::regrole
+    union all
+    select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || x.privilege_type
+    from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
+    where p.oid in ('public.bootstrap_admin(uuid)'::regprocedure, 'public.revoke_admin(uuid, text)'::regprocedure)
+      and x.grantee = 'service_role'::regrole) s;
+  if v_actual is distinct from array['admin_allowlist SELECT', 'admin_role_events SELECT'] then
+    v_problems := v_problems || ('Q11a service_role direct privileges on admin objects: ' || array_to_string(v_actual, '; '));
+  end if;
+  if not has_table_privilege('service_role', 'public.admin_allowlist', 'SELECT')
+     or not has_table_privilege('service_role', 'public.admin_role_events', 'SELECT')
+     or has_table_privilege('service_role', 'public.admin_allowlist', 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+     or has_table_privilege('service_role', 'public.admin_role_events', 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+     or has_sequence_privilege('service_role', 'public.admin_role_events_id_seq', 'USAGE,SELECT,UPDATE')
+     or has_function_privilege('service_role', 'public.bootstrap_admin(uuid)', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.revoke_admin(uuid, text)', 'EXECUTE') then
+    v_problems := v_problems || 'Q11b service_role effective privileges on admin objects are not SELECT-only / none'::text;
+  end if;
+
   if cardinality(v_problems) > 0 then
     raise exception 'STOP (Stage D state check): the result is not the expected Stage D state: %. Nothing was committed.',
       array_to_string(v_problems, ' | ');
   end if;
-  raise notice 'STAGE D STATE CONFIRMED: 14 tables + 1 sequence, 41 table grants, 4 column grants, no sequence grants, 13 function grants, 22 functions (17 definer), 22 policies, RLS on, 2 auth triggers, no CREATE on public, future-object defaults restricted.';
+  raise notice 'STAGE D STATE CONFIRMED: 14 tables + 1 sequence, all owned by postgres; 22 functions (17 definer, search_path pinned); '
+    'exact privileges for PUBLIC, anon and authenticated: 41 table grants, 4 column grants, no sequence grants, 13 function grants, '
+    'no CREATE on public, future-object defaults of postgres restricted; service_role on admin objects: SELECT on the 2 admin tables only, '
+    'nothing on their sequence, no EXECUTE on bootstrap_admin/revoke_admin (service_role not checked elsewhere; other roles not checked); '
+    '22 policies, RLS on, 2 auth triggers.';
 end;
 $$;

@@ -1,6 +1,9 @@
 # Stage D local rehearsal (L1–L4): exact instructions
 
-> **Version 1, 2026-12-12. Instructions only. Nothing here has been run.**
+> **Version 3, 2026-12-12 (supersedes v2.1). Instructions only. Nothing here has been run.**
+> v3 changes: `set -o pipefail` on every run command; results outside the repository; cleanup by the
+> exact names of the current run only; all tools checked at start; timeouts on every wait; section 5a
+> explains cleanup after failures and interruptions.
 > - **Start only after you approve the local rehearsal separately.**
 > - **Local only:** throwaway Docker containers on one machine, bound to 127.0.0.1. No Supabase
 >   project (Development or Production) is contacted. No Netlify, no administrator bootstrap on any
@@ -26,7 +29,7 @@
 
 | Stack | Configuration | Build | Extra |
 |---|---|---|---|
-| S1 | (a) dxtm | opt1=yes, opt2=yes | Pre-flight rejections D-T2a–l, post-check rejections D-T3a–i, D-T1e, D-T16a, D-T2j |
+| S1 | (a) dxtm | opt1=yes, opt2=yes | Pre-flight rejections D-T2a–m, post-check rejections D-T3a–m, D-T1e, D-T16a, D-T2j |
 | S2 | (a) dxtm | opt1=yes, opt2=no | — |
 | S3 | (a) dxtm | opt1=no, opt2=yes | — |
 | S4 | (a) dxtm | opt1=no, opt2=no | — |
@@ -56,15 +59,32 @@ in a rolled-back transaction.
 |---|---|---|
 | P1 | Your approval of the local rehearsal | — |
 | P2 | A machine with Docker running (this cloud container or your own computer). No Supabase CLI is needed | `docker info` succeeds |
-| P3 | Images: `supabase/postgres:17.12.0.002`, `supabase/postgres:17.12.0.006`, `supabase/gotrue:v2.199.0` (the same images as the Stage C rehearsal) | `docker pull` each (commands below) |
-| P4 | Client tools: `psql` (17), `python3`, `curl`, `flock`, `git` | `psql --version` etc. |
-| P5 | The reviewed commit checked out, with a clean tree | `git status --porcelain` prints nothing |
-| P6 | `dev-run/` holds **no** `stage-d-*`, `mark-*`, `initial-schema-*` or `tests-*` file for `efvgqmkjscwwmosathan`. The harness builds into `dev-run/` under a lock and refuses if a file of the same name exists. Move old files aside; do not delete them | `ls dev-run/` |
+| P3 | Images: `supabase/postgres:17.12.0.002`, `supabase/postgres:17.12.0.006`, `supabase/gotrue:v2.199.0` (the same images as the Stage C rehearsal). Pull them **before** the run: the harness allows a stack 300 s to start | `docker pull` each (commands below) |
+| P4 | Tools (the harness checks all of them at start and stops with `missing required tools: …` if any is absent): `docker`, `psql` (17), `curl`, `flock`, `python3`, `git`, `timeout`, `diff`, `cmp`, `sha256sum`, `awk`, `sed`, GNU `grep` (with `-P`), `mktemp`, `tee` | `command -v <tool>` |
+| P5 | The reviewed commit checked out, with a clean tree. The harness refuses to start otherwise | `git status --porcelain` prints nothing |
+| P6 | `dev-run/` holds **no** `stage-d-*`, `mark-*`, `initial-schema-*` or `tests-*` file for `efvgqmkjscwwmosathan`. The harness builds into `dev-run/` under a lock and refuses if a file of the same name exists. Move old files aside; do not delete them. (`dev-run/` is git-ignored, so it never affects the clean-tree check) | `ls dev-run/` |
 | P7 | About 4 GB free disk and 15–30 minutes per image | `df -h` |
 
 No password, API key or Supabase credential is needed or used. The harness creates a random
 throwaway database password and JWT secret for each run. They exist only in that run's environment
 and in the containers, which are removed at the end.
+
+**Where results go.** Results, logs and inventories are written **outside the repository**, in
+`../clh-stage-d-rehearsal/` (next to the checkout). So a run never makes the source tree look
+changed, and a second run on the same checkout still passes the clean-tree check. The harness refuses
+a results folder inside the repository or one that is not empty.
+
+**What the harness checks before any container starts (L0):**
+- every tool in P4, and that `docker info` answers within 30 s;
+- a clean git tree;
+- it builds all 11 files once (marker, Stage C file, Phase 2 test suite, 8 Stage D files);
+- each of the 8 Stage D files must equal the reviewed copy in `supabase/stage-d/generated/`, line 1
+  excepted (line 1 names the source commit), and line 1 must name the current commit without
+  `+uncommitted`. Otherwise it stops with `SETUP FAILED`.
+
+**Timeouts:** a stack must start within 300 s and its database must be ready within 180 s; each
+psql connection attempt gives up after 10 s; each Auth request after 30 s; `docker info` after 30 s.
+On any of these the run stops with `SETUP FAILED` and cleans up.
 
 ## 3. Commands
 
@@ -86,42 +106,56 @@ mkdir -p ../clh-dev-run-moved && find dev-run -maxdepth 1 -type f -name '*-efvgq
 docker pull supabase/postgres:17.12.0.002 && docker pull supabase/postgres:17.12.0.006 && docker pull supabase/gotrue:v2.199.0
 ```
 
-Image 1:
+```bash
+mkdir -p ../clh-stage-d-rehearsal
+```
+
+Image 1. The parentheses run the command in a sub-shell with `pipefail`, so a failed harness is not
+hidden by `tee`; the last line prints the harness's own exit code:
 
 ```bash
-mkdir -p supabase/stage-d/rehearsal && PG_IMAGE=supabase/postgres:17.12.0.002 CLH_STAGE_D_OUT="$PWD/supabase/stage-d/rehearsal/17.12.0.002" scripts/tests/test-stage-d.sh 2>&1 | tee supabase/stage-d/rehearsal/17.12.0.002.log
+( set -o pipefail; PG_IMAGE=supabase/postgres:17.12.0.002 CLH_STAGE_D_OUT="$PWD/../clh-stage-d-rehearsal/17.12.0.002" scripts/tests/test-stage-d.sh 2>&1 | tee ../clh-stage-d-rehearsal/17.12.0.002.log ); echo "exit code: $?"
 ```
 
 Image 2:
 
 ```bash
-PG_IMAGE=supabase/postgres:17.12.0.006 CLH_STAGE_D_OUT="$PWD/supabase/stage-d/rehearsal/17.12.0.006" scripts/tests/test-stage-d.sh 2>&1 | tee supabase/stage-d/rehearsal/17.12.0.006.log
+( set -o pipefail; PG_IMAGE=supabase/postgres:17.12.0.006 CLH_STAGE_D_OUT="$PWD/../clh-stage-d-rehearsal/17.12.0.006" scripts/tests/test-stage-d.sh 2>&1 | tee ../clh-stage-d-rehearsal/17.12.0.006.log ); echo "exit code: $?"
+```
+
+Confirm the source tree is still clean after each run:
+
+```bash
+git status --porcelain
 ```
 
 ## 4. Expected results
 
 **For each image:**
-- The last lines are `RESULT: <n> passed, 0 failed` and the results folder path. Exit code 0.
+- `exit code: 0`. Before it: `RESULT: <n> passed, 0 failed`, the results folder path, and
+  `cleanup: no container or network of run <run id> remains`.
+- `git status --porcelain` still prints nothing.
 - `RESULTS.txt` in the results folder lists every case as `<id> | PASS | <description>`. It starts
   with the image, run id and source commit, which must have no `+uncommitted`.
-- The case IDs must include, for each of S1–S4:
+- The case IDs must include L0, and, for each of S1–S4:
   - D-T1, the option checks D-T1a/b and D-T1c/d;
   - D-T12e, D-T4-13, D-T14, D-T12f, D-T12g, D-T8, D-T8a, D-T9;
   - D-T16 × 15, D-T16-x, D-T15a1, D-T15a2, D-T17a, D-T17a-x;
   - D-T15, D-T15b, D-T17, D-T17b, D-T17c, D-T17d.
 - S1 additionally:
   - D-T2a, D-T2b, D-T2c, D-T2d, D-T2e, D-T2f1, D-T2f2, D-T2g1, D-T2g2, D-T2h1, D-T2h2, D-T2i1,
-    D-T2i2, D-T2l, D-T2l-b, D-T2h2-x, D-T2k;
-  - D-T3a to D-T3i;
+    D-T2i2, D-T2l, D-T2l-b, D-T2m, D-T2h2-x, D-T2k;
+  - D-T3a to D-T3m;
   - D-T1e, D-T1e-x, D-T16a, D-T2j.
 - S5: D-T2, D-T2-x, D-T18, D-T4-13.
-- **Any line with `FAIL` means the rehearsal did not pass.** Do not proceed to any hosted step.
+- **Any line with `FAIL`, any `SETUP FAILED`, any `CLEANUP INCOMPLETE`, or an exit code other than 0
+  means the rehearsal did not pass.** Do not proceed to any hosted step.
 
 **Key outputs to read** (each `<case>.out` file in the results folder is the full psql output):
 
 | Case | Must show |
 |---|---|
-| D-T1 | `GUARD PASSED`, `STAGE C STATE CONFIRMED: … future-object defaults: dxtm-defaults`, the Phase 2 notices, `STAGE D STATE CONFIRMED`, and only the notices of that build's options |
+| D-T1 | `GUARD PASSED`; `STAGE C STATE CONFIRMED: 8 tables and 3 functions, all owned by postgres … exact privileges for PUBLIC, anon and authenticated (other roles not checked) … future-object defaults: dxtm-defaults`; the Phase 2 notices; `STAGE D STATE CONFIRMED: 14 tables + 1 sequence, all owned by postgres … service_role on admin objects: SELECT on the 2 admin tables only …`; and only the notices of that build's options |
 | D-T2* | `STOP (Stage C state check): …` naming the prepared problem |
 | D-T3* | `STOP (Stage D state check): …` naming the inserted excess |
 | D-T15 | `ROLLBACK DATA CHECK PASSED`, `Rollback self-check passed`, `TABLE PRIVILEGES RESTRICTED`, `STAGE C STATE CONFIRMED … future-object defaults: restricted`, `FUTURE-OBJECT DEFAULTS PRESERVED` |
@@ -133,37 +167,55 @@ PG_IMAGE=supabase/postgres:17.12.0.006 CLH_STAGE_D_OUT="$PWD/supabase/stage-d/re
 
 ## 5. If something goes wrong
 
-- **`SETUP FAILED: …`:** the harness stops at once and removes the current stack. Report the
-  message. Nothing outside the containers was changed.
+- **`SETUP FAILED: …`:** the harness stops at once and cleans up (5a). Report the message. Nothing
+  outside the containers and the results folder was changed.
 - **A `FAIL` line:** the run continues, so every result is visible. Report the whole `RESULTS.txt`.
   Decide whether the cause is the harness or the Stage D SQL before changing anything; any change
   needs a new review.
-- **Interrupted run (Ctrl-C, closed terminal):** run the cleanup below.
+- **Interrupted run (Ctrl-C, closed terminal, `kill`):** the harness cleans up (5a). Then run the
+  check in section 6.
 
-## 6. Cleanup
+### 5a. How cleanup works
 
-The harness removes each stack when it finishes or fails (`trap … EXIT`). To confirm, or after an
-interrupted run, run:
+- Each run has a run id (shown at the start and saved in `<results>/RUN_ID`). It creates only these
+  Docker resources: `clh-sdtd-s<1-5>-<run id>-db`, `…-auth` (containers) and `…-net` (network).
+- A stack's name is written to `<results>/STACKS` and to the harness's memory **before** the stack
+  is created. So cleanup knows a stack even if its start fails halfway.
+- On every exit (normal end, `SETUP FAILED`, Ctrl-C, SIGTERM, SIGHUP) the exit trap removes exactly
+  the stacks of this run, then checks each of their containers and networks by exact name. It prints
+  `cleanup: no container or network of run <run id> remains`, or `CLEANUP INCOMPLETE, still present:
+  <names>`.
+- Nothing else is touched: no filter by prefix, no other run's resources, no images. The anonymous
+  volumes of those two containers are removed with them (`docker rm -f -v`, v3 change to the stack
+  helper); no named volume is ever created.
+- It cannot run after `kill -9` or a power loss. Then use section 6 with the run id.
+- **Not yet proven by execution:** this behaviour is verified by reading the code (and `bash -n`,
+  shellcheck) only. The first approved run should include one deliberate Ctrl-C test if you want it
+  proven (see the change log).
+
+## 6. Cleanup check (exact names only)
+
+After each run, or after an interrupted one, check the resources of **that run only**. Replace the
+folder with the run's results folder:
 
 ```bash
-docker ps -a --filter name=clh-sdtd --format '{{.Names}}'
+OUTDIR=../clh-stage-d-rehearsal/17.12.0.002; RUN_ID="$(cat "$OUTDIR/RUN_ID")"; for t in s1 s2 s3 s4 s5; do for r in db auth; do docker container inspect "clh-sdtd-$t-$RUN_ID-$r" >/dev/null 2>&1 && echo "still present: clh-sdtd-$t-$RUN_ID-$r"; done; docker network inspect "clh-sdtd-$t-$RUN_ID-net" >/dev/null 2>&1 && echo "still present: clh-sdtd-$t-$RUN_ID-net"; done; echo "check done for run $RUN_ID"
 ```
+
+It must print only `check done for run <run id>`. If it lists names, remove exactly the stacks of
+that run with the stack helper (it removes only `<name>-db`, `<name>-auth` and `<name>-net`):
 
 ```bash
-docker network ls --filter name=clh-sdtd --format '{{.Name}}'
+OUTDIR=../clh-stage-d-rehearsal/17.12.0.002; while read -r n; do [[ "$n" =~ ^clh-sdtd-s[1-5]-[0-9]+-[a-z0-9]{8}$ ]] && scripts/tests/local-supabase-stack.sh down "$n"; done <"$OUTDIR/STACKS"
 ```
 
-Both must print nothing. If they print names, remove only those:
-
-```bash
-for n in $(docker ps -a --filter name=clh-sdtd --format '{{.Names}}'); do docker rm -f "$n"; done; for n in $(docker network ls --filter name=clh-sdtd --format '{{.Name}}'); do docker network rm "$n"; done
-```
+Then run the check again.
 
 - `dev-run/` is left as it was (the harness removes what it builds). The file `dev-run/.test-lock`
   is an empty lock file and may stay.
 - The moved files are in `../clh-dev-run-moved/`. Move them back if you need them.
-- The results folders under `supabase/stage-d/rehearsal/` are the evidence. They contain no
-  password. Commit them only after review.
+- The results folders under `../clh-stage-d-rehearsal/` are the evidence. They contain no password.
+  Copy them into the repository (a new, clearly named folder) only after review.
 
 ## 7. The same core path by hand (for transparency; the harness does exactly this)
 

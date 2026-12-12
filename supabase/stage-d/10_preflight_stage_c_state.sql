@@ -4,6 +4,8 @@
 --     this state, with the future-object defaults left restricted).
 -- It normalises nothing: any difference raises an exception and the whole transaction is rolled back.
 -- Only the future-object defaults (P8) may be in one of two named, exact states (see P8).
+-- Scope (v3): privileges are exact for PUBLIC, anon and authenticated only; ownership (postgres) is checked
+-- for every relation and function in public. Other roles' privileges are not checked.
 do $$
 declare
   v_list text;
@@ -49,6 +51,12 @@ begin
   if v_list is distinct from 'certificates:r, courses:r, lesson_progress:r, lessons:r, modules:r, profiles:r, quiz_attempts:r, user_roles:r' then
     v_problems := v_problems || ('P1 relations: ' || coalesce(v_list, 'none'));
   end if;
+
+  -- P1b. Every relation in public is owned by postgres (the SQL Editor role that ran Stage C).
+  select string_agg(relname || ' owner=' || relowner::regrole::text, ', ' order by relname) into v_list
+  from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+    and relowner <> 'postgres'::regrole;
+  if v_list is not null then v_problems := v_problems || ('P1b owners: ' || v_list); end if;
 
   -- P2. Functions in public: exactly the 3 Stage C functions, owned by postgres; the two SECURITY
   --     DEFINER ones pin search_path to ''; set_updated_at() has no setting (as created by Stage C).
@@ -169,6 +177,9 @@ begin
     raise exception 'STOP (Stage C state check): the database is not in the expected Stage C state: %. Nothing was committed.',
       array_to_string(v_problems, ' | ');
   end if;
-  raise notice 'STAGE C STATE CONFIRMED: 8 tables, 3 functions (definitions match), 15 table grants, no column grants, C3 function grants, 19 policies, RLS on, 1 auth trigger, 3 updated_at triggers, no CREATE on public, no data; future-object defaults: %.', v_defaults;
+  raise notice 'STAGE C STATE CONFIRMED: 8 tables and 3 functions, all owned by postgres (function definitions match); '
+    'exact privileges for PUBLIC, anon and authenticated (other roles not checked): 15 table grants, no column grants, '
+    'C3 function EXECUTE, no CREATE on public; 19 policies, RLS on, 1 auth trigger, 3 updated_at triggers, no data; '
+    'future-object defaults: %.', v_defaults;
 end;
 $$;

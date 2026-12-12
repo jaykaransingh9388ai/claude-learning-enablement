@@ -143,12 +143,16 @@ in the output file name: `stage-d-opt1<yes|no>-opt2<yes|no>-<ref>.sql`.
 hold. Nothing is normalised. **Scope:** privilege checks are exact for `PUBLIC`, `anon` and
 `authenticated` only (the roles a browser request can act as). They do not prove other roles'
 privileges (`postgres`, `service_role`, platform roles) are exact. See `STAGE_D_ACL_COVERAGE.md`.
+v3 (ACL-1 to ACL-3) adds ownership checks P1b/Q1b, the `service_role` check Q11 in part 30 (SELECT
+only on the 2 admin tables, nothing on their sequence, no EXECUTE on `bootstrap_admin`/`revoke_admin`)
+and success notices that name the roles covered.
 
 | Check | Required |
 |---|---|
 | Role | `current_user` is `postgres` (the SQL Editor role) |
 | Marker and cluster | The development guard runs first, in the same transaction: marker present, reference `efvgqmkjscwwmosathan`, cluster identifier matches |
 | P1 relations | Exactly the 8 Stage C tables; no view, sequence or Phase 2 object |
+| P1b owners (v3) | Every relation in `public` owned by `postgres` |
 | P2 functions | Exactly 3, owned by `postgres`: `current_user_is_admin()` and `handle_new_user()` SECURITY DEFINER with `search_path=""`; `set_updated_at()` invoker with no setting |
 | P2b definitions | md5 of each full definition equals the Stage C reference (`21c04920…`, `cec40ff5…`, `4d6804d5…`) |
 | P3 table grants | For `anon`, `authenticated` and PUBLIC only: exactly the 15 explicit privileges (nothing more, nothing less). Other grantees are not checked |

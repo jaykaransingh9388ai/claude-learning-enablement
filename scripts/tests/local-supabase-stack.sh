@@ -23,7 +23,7 @@ JWT="${CLH_LOCAL_JWT_SECRET:-$(rand 48)}"
 cmd="${1:-}"; n="${2:-}"
 [[ -n "$cmd" && "$n" =~ ^[a-z0-9-]+$ ]] || { sed -n '2,13p' "$0" >&2; exit 2; }
 if [[ "$cmd" == down ]]; then
-  docker rm -f "$n-auth" "$n-db" >/dev/null 2>&1 || true; docker network rm "$n-net" >/dev/null 2>&1 || true
+  docker rm -f -v "$n-auth" "$n-db" >/dev/null 2>&1 || true; docker network rm "$n-net" >/dev/null 2>&1 || true
   echo "$n removed"; exit 0
 fi
 [[ "$cmd" == up && "${3:-}" =~ ^[0-9]+$ && "${4:-}" =~ ^[0-9]+$ ]] || { echo "usage: up <name> <db-port> <auth-port> [--emulate-storage]" >&2; exit 2; }

@@ -1,8 +1,9 @@
 # Stage D: what the privilege checks cover, and what they do not
 
-> **Version 1, 2026-12-12. Answers review item 1 on the Stage D v2 package. Nothing was executed.**
-> The SQL of the v2 package (`6d48bd3`) is **unchanged** by this document. Its hashes remain
-> valid. Section 5 proposes optional additions, which need your approval.
+> **Version 2 (v3 package), 2026-12-12. Nothing was executed.** You approved ACL-1 to ACL-3; they are
+> implemented in parts 10 and 30 of the v3 package (section 5). Sections 1–4 describe the v2 state;
+> where v3 changes it, section 5 says so. The exclusions for roles other than PUBLIC, anon,
+> authenticated and (on the admin objects only) `service_role` still stand.
 
 ## 1. The short answer
 
@@ -42,7 +43,7 @@ anything, so checking its ACL adds no protection.
 
 | Excluded | Why it is excluded from the exact checks | How it is covered instead |
 |---|---|---|
-| `postgres` (owner, SQL Editor) | It owns the objects. An owner's ACL can always be changed by the owner, so asserting it protects nothing | Ownership itself is asserted for functions (Q6). Table ownership is **not** asserted; see the inventory (section 4) |
+| `postgres` (owner, SQL Editor) | It owns the objects. An owner's ACL can always be changed by the owner, so asserting it protects nothing | Ownership itself is asserted for functions (Q6). Table ownership: **v3 asserts it** (P1b, Q1b; section 5) |
 | `service_role` (the server key) | Not reachable from the browser. It has BYPASSRLS on Supabase, so RLS does not limit it anyway. Its table grants come from Supabase's defaults and differ between projects. The hosted C1 row 18 was passed to the reviewers only as a summary of `postgres`'s anon/authenticated entries, so its hosted state is **not known** | Phase 2 changes it in only 3 places: SELECT only on `admin_allowlist` and `admin_role_events`; no privilege on `admin_role_events_id_seq`; no EXECUTE on `bootstrap_admin` and `revoke_admin`. The Phase 2 suite tests 3 of them by behaviour (A21, A22, A23). **None is asserted by part 30** (gap ACL-1) |
 | `supabase_admin`, `supabase_auth_admin`, `supabase_storage_admin`, `dashboard_user`, `pgbouncer`, `authenticator` | Platform roles. Stage D does not and cannot (from the SQL Editor) change them | `authenticator` has no table privileges of its own; it switches to anon, authenticated or service_role. The other roles are platform-managed. Inventory in section 4 |
 | Predefined roles (`pg_read_all_data`, `pg_write_all_data`, …) | They act through **membership**, not ACL entries, so no ACL check can show them. `postgres` is a member of `pg_read_all_data` on Supabase | Inventory section 4 (memberships of the API roles) |
@@ -83,7 +84,7 @@ covers:
 Development. The rehearsal produces local inventories only. Supabase's hosted defaults for
 `service_role` may differ from the local images.
 
-## 5. Proposed additions (optional; need your approval; would change hashes)
+## 5. Additions ACL-1 to ACL-3 (approved; implemented in v3)
 
 | ID | Proposal | Effect |
 |---|---|---|
@@ -91,9 +92,17 @@ Development. The rehearsal produces local inventories only. Supabase's hosted de
 | ACL-2 | Assert table ownership (`postgres`) for all 14 tables in P1/Q1 | Closes the ownership gap noted in section 3 |
 | ACL-3 | Reword the success notices to "… for PUBLIC, anon and authenticated" | Wording only |
 
-**Recommendation:** approve ACL-1 to ACL-3 as one small v3 change before the local rehearsal, so the
-rehearsal tests the final SQL. If you decline, nothing else changes. The exclusions above then stand
-as documented.
+**Decision: YES (all three).** Implemented in v3 as follows:
+
+| ID | Where | What exactly |
+|---|---|---|
+| ACL-1 | Part 30, **Q11** | Q11a: `service_role`'s **direct** ACL entries on `admin_allowlist`, `admin_role_events`, `admin_role_events_id_seq`, `bootstrap_admin(uuid)` and `revoke_admin(uuid, text)` must be exactly `admin_allowlist SELECT` and `admin_role_events SELECT`. Q11b: the **effective** privileges (`has_table_privilege`, `has_sequence_privilege`, `has_function_privilege`, which include membership and PUBLIC) must agree: SELECT only on the two tables, nothing on the sequence, no EXECUTE on the two functions. `service_role` is **not** checked on any other object |
+| ACL-2 | Part 10, **P1b**; part 30, **Q1b** | Every relation in `public` (tables, views, sequences, …) must be owned by `postgres`: the 8 Stage C tables before Stage D, the 14 tables and the sequence after it |
+| ACL-3 | Notices of parts 10 and 30 | They now name the roles: "exact privileges for PUBLIC, anon and authenticated (other roles not checked)" and "service_role on admin objects: … (service_role not checked elsewhere; other roles not checked)" |
+
+A failure of Q1b or Q11 stops Stage D with `STOP (Stage D state check): …` and nothing is committed,
+like every other check. The rollback file runs part 30 first, so the same checks also guard the
+rollback. P1b runs in the Stage C check (part 10) of both files.
 
 ## 6. Wording corrected in the documents (v2.1)
 

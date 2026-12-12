@@ -29,8 +29,10 @@ Both options are required; there is no default. The output is
 | `53_rollback_reset_opt2.sql` | `set_updated_at()` back to its C3 definition | — | If D-OPT-2 = yes |
 | `54_assert_future_defaults_restricted.sql` | Defaults kept after the rollback | — | Yes |
 
-Privilege checks in parts 10 and 30 are exact for `PUBLIC`, `anon` and `authenticated` only; other
-roles are not checked (`supabase/review/STAGE_D_ACL_COVERAGE.md`).
+Privilege checks in parts 10 and 30 are exact for `PUBLIC`, `anon` and `authenticated`. v3 adds
+(ACL-1 to ACL-3): table ownership by `postgres` (P1b, Q1b) and `service_role` on the 5 Phase 2 admin
+objects (Q11). Other roles, and `service_role` elsewhere, are not checked
+(`supabase/review/STAGE_D_ACL_COVERAGE.md`).
 
 `generated/` holds review copies of all 8 assembled files. `logs/` holds the file-level test logs.
 No part has been executed against any database.

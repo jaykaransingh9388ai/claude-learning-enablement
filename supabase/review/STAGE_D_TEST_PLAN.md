@@ -1,6 +1,8 @@
 # Stage D test plan
 
-> **Version 2.1, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`).** v2.1 adds:
+> **Version 3, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`; v2.1: `8ab3524`).** v3 adds D-T2m
+> (P1b ownership), D-T3j–m (Q11 `service_role`, Q1b ownership), harness step L0 (reviewed-file
+> comparison) and the v3 notice texts in D-T1. v2.1 added:
 > - the runnable harness `scripts/tests/test-stage-d.sh` and `supabase/tests/stage_d_role_tests.sql`
 >   (both prepared, **never run**);
 > - the exact instructions `STAGE_D_LOCAL_REHEARSAL.md`;
@@ -56,7 +58,7 @@ its own approval.
 
 | # | Test | Kind | Expected |
 |---|---|---|---|
-| D-T1 | Each of the 4 builds on configuration (a) | Role (postgres) | `Success`. Notices `STAGE C STATE CONFIRMED` and `STAGE D STATE CONFIRMED`, plus the option notices of that build only |
+| D-T1 | Each of the 4 builds on configuration (a) | Role (postgres) | `Success`. Notices `STAGE C STATE CONFIRMED: 8 tables and 3 functions, all owned by postgres … exact privileges for PUBLIC, anon and authenticated (other roles not checked) …` and `STAGE D STATE CONFIRMED: 14 tables + 1 sequence, all owned by postgres … service_role on admin objects: SELECT on the 2 admin tables only …`, plus the option notices of that build only |
 | D-T1a | D-OPT-1 **yes**: the role-wide default is present (`pg_default_acl`, `defaclnamespace = 0`, type `f`, no PUBLIC) | Catalog | Present |
 | D-T1b | D-OPT-1 **no**: the role-wide default for functions is the same before and after Stage D (compare `pg_default_acl`) | Catalog | Unchanged |
 | D-T1c | D-OPT-2 **yes**: `set_updated_at()` has `proconfig = {search_path=""}` and the `updated_at` triggers still work | Catalog + Role | Pinned, and `updated_at` changes |
@@ -83,6 +85,7 @@ exactly the listed check, and change nothing.
 | D-T2j | Phase 2 already applied (Stage D run a second time) | Sim | `P1 relations`, among others |
 | D-T2k | Run as a role other than `postgres` | Role | `run as postgres` |
 | D-T2l | Several problems at once | Sim | All of them listed in one message |
+| D-T2m | `alter table public.courses owner to supabase_admin` (undone afterwards) | Sim | `P1b owners` |
 
 ### C. Post-check: exact rejection of excess
 
@@ -100,6 +103,10 @@ build is never generated for hosted.
 | D-T3g | `create policy x on public.quizzes for select using (true)` | `Q7 policies` |
 | D-T3h | `alter default privileges for role postgres in schema public grant select on tables to anon` | `Q10 default privileges` |
 | D-T3i | `grant create on schema public to authenticated` | `Q9` |
+| D-T3j | `grant insert on public.admin_allowlist to service_role` | `Q11a service_role direct privileges` |
+| D-T3k | `revoke select on public.admin_role_events from service_role` | `Q11a` |
+| D-T3l | `grant execute on function public.revoke_admin(uuid, text) to service_role` | `Q11b service_role effective privileges` |
+| D-T3m | `create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m` (all inside the rolled-back transaction) | `Q1b owners` |
 
 Each must end with nothing committed: the database is still in the exact Stage C state.
 
