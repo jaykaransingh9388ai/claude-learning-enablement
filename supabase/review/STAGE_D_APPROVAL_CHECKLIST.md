@@ -2,6 +2,12 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (Run 4 reviewed).** Lines 1, 5a and 6a are done:
+> - v4.4 is accepted as **PASSED — Local Rehearsal**, subject to final evidence reconciliation (`STAGE_D_REHEARSAL_RUN4_REPORT.md`, commit `bbada8d`);
+> - **next priority: line 4 (Stage C G1–G4)**, which waits for your C3 files;
+> - after G1–G4 are reconciled, a separate proposal for hosted Development execution (lines 7–12) will be prepared;
+> - no execution of any kind is authorised now.
+>
 > **Status note, 2026-12-12 (v4.4 prepared).**
 > - **Decided:** D-OPT-1 = YES and D-OPT-2 = YES (lines 2 and 3); P-1, P-2b and D-T3t approved.
 > - **Prepared:** the v4.4 package (`STAGE_D_V4_4_CHANGELOG.md`, `STAGE_D_HASH_REGISTER_V4_4.md`).
