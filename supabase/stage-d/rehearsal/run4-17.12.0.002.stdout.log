@@ -1,0 +1,334 @@
+Run 834-txpmpmpe; results folder: /home/user/clh-stage-d-rehearsal/run4/17.12.0.002
+PASS  L0  all 11 files built from clean commit dcb7467dc854; the 8 Stage D files equal the reviewed copies (line 1 excepted)
+== S1: dxtm-defaults, opt1=yes opt2=yes (image supabase/postgres:17.12.0.002)
+PASS  D-T2a  pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2a-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2b  pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2b-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2c  pre-flight refuses: P4 column privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P4 column privileges: profil
+PASS  D-T2c-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2d  pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  D-T2d-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2e  pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  D-T2e-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2f1  pre-flight refuses: P6 RLS disabled -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 RLS disabled: courses. No
+PASS  D-T2f1-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2f2  pre-flight refuses: P6 policies -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 policies: certificates.ce
+PASS  D-T2f2-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2g1  pre-flight refuses: P7 auth.users triggers -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P7 auth.users triggers: on_a
+PASS  D-T2g1-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2g2  pre-flight refuses: P7 auth.users triggers -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P7 auth.users triggers: d_t2
+PASS  D-T2g2-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2h1  pre-flight refuses: P2 functions -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P2 functions: current_user_i
+PASS  D-T2h1-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2h2  pre-flight refuses: P2b function definitions -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P2b function definitions: cu
+PASS  D-T2h2-x  set_updated_at() restored byte-identical (definition fingerprint equal to the Stage C baseline); exact Stage C state before the next row
+PASS  D-T2i1  pre-flight refuses: P9 auth.users rows -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P9 auth.users rows: 1. Nothi
+PASS  D-T2i1-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2i2  pre-flight refuses: P9 public.courses rows -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P9 public.courses rows: 1. N
+PASS  D-T2i2-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2l  pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2l-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2m  pre-flight refuses: P1b owners -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P1b owners: courses owner=su
+PASS  D-T2m-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2n  pre-flight refuses: courses anon SELECT WITH GRANT OPTION -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2n-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2o  pre-flight refuses: current_user_is_admin() anon WITH GRANT OPTION -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  D-T2o-x  nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes
+PASS  D-T2-count  all 17 planned cases executed
+PASS  D-T2l-b  several problems listed in one message
+PASS  D-T2k  non-postgres role refused: ERROR:  permission denied for schema clh_env
+PASS  D-T2k-x  database unchanged: exact Stage C state
+PASS  D-T3a  post-check refuses: grant truncate on public.quizzes to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q2 table privileges: admin_allowl
+PASS  D-T3a-x  database unchanged after D-T3a: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3b  post-check refuses: grant select on public.quiz_answer_keys to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q2 table privileges: admin_allowl
+PASS  D-T3b-x  database unchanged after D-T3b: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3c  post-check refuses: grant update (user_id) on public.certificates to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: certificate
+PASS  D-T3c-x  database unchanged after D-T3c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3d  post-check refuses: grant usage on sequence public.admin_role_events_id_seq to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q4 sequence privileges: admin_rol
+PASS  D-T3d-x  database unchanged after D-T3d: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3e  post-check refuses: grant execute on function public.bootstrap_admin(uuid) to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q5 function EXECUTE: admin_list_l
+PASS  D-T3e-x  database unchanged after D-T3e: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3f  post-check refuses: alter function public.start_lesson(uuid) reset search_path -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q6 search_path not pinned: start_
+PASS  D-T3f-x  database unchanged after D-T3f: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3g  post-check refuses: create policy d_t3g on public.quizzes for select using (true) -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q7 policies: admin_allowlist.admi
+PASS  D-T3g-x  database unchanged after D-T3g: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3h  post-check refuses: alter default privileges for role postgres in schema public grant select on tables to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q10 default privileges in public:
+PASS  D-T3h-x  database unchanged after D-T3h: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3i  post-check refuses: grant create on schema public to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q9 CREATE on schema public is gra
+PASS  D-T3i-x  database unchanged after D-T3i: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3j  post-check refuses: grant insert on public.admin_allowlist to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+PASS  D-T3j-x  database unchanged after D-T3j: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3k  post-check refuses: revoke select on public.admin_role_events from service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+PASS  D-T3k-x  database unchanged after D-T3k: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3l  post-check refuses: grant execute on function public.revoke_admin(uuid, text) to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+PASS  D-T3l-x  database unchanged after D-T3l: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3m  post-check refuses: create role d_t3m nologin; grant d_t3m to postgres; grant create on schema public to d_t3m; alter table public.quizzes owner to d_t3m -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q1b owners: quizzes owner=d_t3m. 
+PASS  D-T3m-x  database unchanged after D-T3m: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3n  post-check refuses: grant update (granted_by) on public.admin_allowlist to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+PASS  D-T3n-x  database unchanged after D-T3n: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3o  post-check refuses: grant select on public.admin_allowlist to service_role with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+PASS  D-T3o-x  database unchanged after D-T3o: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3p  post-check refuses: grant select (user_id) on public.admin_allowlist to service_role with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+PASS  D-T3p-x  database unchanged after D-T3p: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3q  post-check refuses: create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+PASS  D-T3q-x  database unchanged after D-T3q: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3r  post-check refuses: create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+PASS  D-T3r-x  database unchanged after D-T3r: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3s  post-check refuses: grant references (reason) on public.admin_role_events to public -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: admin_role_
+PASS  D-T3s-x  database unchanged after D-T3s: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3t  post-check refuses: grant select (reason) on public.admin_role_events to public -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: admin_role_
+PASS  D-T3t-x  database unchanged after D-T3t: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3u  post-check refuses: grant select on public.courses to anon with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q2 table privileges: admin_allowl
+PASS  D-T3u-x  database unchanged after D-T3u: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3v  post-check refuses: grant update (display_name) on public.profiles to authenticated with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: certificate
+PASS  D-T3v-x  database unchanged after D-T3v: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3w  post-check refuses: grant execute on function public.verify_certificate(text) to anon with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q5 function EXECUTE: admin_list_l
+PASS  D-T3w-x  database unchanged after D-T3w: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3x  post-check refuses: create role d_t3x nologin; grant insert on public.admin_allowlist to d_t3x; grant d_t3x to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3x', 'SET') and not pg_has_role('service_role', 'd_t3x', 'USAGE') and has_table_privilege('d_t3x', 'public.admin_allowlist', 'INSERT') and not has_table_privilege('service_role', 'public.admin_allowlist', 'INSERT')) then raise exception 'D-T3x premise not met'; end if; end $$ -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11e privileges on admin objects 
+PASS  D-T3x-x  database unchanged after D-T3x: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3x2  post-check refuses: create role d_t3x2a nologin; create role d_t3x2b nologin; grant delete on public.admin_role_events to d_t3x2a with grant option; grant d_t3x2a to d_t3x2b with inherit true, set true; grant d_t3x2b to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3x2a', 'SET') and not pg_has_role('service_role', 'd_t3x2a', 'USAGE') and has_table_privilege('d_t3x2a', 'public.admin_role_events', 'DELETE WITH GRANT OPTION') and not has_table_privilege('service_role', 'public.admin_role_events', 'DELETE')) then raise exception 'D-T3x2 premise not met'; end if; end $$ -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11e privileges on admin objects 
+PASS  D-T3x2-x  database unchanged after D-T3x2: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3y  post-check refuses: create role d_t3y nologin; grant usage on sequence public.admin_role_events_id_seq to d_t3y; grant d_t3y to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3y', 'SET') and not pg_has_role('service_role', 'd_t3y', 'USAGE') and has_sequence_privilege('d_t3y', 'public.admin_role_events_id_seq', 'USAGE') and not has_sequence_privilege('service_role', 'public.admin_role_events_id_seq', 'USAGE')) then raise exception 'D-T3y premise not met'; end if; end $$ -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11e privileges on admin objects 
+PASS  D-T3y-x  database unchanged after D-T3y: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3z  post-check refuses: create role d_t3z nologin; grant execute on function public.bootstrap_admin(uuid) to d_t3z; grant d_t3z to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3z', 'SET') and not pg_has_role('service_role', 'd_t3z', 'USAGE') and has_function_privilege('d_t3z', 'public.bootstrap_admin(uuid)', 'EXECUTE') and not has_function_privilege('service_role', 'public.bootstrap_admin(uuid)', 'EXECUTE')) then raise exception 'D-T3z premise not met'; end if; end $$ -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11e privileges on admin objects 
+PASS  D-T3z-x  database unchanged after D-T3z: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+PASS  D-T3-count  all 27 planned cases executed
+PASS  D-T1e  failure after Phase 2 rolls everything back -> ERROR:  D-T1e injected failure
+PASS  D-T1e-x  no Phase 2 object left; exact Stage C state
+PASS  D-T16a  rollback refuses on a Stage C database -> ERROR:  STOP (Stage D state check): Q0 required Stage D objects missing: public.admin_allowlist, public.admin_role_
+PASS  D-T16a-x  database unchanged: exact Stage C state
+PASS  S1-D-T1  Stage D build opt1=yes opt2=yes applies
+PASS  S1-D-T1a  role-wide default present without PUBLIC (16384:EXECUTE)
+PASS  S1-D-T1c  set_updated_at() pinned
+PASS  S1-D-T12e  no existing function outside public changed
+PASS  S1-D-T4-13  Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+PASS  S1-D-T14  Phase 2 security suite (97 checks) after Stage D
+PASS  S1-D-T12f  function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+PASS  S1-D-T12g  extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+PASS  S1-D-T8  sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+PASS  S1-D-T8a  sign-up with only full_name: name taken from full_name
+PASS  S1-D-T9  learner updated own name; updated_at changed (set_updated_at fired)
+PASS  S1-empty  no account or row left by the tests
+PASS  S1-D-T2j  Stage D file a second time is refused -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P1 relations: admin_allowlis
+PASS  S1-D-T2j-x  database unchanged: exact Stage D state
+PASS  S1-D-T16-auth.users  rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+PASS  S1-D-T16-auth.users-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.profiles  rollback refused with a row in public.profiles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.profiles: 1
+PASS  S1-D-T16-public.profiles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.user_roles  rollback refused with a row in public.user_roles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.user_roles:
+PASS  S1-D-T16-public.user_roles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.courses  rollback refused with a row in public.courses -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.courses: 1.
+PASS  S1-D-T16-public.courses-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.modules  rollback refused with a row in public.modules -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.modules: 1.
+PASS  S1-D-T16-public.modules-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.lessons  rollback refused with a row in public.lessons -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lessons: 1.
+PASS  S1-D-T16-public.lessons-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.lesson_progress  rollback refused with a row in public.lesson_progress -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lesson_prog
+PASS  S1-D-T16-public.lesson_progress-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.quiz_attempts  rollback refused with a row in public.quiz_attempts -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_attemp
+PASS  S1-D-T16-public.quiz_attempts-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.certificates  rollback refused with a row in public.certificates -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.certificate
+PASS  S1-D-T16-public.certificates-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.admin_allowlist  rollback refused with a row in public.admin_allowlist -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_allow
+PASS  S1-D-T16-public.admin_allowlist-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.admin_role_events  rollback refused with a row in public.admin_role_events -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_role_
+PASS  S1-D-T16-public.admin_role_events-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.quizzes  rollback refused with a row in public.quizzes -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quizzes: 1.
+PASS  S1-D-T16-public.quizzes-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.quiz_questions  rollback refused with a row in public.quiz_questions -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_questi
+PASS  S1-D-T16-public.quiz_questions-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.quiz_options  rollback refused with a row in public.quiz_options -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_option
+PASS  S1-D-T16-public.quiz_options-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-public.quiz_answer_keys  rollback refused with a row in public.quiz_answer_keys -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_answer
+PASS  S1-D-T16-public.quiz_answer_keys-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S1-D-T16-count  all 15 planned cases executed
+PASS  S1-D-T16-x  after the 15 refusals the database is exactly the Stage D state
+PASS  S1-D-T15a2  rollback built with opt2=no refused -> ERROR:  STOP (D-OPT-2 declined check): set_updated_at() has a configuration setting it should not have. Nothing was
+PASS  S1-D-T15a2-x  database unchanged: exact Stage D state
+PASS  S1-D-T15a1  not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)
+PASS  S1-D-T17a  failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+PASS  S1-D-T17a-x  Stage D state intact (nothing dropped)
+PASS  S1-D-T15  rollback opt1=yes opt2=yes on the empty database
+PASS  S1-D-T15b  schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+PASS  S1-D-T17  after rollback: new table/sequence/function in public get nothing for anon/authenticated; role-wide D-OPT-1 default kept
+PASS  S1-D-T17b  future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE false
+PASS  S1-D-T17c  Stage D re-applied after the rollback
+PASS  S1-D-T17d  re-applied state equals first application (all grantees)
+== S2: dxtm-defaults, opt1=yes opt2=no (image supabase/postgres:17.12.0.002)
+PASS  S2-D-T1  Stage D build opt1=yes opt2=no applies
+PASS  S2-D-T1a  role-wide default present without PUBLIC (16384:EXECUTE)
+PASS  S2-D-T1d  set_updated_at() unchanged
+PASS  S2-D-T12e  no existing function outside public changed
+PASS  S2-D-T4-13  Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+PASS  S2-D-T14  Phase 2 security suite (97 checks) after Stage D
+PASS  S2-D-T12f  function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+PASS  S2-D-T12g  extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+PASS  S2-D-T8  sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+PASS  S2-D-T8a  sign-up with only full_name: name taken from full_name
+PASS  S2-D-T9  learner updated own name; updated_at changed (set_updated_at fired)
+PASS  S2-empty  no account or row left by the tests
+PASS  S2-D-T16-auth.users  rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+PASS  S2-D-T16-auth.users-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.profiles  rollback refused with a row in public.profiles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.profiles: 1
+PASS  S2-D-T16-public.profiles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.user_roles  rollback refused with a row in public.user_roles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.user_roles:
+PASS  S2-D-T16-public.user_roles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.courses  rollback refused with a row in public.courses -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.courses: 1.
+PASS  S2-D-T16-public.courses-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.modules  rollback refused with a row in public.modules -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.modules: 1.
+PASS  S2-D-T16-public.modules-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.lessons  rollback refused with a row in public.lessons -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lessons: 1.
+PASS  S2-D-T16-public.lessons-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.lesson_progress  rollback refused with a row in public.lesson_progress -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lesson_prog
+PASS  S2-D-T16-public.lesson_progress-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.quiz_attempts  rollback refused with a row in public.quiz_attempts -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_attemp
+PASS  S2-D-T16-public.quiz_attempts-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.certificates  rollback refused with a row in public.certificates -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.certificate
+PASS  S2-D-T16-public.certificates-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.admin_allowlist  rollback refused with a row in public.admin_allowlist -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_allow
+PASS  S2-D-T16-public.admin_allowlist-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.admin_role_events  rollback refused with a row in public.admin_role_events -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_role_
+PASS  S2-D-T16-public.admin_role_events-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.quizzes  rollback refused with a row in public.quizzes -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quizzes: 1.
+PASS  S2-D-T16-public.quizzes-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.quiz_questions  rollback refused with a row in public.quiz_questions -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_questi
+PASS  S2-D-T16-public.quiz_questions-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.quiz_options  rollback refused with a row in public.quiz_options -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_option
+PASS  S2-D-T16-public.quiz_options-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-public.quiz_answer_keys  rollback refused with a row in public.quiz_answer_keys -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_answer
+PASS  S2-D-T16-public.quiz_answer_keys-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S2-D-T16-count  all 15 planned cases executed
+PASS  S2-D-T16-x  after the 15 refusals the database is exactly the Stage D state
+PASS  S2-D-T15a2  rollback built with opt2=yes refused -> ERROR:  STOP (D-OPT-2 check): set_updated_at() search_path is not pinned to an empty value. Nothing was committed.
+PASS  S2-D-T15a2-x  database unchanged: exact Stage D state
+PASS  S2-D-T15a1  not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)
+PASS  S2-D-T17a  failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+PASS  S2-D-T17a-x  Stage D state intact (nothing dropped)
+PASS  S2-D-T15  rollback opt1=yes opt2=no on the empty database
+PASS  S2-D-T15b  schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+PASS  S2-D-T17  after rollback: new table/sequence/function in public get nothing for anon/authenticated; role-wide D-OPT-1 default kept
+PASS  S2-D-T17b  future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE false
+PASS  S2-D-T17c  Stage D re-applied after the rollback
+PASS  S2-D-T17d  re-applied state equals first application (all grantees)
+== S3: dxtm-defaults, opt1=no opt2=yes (image supabase/postgres:17.12.0.002)
+PASS  S3-D-T1  Stage D build opt1=no opt2=yes applies
+PASS  S3-D-T1b  role-wide default unchanged (none)
+PASS  S3-D-T1c  set_updated_at() pinned
+PASS  S3-D-T12e  no existing function outside public changed
+PASS  S3-D-T4-13  Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+PASS  S3-D-T14  Phase 2 security suite (97 checks) after Stage D
+PASS  S3-D-T12f  function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+PASS  S3-D-T12g  extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+PASS  S3-D-T8  sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+PASS  S3-D-T8a  sign-up with only full_name: name taken from full_name
+PASS  S3-D-T9  learner updated own name; updated_at changed (set_updated_at fired)
+PASS  S3-empty  no account or row left by the tests
+PASS  S3-D-T16-auth.users  rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+PASS  S3-D-T16-auth.users-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.profiles  rollback refused with a row in public.profiles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.profiles: 1
+PASS  S3-D-T16-public.profiles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.user_roles  rollback refused with a row in public.user_roles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.user_roles:
+PASS  S3-D-T16-public.user_roles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.courses  rollback refused with a row in public.courses -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.courses: 1.
+PASS  S3-D-T16-public.courses-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.modules  rollback refused with a row in public.modules -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.modules: 1.
+PASS  S3-D-T16-public.modules-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.lessons  rollback refused with a row in public.lessons -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lessons: 1.
+PASS  S3-D-T16-public.lessons-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.lesson_progress  rollback refused with a row in public.lesson_progress -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lesson_prog
+PASS  S3-D-T16-public.lesson_progress-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.quiz_attempts  rollback refused with a row in public.quiz_attempts -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_attemp
+PASS  S3-D-T16-public.quiz_attempts-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.certificates  rollback refused with a row in public.certificates -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.certificate
+PASS  S3-D-T16-public.certificates-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.admin_allowlist  rollback refused with a row in public.admin_allowlist -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_allow
+PASS  S3-D-T16-public.admin_allowlist-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.admin_role_events  rollback refused with a row in public.admin_role_events -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_role_
+PASS  S3-D-T16-public.admin_role_events-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.quizzes  rollback refused with a row in public.quizzes -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quizzes: 1.
+PASS  S3-D-T16-public.quizzes-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.quiz_questions  rollback refused with a row in public.quiz_questions -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_questi
+PASS  S3-D-T16-public.quiz_questions-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.quiz_options  rollback refused with a row in public.quiz_options -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_option
+PASS  S3-D-T16-public.quiz_options-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-public.quiz_answer_keys  rollback refused with a row in public.quiz_answer_keys -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_answer
+PASS  S3-D-T16-public.quiz_answer_keys-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S3-D-T16-count  all 15 planned cases executed
+PASS  S3-D-T16-x  after the 15 refusals the database is exactly the Stage D state
+PASS  S3-D-T15a2  rollback built with opt2=no refused -> ERROR:  STOP (D-OPT-2 declined check): set_updated_at() has a configuration setting it should not have. Nothing was
+PASS  S3-D-T15a2-x  database unchanged: exact Stage D state
+PASS  S3-D-T15a1  rollback built with opt1=yes refused -> ERROR:  STOP (D-OPT-1 check): the role-wide default that removes PUBLIC EXECUTE on new functions of postgres is mis
+PASS  S3-D-T15a1-x  database unchanged: exact Stage D state
+PASS  S3-D-T17a  failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+PASS  S3-D-T17a-x  Stage D state intact (nothing dropped)
+PASS  S3-D-T15  rollback opt1=no opt2=yes on the empty database
+PASS  S3-D-T15b  schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+PASS  S3-D-T17  after rollback: new table/sequence/function in public get nothing for anon/authenticated
+PASS  S3-D-T17b  future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE true
+PASS  S3-D-T17c  Stage D re-applied after the rollback
+PASS  S3-D-T17d  re-applied state equals first application (all grantees)
+== S4: dxtm-defaults, opt1=no opt2=no (image supabase/postgres:17.12.0.002)
+PASS  S4-D-T1  Stage D build opt1=no opt2=no applies
+PASS  S4-D-T1b  role-wide default unchanged (none)
+PASS  S4-D-T1d  set_updated_at() unchanged
+PASS  S4-D-T12e  no existing function outside public changed
+PASS  S4-D-T4-13  Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+PASS  S4-D-T14  Phase 2 security suite (97 checks) after Stage D
+PASS  S4-D-T12f  function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+PASS  S4-D-T12g  extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+PASS  S4-D-T8  sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+PASS  S4-D-T8a  sign-up with only full_name: name taken from full_name
+PASS  S4-D-T9  learner updated own name; updated_at changed (set_updated_at fired)
+PASS  S4-empty  no account or row left by the tests
+PASS  S4-D-T16-auth.users  rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+PASS  S4-D-T16-auth.users-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.profiles  rollback refused with a row in public.profiles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.profiles: 1
+PASS  S4-D-T16-public.profiles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.user_roles  rollback refused with a row in public.user_roles -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.user_roles:
+PASS  S4-D-T16-public.user_roles-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.courses  rollback refused with a row in public.courses -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.courses: 1.
+PASS  S4-D-T16-public.courses-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.modules  rollback refused with a row in public.modules -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.modules: 1.
+PASS  S4-D-T16-public.modules-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.lessons  rollback refused with a row in public.lessons -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lessons: 1.
+PASS  S4-D-T16-public.lessons-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.lesson_progress  rollback refused with a row in public.lesson_progress -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.lesson_prog
+PASS  S4-D-T16-public.lesson_progress-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.quiz_attempts  rollback refused with a row in public.quiz_attempts -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_attemp
+PASS  S4-D-T16-public.quiz_attempts-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.certificates  rollback refused with a row in public.certificates -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.certificate
+PASS  S4-D-T16-public.certificates-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.admin_allowlist  rollback refused with a row in public.admin_allowlist -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_allow
+PASS  S4-D-T16-public.admin_allowlist-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.admin_role_events  rollback refused with a row in public.admin_role_events -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.admin_role_
+PASS  S4-D-T16-public.admin_role_events-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.quizzes  rollback refused with a row in public.quizzes -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quizzes: 1.
+PASS  S4-D-T16-public.quizzes-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.quiz_questions  rollback refused with a row in public.quiz_questions -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_questi
+PASS  S4-D-T16-public.quiz_questions-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.quiz_options  rollback refused with a row in public.quiz_options -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_option
+PASS  S4-D-T16-public.quiz_options-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-public.quiz_answer_keys  rollback refused with a row in public.quiz_answer_keys -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: public.quiz_answer
+PASS  S4-D-T16-public.quiz_answer_keys-x  database unchanged by the refused rollback: exact Stage D state
+PASS  S4-D-T16-count  all 15 planned cases executed
+PASS  S4-D-T16-x  after the 15 refusals the database is exactly the Stage D state
+PASS  S4-D-T15a2  rollback built with opt2=yes refused -> ERROR:  STOP (D-OPT-2 check): set_updated_at() search_path is not pinned to an empty value. Nothing was committed.
+PASS  S4-D-T15a2-x  database unchanged: exact Stage D state
+PASS  S4-D-T15a1  rollback built with opt1=yes refused -> ERROR:  STOP (D-OPT-1 check): the role-wide default that removes PUBLIC EXECUTE on new functions of postgres is mis
+PASS  S4-D-T15a1-x  database unchanged: exact Stage D state
+PASS  S4-D-T17a  failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+PASS  S4-D-T17a-x  Stage D state intact (nothing dropped)
+PASS  S4-D-T15  rollback opt1=no opt2=no on the empty database
+PASS  S4-D-T15b  schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+PASS  S4-D-T17  after rollback: new table/sequence/function in public get nothing for anon/authenticated
+PASS  S4-D-T17b  future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE true
+PASS  S4-D-T17c  Stage D re-applied after the rollback
+PASS  S4-D-T17d  re-applied state equals first application (all grantees)
+== S5: supabase-defaults (configuration b)
+PASS  S5-D-T2  pre-flight refuses Supabase's full default privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  S5-D-T2-x  nothing changed
+PASS  S5-D-T18  test-only build without the pre-flight: Phase 2 + defaults + post-check pass from configuration (b)
+PASS  S5-D-T4-13  Stage D role tests from configuration (b)
+RESULT: 326 passed, 0 failed
+Results folder: /home/user/clh-stage-d-rehearsal/run4/17.12.0.002
