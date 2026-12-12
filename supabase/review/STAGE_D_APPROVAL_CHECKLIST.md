@@ -2,6 +2,13 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 approved by the owner; A3 only).**
+> - The owner approved **A3 only**: D1a, then D1b, on Development `efvgqmkjscwwmosathan`, strictly per the A3 execution package (revision 2) and `STAGE_D_A3_READINESS_REPORT.md`.
+> - **Who executes:** the owner, in the Supabase SQL Editor (package §5). The reviewer has no Supabase access and holds no credentials.
+> - **Pre-execution hash check (reviewer):** the commit-pinned download links were fetched and hashed. D1a: `c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852`. D1b: `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800`. Both match. The first and last lines are as in package §5. The owner still checks the hashes of the copies on their own computer (package §4.3).
+> - **Not authorised:** A4 (D2), any other SQL, and any change to Production, Netlify, GitHub, deployment or configuration.
+> - Next: the owner's A3 evidence, then the offline checker v2 review, then the A3 results report, for the owner's review before any further action.
+>
 > **Status note, 2026-12-12 (N-1 to N-6 consolidated; A3 readiness prepared).**
 > - **Pass:** N-1, N-2, N-3 and N-4c.
 > - **Pending:**
