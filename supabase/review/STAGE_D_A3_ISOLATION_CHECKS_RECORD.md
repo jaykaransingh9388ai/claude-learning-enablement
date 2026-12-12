@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-5 and N-6: pending.
+> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point); N-4a, N-4b and N-4d open. N-5 and N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -144,11 +144,24 @@ All four sub-checks are recorded with evidence, **and**:
   - any key or token (the anon/publishable key, the service-role key, JWTs in log entries).
 - A screenshot should show the project name or the `/project/efvgqmkjscwwmosathan` address, so it can be tied to Development.
 
+### N-4c observation (owner's report, 2026-12-12, recorded as given)
+
+- Development project → Authentication → URL Configuration.
+- **Site URL:** `http://localhost:3000`.
+- **Redirect URLs:** none configured.
+- Inspection was read-only. No settings were modified.
+
+**Reviewer note**
+- `http://localhost:3000` is the Supabase default for a new project. With no Redirect URLs, email links from Development can only point to `localhost:3000`, never to the live site `claude-learning-enablement-2wnf.netlify.app`.
+- This matches the records: Stage E1 (set `http://localhost:5173`) has not been done, and no application has been connected to Development.
+- No review point is raised under the N-4c rule.
+- Recorded as an **observation**. N-4 as a whole is decided only when N-4a and N-4d evidence is in and N-4b is recorded.
+
 ### N-4 sub-check records (to be filled from your evidence)
 
 | Sub-check | Date/time (UTC) | Observed | Evidence | Result |
 |---|---|---|---|---|
 | N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
 | N-4b sign-up setting | | | | **Open** |
-| N-4c Site URL / Redirect URLs | | | | **Open** |
+| N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
 | N-4d API Gateway and Auth logs (24 h) | | | | **Open** |
