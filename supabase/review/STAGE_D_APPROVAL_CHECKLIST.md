@@ -2,6 +2,10 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (v4.3).** Lines 5 and 6 are done:
+> - run 3 is recorded as **PASS — Local Rehearsal** (`STAGE_D_REHEARSAL_RUN3_REPORT.md`, commit `f6d9ee0`);
+> - the open points before any hosted step are in `STAGE_D_CLOSURE_PACKAGE.md`: lines 2, 3 and 4, and proposals P-1, P-2b and D-T3t.
+>
 > - Each line is a separate approval, given in order.
 > - Nothing in Stage D runs on the development project before line 9.
 > - Production is never in scope.
