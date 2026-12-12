@@ -20,8 +20,8 @@
 # <results>/STACKS before each is created; the exit trap (also on Ctrl-C, SIGTERM, SIGHUP and every setup
 # failure) removes exactly those, then reports any of them that still exists.
 # Stacks, one after another (each removed before the next starts):
-#   S1  config (a) dxtm-defaults, build opt1=yes opt2=yes: pre-flight rejections (D-T2a-m), post-check
-#       rejections (D-T3a-s), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
+#   S1  config (a) dxtm-defaults, build opt1=yes opt2=yes: pre-flight rejections (D-T2a-o), post-check
+#       rejections (D-T3a-z, D-T3x2), injected failure (D-T1e), then apply and every test, rollback tests, re-apply
 #   S2  config (a), build opt1=yes opt2=no   } apply, tests, rollback, re-apply
 #   S3  config (a), build opt1=no  opt2=yes  }
 #   S4  config (a), build opt1=no  opt2=no   }
@@ -118,9 +118,13 @@ expect_success() { # expect_success <case> <desc> <file> <required text>...
   if [[ $rc -eq 0 && -z "$missing" ]] && ! grep -q 'ERROR' "$OUT/$c.out"; then ok "$c" "$d"; else bad "$c" "$d -> rc=$rc missing:$missing $(grep -m1 ERROR "$OUT/$c.out")"; fi
 }
 expect_stop() { # expect_stop <case> <desc> <file> <required text>...  (must fail, nothing committed)
+  # A required text starting with "!" must be ABSENT from the output (v4.4: shows which checks do NOT fire).
   local c="$1" d="$2" f="$3" m missing=""; shift 3
   one "$f" "$OUT/$c.out"; local rc=$?
-  for m in "$@"; do grep -qF -- "$m" "$OUT/$c.out" || missing="$missing [$m]"; done
+  for m in "$@"; do
+    if [[ "$m" == '!'* ]]; then ! grep -qF -- "${m#!}" "$OUT/$c.out" || missing="$missing [unexpected: ${m#!}]"
+    else grep -qF -- "$m" "$OUT/$c.out" || missing="$missing [$m]"; fi
+  done
   if [[ $rc -ne 0 && -z "$missing" ]]; then ok "$c" "$d -> $(grep -m1 -oE '(STOP|ERROR)[^|]{0,110}' "$OUT/$c.out")"; else bad "$c" "$d -> rc=$rc missing:$missing $(grep -m1 ERROR "$OUT/$c.out" | cut -c1-200)"; fi
 }
 
@@ -188,6 +192,8 @@ D-T2i1|sar "insert into auth.users (id, aud, role, email) values ('00000000-0000
 D-T2i2|q "insert into public.courses (slug, title) values ('d-t2i2', 'x')"|q "delete from public.courses where slug = 'd-t2i2'"|P9 public.courses rows
 D-T2l|q "grant truncate on public.courses to anon; insert into public.courses (slug, title) values ('d-t2l', 'x')"|q "revoke truncate on public.courses from anon; delete from public.courses where slug = 'd-t2l'"|P3 table privileges
 D-T2m|sa "alter table public.courses owner to supabase_admin"|sa "alter table public.courses owner to postgres"|P1b owners
+D-T2n|q "grant select on public.courses to anon with grant option"|q "revoke grant option for select on public.courses from anon"|courses anon SELECT WITH GRANT OPTION
+D-T2o|q "grant execute on function public.current_user_is_admin() to anon with grant option"|q "revoke grant option for execute on function public.current_user_is_admin() from anon"|current_user_is_admin() anon WITH GRANT OPTION
 EOF
 )"
   while IFS='|' read -r c chg undo exp; do
@@ -200,16 +206,18 @@ EOF
     eval "$undo" >/dev/null 2>"$OUT/$c.undo.err" </dev/null || die "$c undo failed: $(head -c 200 "$OUT/$c.undo.err")"
     state "$c-after" </dev/null
     if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then
-      [[ "$c" == D-T2h2 ]] && ok D-T2h2-x "set_updated_at() restored byte-identical (definition fingerprint equal to the Stage C baseline); exact Stage C state before the next row"
+      if [[ "$c" == D-T2h2 ]]; then ok D-T2h2-x "set_updated_at() restored byte-identical (definition fingerprint equal to the Stage C baseline); exact Stage C state before the next row"
+      else ok "$c-x" "nothing committed by the refused file: after the undo, schema report and all-grantees ACL inventory equal the baseline and the Stage C check passes"; fi
     elif [[ "$c" == D-T2h2 ]]; then bad D-T2h2-x "set_updated_at() not restored exactly"
     else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
   done <<<"$rows"
-  count_check D-T2-count "$n" "$(rows_of "$rows")" 15
+  count_check D-T2-count "$n" "$(rows_of "$rows")" 17
   grep -qF 'P9 public.courses rows' "$OUT/D-T2l.out" && ok D-T2l-b "several problems listed in one message" || bad D-T2l-b "D-T2l did not list both problems"
   # D-T2k: run by a role other than postgres (authenticator has a throwaway password on the local stack).
   local u2="${URL/postgres:/authenticator:}"
   psql "$u2" -X -q -c "$(cat "$F")" >"$OUT/D-T2k.out" 2>&1
   if [[ $? -ne 0 ]] && grep -qE 'STOP|permission denied' "$OUT/D-T2k.out" && precheck_c D-T2k-pc; then ok D-T2k "non-postgres role refused: $(grep -m1 -oE '(STOP|ERROR)[^|]{0,100}' "$OUT/D-T2k.out")"; else bad D-T2k "not refused"; fi
+  state D-T2k-after; same rej-base D-T2k-after && precheck_c D-T2k-pc2 && ok D-T2k-x "database unchanged: exact Stage C state" || bad D-T2k-x "database changed by D-T2k"
 
   # Post-check rejections: test-only builds with one statement inserted just before part 30.
   # Row format: case|statement|required text|more required text...  Every required text must appear in the
@@ -237,6 +245,14 @@ D-T3p|grant select (user_id) on public.admin_allowlist to service_role with gran
 D-T3q|create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false|Q11d service_role effective column privileges|admin_role_events.email UPDATE|admin_role_events.email d_t3q UPDATE
 D-T3r|create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true|Q11c service_role column privileges|admin_role_events.email d_t3r SELECT WITH GRANT OPTION
 D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|Q11c service_role column privileges|admin_role_events.reason PUBLIC REFERENCES
+D-T3t|grant select (reason) on public.admin_role_events to public|Q11c service_role column privileges|admin_role_events.reason PUBLIC SELECT|Q3 column privileges|!Q11d|!Q11b|!Q11e
+D-T3u|grant select on public.courses to anon with grant option|Q2 table privileges|courses anon SELECT WITH GRANT OPTION
+D-T3v|grant update (display_name) on public.profiles to authenticated with grant option|Q3 column privileges|profiles.display_name authenticated UPDATE WITH GRANT OPTION
+D-T3w|grant execute on function public.verify_certificate(text) to anon with grant option|Q5 function EXECUTE|verify_certificate(text) anon WITH GRANT OPTION
+D-T3x|create role d_t3x nologin; grant insert on public.admin_allowlist to d_t3x; grant d_t3x to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3x', 'SET') and not pg_has_role('service_role', 'd_t3x', 'USAGE') and has_table_privilege('d_t3x', 'public.admin_allowlist', 'INSERT') and not has_table_privilege('service_role', 'public.admin_allowlist', 'INSERT')) then raise exception 'D-T3x premise not met'; end if; end $$|Q11e privileges on admin objects held by a role service_role is a member of|admin_allowlist d_t3x INSERT|!Q11a|!Q11b|!Q11c|!Q11d
+D-T3x2|create role d_t3x2a nologin; create role d_t3x2b nologin; grant delete on public.admin_role_events to d_t3x2a with grant option; grant d_t3x2a to d_t3x2b with inherit true, set true; grant d_t3x2b to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3x2a', 'SET') and not pg_has_role('service_role', 'd_t3x2a', 'USAGE') and has_table_privilege('d_t3x2a', 'public.admin_role_events', 'DELETE WITH GRANT OPTION') and not has_table_privilege('service_role', 'public.admin_role_events', 'DELETE')) then raise exception 'D-T3x2 premise not met'; end if; end $$|Q11e privileges on admin objects held by a role service_role is a member of|admin_role_events d_t3x2a DELETE WITH GRANT OPTION|!Q11a|!Q11b|!Q11c|!Q11d
+D-T3y|create role d_t3y nologin; grant usage on sequence public.admin_role_events_id_seq to d_t3y; grant d_t3y to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3y', 'SET') and not pg_has_role('service_role', 'd_t3y', 'USAGE') and has_sequence_privilege('d_t3y', 'public.admin_role_events_id_seq', 'USAGE') and not has_sequence_privilege('service_role', 'public.admin_role_events_id_seq', 'USAGE')) then raise exception 'D-T3y premise not met'; end if; end $$|Q11e privileges on admin objects held by a role service_role is a member of|admin_role_events_id_seq d_t3y USAGE|!Q4 sequence privileges|!Q11a|!Q11b
+D-T3z|create role d_t3z nologin; grant execute on function public.bootstrap_admin(uuid) to d_t3z; grant d_t3z to service_role with inherit false, set true; do $$ begin if not (pg_has_role('service_role', 'd_t3z', 'SET') and not pg_has_role('service_role', 'd_t3z', 'USAGE') and has_function_privilege('d_t3z', 'public.bootstrap_admin(uuid)', 'EXECUTE') and not has_function_privilege('service_role', 'public.bootstrap_admin(uuid)', 'EXECUTE')) then raise exception 'D-T3z premise not met'; end if; end $$|Q11e privileges on admin objects held by a role service_role is a member of|bootstrap_admin(uuid) d_t3z EXECUTE|!Q5 function EXECUTE|!Q11a|!Q11b
 EOF
 )"
   while IFS='|' read -r -a f; do
@@ -249,7 +265,7 @@ EOF
       ok "$c-x" "database unchanged after $c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role"
     else bad "$c-x" "database changed by $c"; fi
   done <<<"$rows"
-  count_check D-T3-count "$n" "$(rows_of "$rows")" 19
+  count_check D-T3-count "$n" "$(rows_of "$rows")" 27
   # D-T1e: a failure injected right after Phase 2 (before part 20).
   variant_insert "$F" "$SD/20_restrict_future_object_defaults.sql" "do \$\$ begin raise exception 'D-T1e injected failure'; end \$\$;" "$OUT/files/D-T1e.sql" || die "variant D-T1e"
   expect_stop D-T1e "failure after Phase 2 rolls everything back" "$OUT/files/D-T1e.sql" "D-T1e injected failure"
@@ -290,7 +306,11 @@ combo() { # combo <tag> <opt1> <opt2> <with-rejections:0|1>
   opt1_extension_probe "$tag" "$o1"
   auth_tests "$tag"
   sql_check "$tag-empty" "no account or row left by the tests" "select (select count(*) from auth.users) = 0 and (select count(*) from public.profiles) = 0 and (select count(*) from public.user_roles) = 0"
-  [[ "$4" == 1 ]] && { expect_stop "$tag-D-T2j" "Stage D file a second time is refused" "$F" "STOP (Stage C state check)" "P1 relations"; }
+  if [[ "$4" == 1 ]]; then
+    state "$tag-pre-2j"
+    expect_stop "$tag-D-T2j" "Stage D file a second time is refused" "$F" "STOP (Stage C state check)" "P1 relations"
+    state "$tag-post-2j"; same "$tag-pre-2j" "$tag-post-2j" && precheck_d "$tag-2j-pd" && ok "$tag-D-T2j-x" "database unchanged: exact Stage D state" || bad "$tag-D-T2j-x" "database changed by D-T2j"
+  fi
 
   # L4: rollback refusals, then rollback, then re-apply.
   rollback_refusals "$tag" "$o1" "$o2" "$RB"
@@ -388,6 +408,11 @@ EOF
     n=$((n+1))
     sar "$ins" >/dev/null 2>"$OUT/$tag-rr-$t.err" </dev/null || { bad "$tag-D-T16-$t" "setup: $(head -c 200 "$OUT/$tag-rr-$t.err")"; continue; }
     expect_stop "$tag-D-T16-$t" "rollback refused with a row in $t" "$RB" "STOP (rollback data check)" "$t:" </dev/null
+    # Before the test row is removed: the refused rollback dropped or changed nothing (schema report and
+    # all-grantees ACL inventory equal the state before the refusals; the exact Stage D check passes).
+    state "$tag-rr-$t-after" </dev/null
+    if same "$tag-before-rr" "$tag-rr-$t-after" && precheck_d "$tag-rr-$t-pd" </dev/null; then ok "$tag-D-T16-$t-x" "database unchanged by the refused rollback: exact Stage D state"
+    else bad "$tag-D-T16-$t-x" "database changed by the refused rollback"; fi
     sar "$del" >/dev/null </dev/null || die "D-T16 cleanup $t"
   done <<<"$rows"
   count_check "$tag-D-T16-count" "$n" "$(rows_of "$rows")" 15
@@ -396,7 +421,9 @@ EOF
   # D-T15a: rollback built with the other D-OPT-2 answer (always refused), and with opt1=yes when opt1=no was applied.
   local w2; [[ $o2 == yes ]] && w2=no || w2=yes
   expect_stop "$tag-D-T15a2" "rollback built with opt2=$w2 refused" "${BUILT[stage-d-rollback-opt1$o1-opt2$w2]}" "D-OPT-2"
+  state "$tag-after-15a2"; same "$tag-before-rr" "$tag-after-15a2" && precheck_d "$tag-15a2-pd" && ok "$tag-D-T15a2-x" "database unchanged: exact Stage D state" || bad "$tag-D-T15a2-x" "database changed by D-T15a2"
   if [[ $o1 == no ]]; then expect_stop "$tag-D-T15a1" "rollback built with opt1=yes refused" "${BUILT[stage-d-rollback-opt1yes-opt2$o2]}" "STOP (D-OPT-1 check)"
+    state "$tag-after-15a1"; same "$tag-before-rr" "$tag-after-15a1" && precheck_d "$tag-15a1-pd" && ok "$tag-D-T15a1-x" "database unchanged: exact Stage D state" || bad "$tag-D-T15a1-x" "database changed by D-T15a1"
   else ok "$tag-D-T15a1" "not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)"; fi
   # D-T17a: failure injected after the drops (before the Stage C restriction).
   variant_insert "$RB" "$root/supabase/dev/02_restrict_initial_schema_privileges.sql" "do \$\$ begin raise exception 'D-T17a injected failure'; end \$\$;" "$OUT/files/$tag-D-T17a.sql" || die "variant D-T17a"

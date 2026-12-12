@@ -80,9 +80,11 @@ begin
     v_problems := v_problems || ('P2b function definitions: ' || coalesce(v_list, 'none'));
   end if;
 
-  -- P3. Table privileges of anon, authenticated and PUBLIC: exactly the 15 explicit grants.
+  -- P3. Table privileges of anon, authenticated and PUBLIC: exactly the 15 explicit grants, none held WITH
+  --     GRANT OPTION (v4.4: an entry with the grant option reads "... WITH GRANT OPTION" and no longer matches).
   select coalesce(array_agg(e order by e), '{}') into v_actual from (
-    select c.relname || ' ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || ' ' || x.privilege_type as e
+    select c.relname || ' ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || ' ' || x.privilege_type
+           || case when x.is_grantable then ' WITH GRANT OPTION' else '' end as e
     from pg_class c cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) x
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
       and (x.grantee = 0 or x.grantee::regrole::text in ('anon', 'authenticated'))) s;
@@ -99,9 +101,11 @@ begin
       and (x.grantee = 0 or x.grantee::regrole::text in ('anon', 'authenticated'))) s;
   if v_list is not null then v_problems := v_problems || ('P4 column privileges: ' || v_list); end if;
 
-  -- P5. Function EXECUTE for anon, authenticated and PUBLIC: exactly the C3 state.
+  -- P5. Function EXECUTE for anon, authenticated and PUBLIC: exactly the C3 state, none held WITH GRANT OPTION
+  --     (v4.4, as P3).
   select coalesce(array_agg(e order by e), '{}') into v_actual from (
-    select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end as e
+    select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end
+           || case when x.is_grantable then ' WITH GRANT OPTION' else '' end as e
     from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) x
     where p.pronamespace = 'public'::regnamespace and x.privilege_type = 'EXECUTE'
       and (x.grantee = 0 or x.grantee::regrole::text in ('anon', 'authenticated'))) s;
@@ -179,7 +183,7 @@ begin
   end if;
   raise notice 'STAGE C STATE CONFIRMED: 8 tables and 3 functions, all owned by postgres (function definitions match); '
     'exact privileges for PUBLIC, anon and authenticated (other roles not checked): 15 table grants, no column grants, '
-    'C3 function EXECUTE, no CREATE on public; 19 policies, RLS on, 1 auth trigger, 3 updated_at triggers, no data; '
+    'C3 function EXECUTE, none held WITH GRANT OPTION, no CREATE on public; 19 policies, RLS on, 1 auth trigger, 3 updated_at triggers, no data; '
     'future-object defaults: %.', v_defaults;
 end;
 $$;
