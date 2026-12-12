@@ -87,9 +87,16 @@ variant_remove() { python3 -I -c 'import sys; t=open(sys.argv[1]).read(); p=open
 
 # --- database helpers -----------------------------------------------------------------------------
 q()   { psql "$URL" -X -qAt -v ON_ERROR_STOP=1 -c "$1"; }
-sa()  { docker exec -i "$CUR-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "$1"; }
+# No "-i": the SQL is passed with -c, so docker exec needs no input. With -i it read the standard input of
+# the calling loop (the table of test rows) and silently ended that loop early (rehearsal run 1).
+sa()  { docker exec "$CUR-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "$1" </dev/null; }
 sar() { sa "set session_replication_role = replica; $1"; }   # superuser, triggers and FK checks off (test data only)
 one() { psql "$URL" -X -q -c "$(cat "$1")" >"$2" 2>&1; }      # whole file as ONE query, like the SQL Editor
+rows_of() { grep -c . <<<"$1"; }   # number of non-empty lines (test rows) in a table
+count_check() { # count_check <case> <processed> <rows in the table> <expected>: every planned row ran
+  if [[ "$2" -eq "$4" && "$3" -eq "$4" ]]; then ok "$1" "all $4 planned cases executed"
+  else bad "$1" "executed $2 of $3 rows in the table; expected $4 (a planned case was skipped or the table changed)"; fi
+}
 state() { # state <prefix>: schema report + all-grantees ACL inventory
   PGOPTIONS="-c search_path=" psql "$URL" -X -q -tA -F $'\t' -v ON_ERROR_STOP=1 -f "$root/supabase/reports/schema_comparison.sql" >"$OUT/$1.rep.tsv" || die "schema report $1"
   psql "$URL" -X -qAt -F $'\t' -v ON_ERROR_STOP=1 -f "$root/supabase/reports/acl_inventory_all_grantees.sql" >"$OUT/$1.acl.tsv" || die "ACL inventory $1"
@@ -160,15 +167,10 @@ opt_notices() { # notices a stage-d build must print
 rejections() { # rejections <stage-d file>
   local F="$1" c
   state rej-base
-  # name | change | undo | expected text
-  while IFS='|' read -r c chg undo exp; do
-    [[ -z "$c" ]] && continue
-    eval "$chg" >/dev/null 2>"$OUT/$c.setup.err" || { bad "$c" "setup failed: $(head -c 200 "$OUT/$c.setup.err")"; continue; }
-    expect_stop "$c" "pre-flight refuses: $exp" "$F" "STOP (Stage C state check)" "$exp"
-    [[ "$undo" == true ]] && continue   # restored separately below
-    eval "$undo" >/dev/null 2>"$OUT/$c.undo.err" || die "$c undo failed: $(head -c 200 "$OUT/$c.undo.err")"
-    state "$c-after"; if same rej-base "$c-after" && precheck_c "$c-pc"; then :; else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
-  done <<'EOF'
+  # name | change | undo | expected text. Rows are read from a variable (not the loop's stdin), every
+  # command in the loop has stdin from /dev/null, and the number of rows executed is checked (D-T2-count).
+  local rows n=0
+  rows="$(cat <<'EOF'
 D-T2a|q "grant truncate on public.courses to anon"|q "revoke truncate on public.courses from anon"|P3 table privileges
 D-T2b|q "revoke select on public.lessons from anon"|q "grant select on public.lessons to anon"|P3 table privileges
 D-T2c|q "grant update (display_name) on public.profiles to anon"|q "revoke update (display_name) on public.profiles from anon"|P4 column privileges
@@ -185,6 +187,17 @@ D-T2i2|q "insert into public.courses (slug, title) values ('d-t2i2', 'x')"|q "de
 D-T2l|q "grant truncate on public.courses to anon; insert into public.courses (slug, title) values ('d-t2l', 'x')"|q "revoke truncate on public.courses from anon; delete from public.courses where slug = 'd-t2l'"|P3 table privileges
 D-T2m|sa "alter table public.courses owner to supabase_admin"|sa "alter table public.courses owner to postgres"|P1b owners
 EOF
+)"
+  while IFS='|' read -r c chg undo exp; do
+    [[ -z "$c" ]] && continue
+    n=$((n+1))
+    eval "$chg" >/dev/null 2>"$OUT/$c.setup.err" </dev/null || { bad "$c" "setup failed: $(head -c 200 "$OUT/$c.setup.err")"; continue; }
+    expect_stop "$c" "pre-flight refuses: $exp" "$F" "STOP (Stage C state check)" "$exp" </dev/null
+    [[ "$undo" == true ]] && continue   # restored separately below
+    eval "$undo" >/dev/null 2>"$OUT/$c.undo.err" </dev/null || die "$c undo failed: $(head -c 200 "$OUT/$c.undo.err")"
+    state "$c-after" </dev/null; if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then :; else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
+  done <<<"$rows"
+  count_check D-T2-count "$n" "$(rows_of "$rows")" 15
   # D-T2h2 changes the body text (the fingerprint), then restores the exact original definition.
   # (Its "undo" is the restore below; the loop's state comparison already ran, so re-check.)
   q "$(awk '/^create or replace function public.set_updated_at\(\)/,/^\$\$;/' "$root/supabase/migrations/202612100001_initial_schema.sql")" || die "D-T2h2 restore"
@@ -200,17 +213,8 @@ EOF
   # STOP message. After each case: schema report + all-grantees ACL inventory (which lists every role and
   # every membership of service_role) equal the baseline, the Stage C pre-flight passes, and no test role
   # (d_t3*) exists.
-  local -a f
-  while IFS='|' read -r -a f; do
-    [[ ${#f[@]} -lt 3 ]] && continue
-    c="${f[0]}"; stmt="${f[1]}"
-    variant_insert "$F" "$SD/30_postcheck_stage_d_state.sql" "$stmt;" "$OUT/files/$c.sql" || die "variant $c"
-    expect_stop "$c" "post-check refuses: $stmt" "$OUT/files/$c.sql" "STOP (Stage D state check)" "${f[@]:2}"
-    state "$c-after"
-    if same rej-base "$c-after" && precheck_c "$c-pc" && [[ "$(q "select count(*) from pg_roles where rolname like 'd\\_t3%'")" == 0 ]]; then
-      ok "$c-x" "database unchanged after $c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role"
-    else bad "$c-x" "database changed by $c"; fi
-  done <<'EOF'
+  local -a f; n=0
+  rows="$(cat <<'EOF'
 D-T3a|grant truncate on public.quizzes to authenticated|Q2 table privileges
 D-T3b|grant select on public.quiz_answer_keys to anon|Q2 table privileges
 D-T3c|grant update (user_id) on public.certificates to authenticated|Q3 column privileges
@@ -223,7 +227,7 @@ D-T3i|grant create on schema public to authenticated|Q9 CREATE on schema public
 D-T3j|grant insert on public.admin_allowlist to service_role|Q11a service_role direct privileges
 D-T3k|revoke select on public.admin_role_events from service_role|Q11a service_role direct privileges
 D-T3l|grant execute on function public.revoke_admin(uuid, text) to service_role|Q11b service_role effective privileges
-D-T3m|create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m|Q1b owners
+D-T3m|create role d_t3m nologin; grant d_t3m to postgres; grant create on schema public to d_t3m; alter table public.quizzes owner to d_t3m|Q1b owners|quizzes owner=d_t3m
 D-T3n|grant update (granted_by) on public.admin_allowlist to service_role|Q11c service_role column privileges|admin_allowlist.granted_by service_role UPDATE|Q11d service_role effective column privileges
 D-T3o|grant select on public.admin_allowlist to service_role with grant option|Q11a service_role direct privileges|admin_allowlist SELECT WITH GRANT OPTION|Q11b service_role effective privileges
 D-T3p|grant select (user_id) on public.admin_allowlist to service_role with grant option|Q11c service_role column privileges|admin_allowlist.user_id service_role SELECT WITH GRANT OPTION|admin_allowlist.user_id SELECT WITH GRANT OPTION
@@ -231,12 +235,26 @@ D-T3q|create role d_t3q nologin; grant update (email) on public.admin_role_event
 D-T3r|create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true|Q11c service_role column privileges|admin_role_events.email d_t3r SELECT WITH GRANT OPTION
 D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|Q11c service_role column privileges|admin_role_events.reason PUBLIC REFERENCES
 EOF
+)"
+  while IFS='|' read -r -a f; do
+    [[ ${#f[@]} -lt 3 ]] && continue
+    n=$((n+1)); c="${f[0]}"; stmt="${f[1]}"
+    variant_insert "$F" "$SD/30_postcheck_stage_d_state.sql" "$stmt;" "$OUT/files/$c.sql" </dev/null || die "variant $c"
+    expect_stop "$c" "post-check refuses: $stmt" "$OUT/files/$c.sql" "STOP (Stage D state check)" "${f[@]:2}" </dev/null
+    state "$c-after" </dev/null
+    if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null && [[ "$(q "select count(*) from pg_roles where rolname like 'd\\_t3%'" </dev/null)" == 0 ]]; then
+      ok "$c-x" "database unchanged after $c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role"
+    else bad "$c-x" "database changed by $c"; fi
+  done <<<"$rows"
+  count_check D-T3-count "$n" "$(rows_of "$rows")" 19
   # D-T1e: a failure injected right after Phase 2 (before part 20).
   variant_insert "$F" "$SD/20_restrict_future_object_defaults.sql" "do \$\$ begin raise exception 'D-T1e injected failure'; end \$\$;" "$OUT/files/D-T1e.sql" || die "variant D-T1e"
   expect_stop D-T1e "failure after Phase 2 rolls everything back" "$OUT/files/D-T1e.sql" "D-T1e injected failure"
   state D-T1e-after; same rej-base D-T1e-after && precheck_c D-T1e-pc && ok D-T1e-x "no Phase 2 object left; exact Stage C state" || bad D-T1e-x "database changed"
   # D-T16a: the Stage D rollback on a Stage C database.
-  expect_stop D-T16a "rollback refuses on a Stage C database" "${BUILT[stage-d-rollback-opt1yes-opt2yes]}" "STOP (Stage D state check)"
+  expect_stop D-T16a "rollback refuses on a Stage C database" "${BUILT[stage-d-rollback-opt1yes-opt2yes]}" \
+    "STOP (Stage D state check)" "Q0 required Stage D objects missing" "public.admin_allowlist"
+  state D-T16a-after; same rej-base D-T16a-after && precheck_c D-T16a-pc && ok D-T16a-x "database unchanged: exact Stage C state" || bad D-T16a-x "database changed by D-T16a"
 }
 
 # --- one option combination on config (a) -------------------------------------------------------
@@ -343,12 +361,8 @@ auth_tests() { # D-T8, D-T8a, D-T9 through the real local Auth server; users rem
 rollback_refusals() { # D-T16 (one row in each table, and one account), D-T15a (wrong options), D-T17a (injected failure)
   local tag="$1" o1="$2" o2="$3" RB="$4" t ins del
   state "$tag-before-rr"
-  while IFS='|' read -r t ins del; do
-    [[ -z "$t" ]] && continue
-    sar "$ins" >/dev/null 2>"$OUT/$tag-rr-$t.err" || { bad "$tag-D-T16-$t" "setup: $(head -c 200 "$OUT/$tag-rr-$t.err")"; continue; }
-    expect_stop "$tag-D-T16-$t" "rollback refused with a row in $t" "$RB" "STOP (rollback data check)" "$t:"
-    sar "$del" >/dev/null || die "D-T16 cleanup $t"
-  done <<'EOF'
+  local rows n=0
+  rows="$(cat <<'EOF'
 auth.users|insert into auth.users (id, aud, role, email) values ('00000000-0000-4000-8000-00000000d161', 'authenticated', 'authenticated', 'd-t16@example.invalid')|delete from auth.users where id = '00000000-0000-4000-8000-00000000d161'
 public.profiles|insert into public.profiles (id) values ('00000000-0000-4000-8000-00000000d162')|delete from public.profiles
 public.user_roles|insert into public.user_roles (user_id, role) values ('00000000-0000-4000-8000-00000000d163', 'learner')|delete from public.user_roles
@@ -365,6 +379,15 @@ public.quiz_questions|insert into public.quiz_questions (quiz_id, prompt) values
 public.quiz_options|insert into public.quiz_options (question_id, label) values (gen_random_uuid(), 'x')|delete from public.quiz_options
 public.quiz_answer_keys|insert into public.quiz_answer_keys (question_id, correct_option_ids) values (gen_random_uuid(), array[gen_random_uuid()])|delete from public.quiz_answer_keys
 EOF
+)"
+  while IFS='|' read -r t ins del; do
+    [[ -z "$t" ]] && continue
+    n=$((n+1))
+    sar "$ins" >/dev/null 2>"$OUT/$tag-rr-$t.err" </dev/null || { bad "$tag-D-T16-$t" "setup: $(head -c 200 "$OUT/$tag-rr-$t.err")"; continue; }
+    expect_stop "$tag-D-T16-$t" "rollback refused with a row in $t" "$RB" "STOP (rollback data check)" "$t:" </dev/null
+    sar "$del" >/dev/null </dev/null || die "D-T16 cleanup $t"
+  done <<<"$rows"
+  count_check "$tag-D-T16-count" "$n" "$(rows_of "$rows")" 15
   state "$tag-after-rr"
   same "$tag-before-rr" "$tag-after-rr" && precheck_d "$tag-rr-pd" && ok "$tag-D-T16-x" "after the 15 refusals the database is exactly the Stage D state" || bad "$tag-D-T16-x" "state changed"
   # D-T15a: rollback built with the other D-OPT-2 answer (always refused), and with opt1=yes when opt1=no was applied.

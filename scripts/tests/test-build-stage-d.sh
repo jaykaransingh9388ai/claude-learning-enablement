@@ -50,7 +50,7 @@ if action == 'stage-d':
     if o1 == 'yes': parts.append(sd / '41_assert_opt1_applied.sql')
     parts.append(sd / ('42_assert_opt2_applied.sql' if o2 == 'yes' else '42_assert_opt2_declined.sql'))
 else:
-    parts = [sd / '50_rollback_refuse_if_data.sql', sd / '30_postcheck_stage_d_state.sql']
+    parts = [sd / '30_postcheck_stage_d_state.sql', sd / '50_rollback_refuse_if_data.sql']
     if o1 == 'yes': parts.append(sd / '41_assert_opt1_applied.sql')
     parts.append(sd / ('42_assert_opt2_applied.sql' if o2 == 'yes' else '42_assert_opt2_declined.sql'))
     parts.append('BODY')
@@ -103,9 +103,9 @@ for o1 in yes no; do for o2 in yes no; do
   check "rollback $o1/$o2 contains the dev/02 restriction unchanged" contains "$g" "$RS"
   check "rollback $o1/$o2 contains the rollback body (everything but begin;/commit;) unchanged" \
     bash -c "grep -v -E '^(begin|commit);[[:space:]]*\$' '$RB' > '$work/rbbody' && python3 -I -c 'import sys; sys.exit(0 if open(sys.argv[2]).read().rstrip(\"\\n\") in open(sys.argv[1]).read() else 1)' '$g' '$work/rbbody'"
-  check "rollback $o1/$o2: data check, then Stage D check, then body, then restriction, then Stage C check" \
+  check "rollback $o1/$o2: Stage D check, then data check, then body, then restriction, then Stage C check" \
     python3 -I -c 'import sys; t=open(sys.argv[1]).read(); idx=[t.index(open(p).read()) for p in sys.argv[2:5]] + [t.index("-- 0. Report what this rollback will discard"), t.index(open(sys.argv[5]).read()), t.rindex(open(sys.argv[6]).read())]; sys.exit(0 if idx[0]<idx[1]<idx[3]<idx[4]<idx[5] and idx[2]<idx[3] else 1)' \
-    "$g" "$SD/50_rollback_refuse_if_data.sql" "$SD/30_postcheck_stage_d_state.sql" "$SD/42_assert_opt2_$([[ $o2 == yes ]] && echo applied || echo declined).sql" "$RS" "$SD/10_preflight_stage_c_state.sql"
+    "$g" "$SD/30_postcheck_stage_d_state.sql" "$SD/50_rollback_refuse_if_data.sql" "$SD/42_assert_opt2_$([[ $o2 == yes ]] && echo applied || echo declined).sql" "$RS" "$SD/10_preflight_stage_c_state.sql"
 done; done
 
 echo "== 3. Options are applied and checked only when approved"

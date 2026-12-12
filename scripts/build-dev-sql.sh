@@ -20,7 +20,8 @@
 #                   stage-d/20 (future-object defaults); 21 (D-OPT-1 apply or notice); 22 (D-OPT-2 apply,
 #                   only if yes); 30 (exact Stage D state); 41 (only if D-OPT-1 yes); 42 (D-OPT-2 state); commit;
 #   stage-d-rollback  --opt1=yes|no --opt2=yes|no   (the options the applied Stage D file was built with)
-#                   begin; guard; stage-d/50 (refuse if any data); 30; 41 (if yes); 42; the Phase 2 rollback
+#                   begin; guard; stage-d/30 (exact Stage D state; first, so a wrong database is refused by it);
+#                   50 (refuse if any data); 41 (if yes); 42; the Phase 2 rollback
 #                   body (unchanged, its own begin;/commit; lines removed); dev/02 restriction (unchanged);
 #                   stage-d/52 (C3 function grants); 53 (only if D-OPT-2 yes); 10 (exact Stage C state);
 #                   54 (future-object defaults still restricted); 41 (if D-OPT-1 yes); commit;
@@ -92,7 +93,7 @@ elif [[ "$action" == stage-d ]]; then
   outcome="-- One transaction: guard; exact Stage C state check; Phase 2; future-object defaults; options
 --   (D-OPT-1 $opt1, D-OPT-2 $opt2); exact Stage D state check. Any failure aborts it and nothing is committed."
 elif [[ "$action" == stage-d-rollback ]]; then
-  outcome="-- One transaction: guard; refuse if any data; exact Stage D state check (D-OPT-1 $opt1, D-OPT-2 $opt2);
+  outcome="-- One transaction: guard; exact Stage D state check; refuse if any data (D-OPT-1 $opt1, D-OPT-2 $opt2);
 --   Phase 2 rollback; Stage C table restriction; C3 function grants; exact Stage C state check;
 --   future-object defaults still restricted. Any failure aborts it and nothing is committed."
 else
@@ -144,8 +145,8 @@ stage_d_files() { # the ordered source list for stage-d / stage-d-rollback (deci
     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
     if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
   else
-    echo "$d/50_rollback_refuse_if_data.sql"
     echo "$d/30_postcheck_stage_d_state.sql"
+    echo "$d/50_rollback_refuse_if_data.sql"
     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
     if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
     echo "BODY:$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql"
