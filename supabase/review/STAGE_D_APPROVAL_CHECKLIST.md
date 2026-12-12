@@ -14,6 +14,15 @@
 >   - **Correction (owner's request):** the "dashboard" label on the administrative and health log entries is an inference. The evidence shows only path, method, status and time, not the caller. These entries are now recorded as **unattributed: a review point, not a stop**, until the entry details or the owner's confirmation attribute them. Stop conditions unchanged.
 >   - Remaining gaps GN-1 to GN-8: exact user count; sign-up and Confirm email values; time of the N-4c observation; 24-hour range for both logs; full pagination; searches `rest/v1`, `signup`, `token`; callers of the administrative entries; display time zone.
 >   - **N-4 overall: not passed; pending independent review.** No stop condition seen so far.
+>   - The correction was accepted by you and the independent reviewer. Six controls are now in force:
+>     - no attribution to your dashboard without evidence;
+>     - unknown callers stay "caller not shown";
+>     - HTTP 200 is not proof that a request was expected or authorised;
+>     - each sub-check is assessed independently;
+>     - unavailable evidence is recorded as a limitation;
+>     - stop conditions are not weakened.
+>   - GN-7 can close as a recorded limitation if Supabase does not show the caller.
+>   - You are collecting the evidence for GN-1 to GN-8. A consolidated assessment (evidence, findings, gaps, stop conditions, and Pass, Fail or Pending) follows once it is received.
 > - **N-5 and N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >

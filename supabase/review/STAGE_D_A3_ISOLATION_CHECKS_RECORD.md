@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: last hour only assessed (no stop condition seen; administrative entries' origin not evidenced); **pending independent review: incomplete**. N-4a and N-4b open. Remaining gaps GN-1 to GN-8 and the consolidated assessment: see the N-4 section. **N-4 overall: not passed; pending independent review.** N-5 and N-6: pending.
+> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: last hour only assessed (no stop condition seen; administrative entries' origin not evidenced); **pending independent review: incomplete**. N-4a and N-4b open. Remaining gaps GN-1 to GN-8 and the consolidated assessment: see the N-4 section. The correction and the six controls were accepted by the owner; evidence for GN-1 to GN-8 is being collected. **N-4 overall: not passed; pending independent review.** N-5 and N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -279,6 +279,61 @@ What can and cannot be said:
 - **Time-sensitive:** N-4a and N-4d must be repeated immediately before D2.
 - **Nothing was changed:** no authentication setting, SQL, database change, D1a, D1b or D2.
 - **A3 execution requires the owner's separate explicit approval.**
+
+### N-4: owner's review of the correction, controls and completion plan (2026-12-12)
+
+**Review outcome (owner and independent reviewer).**
+- The attribution correction is accepted. The record now says "caller not shown" for the administrative and health entries.
+- The evidence standard is accepted.
+- N-4 stays **pending**.
+- The gap list GN-1 to GN-8 is accepted, with these priorities:
+
+| Gap | Priority |
+|---|---|
+| GN-1 user count | High |
+| GN-2 sign-up and Confirm email | High |
+| GN-3 N-4c observation time | Low |
+| GN-4 24-hour logs | High |
+| GN-5 all log results | High |
+| GN-6 API Gateway searches | High |
+| GN-7 caller attribution | High |
+| GN-8 display time zone | Medium |
+
+**Controls in force for the rest of N-4** (owner's instruction)
+1. No API Gateway or Auth request is attributed to the owner's dashboard unless the available evidence establishes its origin.
+2. Unknown callers stay classified as **"caller not shown"**.
+3. HTTP 200 is **not** read as proof that a request was expected or authorised. It shows only that the request succeeded.
+4. N-4a, N-4b, N-4c and N-4d are assessed independently. A result in one does not carry over to another.
+5. Evidence that is unavailable is recorded as a **limitation**, never assumed to pass.
+6. No existing stop condition is weakened.
+
+**Clarification of earlier wording.** The "Attribution correction" above says the public website cannot be the caller, because administrative endpoints do not accept the public key. That statement is reasoning from Supabase's documented design together with N-1 to N-3. It is **not** evidence of who the caller was, and the entries stay "caller not shown".
+
+**GN-7 qualification.** The owner is not required to prove the origin of every request when Supabase does not show it.
+- If an entry's details do not show the caller, record: **"Caller not shown: Supabase log details do not expose the origin (limitation)."**
+- The entry stays "caller not shown". GN-7 is then closed **as a recorded limitation, not as a pass**.
+- Whether such entries are acceptable for A3 is decided in the final N-4 assessment, and that decision is the owner's.
+
+**Collection sequence** (owner; look only, no setting changed)
+1. **N-4a:** Authentication → Users. Capture the complete list or the empty-state message, with the project identity visible, and record the exact count.
+2. **N-4b:** capture "Allow new users to sign up" and "Confirm email" as shown. Change neither.
+3. **N-4d, API Gateway:** set **Last 24 hours** and review every page, including the 9th result from the earlier view. Then search separately for `rest/v1`, `signup` and `token`.
+4. **N-4d, Auth:** set **Last 24 hours** and inspect every result. Note any authentication-related events and any errors.
+5. **N-4c:** keep the existing observation (`http://localhost:3000`, no Redirect URLs), and add the date and time it was observed.
+
+Also record the dashboard's display time zone (GN-8), if shown. If it is not shown, record that as a limitation.
+
+**Format of the consolidated N-4 assessment** (to be prepared once the evidence is received)
+
+| Section | Content |
+|---|---|
+| Evidence observed | For each sub-check: exactly what was shown, with the filter or range in effect, the date and time, and the evidence reference |
+| Findings | For each sub-check separately: what the evidence establishes, and what it does not |
+| Unresolved gaps | Each GN item: closed by evidence, closed as a recorded limitation, or still open |
+| Stop conditions | Each N-4 stop condition: triggered, not triggered, or cannot be determined |
+| Final recommendation | **Pass**, **Fail** or **Pending**, for each sub-check and for N-4 overall. Pass only if every pass rule is met by evidence and every limitation or review point has the owner's explicit acceptance. Fail if any stop condition is triggered. Otherwise Pending |
+
+**Boundaries (unchanged).** No SQL. No change to Supabase authentication settings, database permissions or Netlify settings. A3 is not started. A3 and every later database change need the owner's separate explicit approval.
 
 ### N-4 sub-check records (to be filled from your evidence)
 
