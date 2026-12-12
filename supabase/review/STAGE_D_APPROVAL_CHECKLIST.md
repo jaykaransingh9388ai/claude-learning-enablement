@@ -2,6 +2,11 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (T-1 prepared).**
+> - A0 decided: DEC-1, DEC-2, DEC-3 and D4 = YES; D2 and rollback hashes confirmed by you against the v4.4 register.
+> - T-1 implemented offline (code commit `a93a5403d404`): `stage-d-tests` and `stage-d-verify`. It awaits **A1** review: `STAGE_D_T1_CHANGELOG.md`.
+> - The v4.4 SQL, generated files, hashes and Run 1–4 evidence are unchanged. Nothing hosted is authorised; A4 (D2) needs its own approval.
+>
 > **Status note, 2026-12-12 (hosted proposal prepared).**
 > - Line 4: G4 is recorded (9.11a); G1–G3 are an accepted, disclosed evidence limitation (9.11b).
 > - Lines 7–12 are now detailed, with gates A0–A7, in `STAGE_D_HOSTED_DEV_PROPOSAL.md`, which awaits your review (A0).

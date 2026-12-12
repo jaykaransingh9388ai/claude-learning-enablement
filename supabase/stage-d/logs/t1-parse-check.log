@@ -1,0 +1,27 @@
+# T-1 parser-only checks, 2026-12-12T14:24Z. pglast v8.9 (libpg_query, PostgreSQL 17 grammar). NO database started or contacted.
+# Files built at T-1 commit a93a5403d404 in a clean worktree. Proves grammar and statement structure only, not behaviour.
+## scripts/tests/parse-check-sql.py (unchanged): every statement and every DO block's PL/pgSQL
+OK stage-d-tests-efvgqmkjscwwmosathan.sql: 44 statements, 8 DO blocks
+OK stage-d-verify-opt1no-opt2no-efvgqmkjscwwmosathan.sql: 5 statements, 3 DO blocks
+OK stage-d-verify-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: 5 statements, 3 DO blocks
+OK stage-d-verify-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: 6 statements, 4 DO blocks
+OK stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 6 statements, 4 DO blocks
+exit 0
+## scripts/tests/check-txn-structure.py (new): stage-d-tests
+OK  stage-d-tests-efvgqmkjscwwmosathan.sql: 44 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (43, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 8, 'CreateSchemaStmt': 2, 'GrantStmt': 4, 'CreateFunctionStmt': 7, 'SelectStmt': 11, 'CreateStmt': 3, 'InsertStmt': 2, 'VariableSetStmt': 4, 'CreateSeqStmt': 1}
+exit 0
+## scripts/tests/check-txn-structure.py --only-do (new): the four stage-d-verify files
+OK  stage-d-verify-opt1no-opt2no-efvgqmkjscwwmosathan.sql: 5 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (4, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 3} (only DO blocks between BEGIN and ROLLBACK required)
+OK  stage-d-verify-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: 5 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (4, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 3} (only DO blocks between BEGIN and ROLLBACK required)
+OK  stage-d-verify-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+OK  stage-d-verify-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+exit 0
+## negative self-test of check-txn-structure.py on doctored scratch copies (each must be BAD, exit 1)
+BAD end.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_COMMIT')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+exit 1 (end.sql: final rollback; replaced by end;)
+BAD commit.sql: 6 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_COMMIT')]; kinds {'TransactionStmt': 2, 'DoStmt': 4} (only DO blocks between BEGIN and ROLLBACK required)
+exit 1 (commit.sql: final rollback; replaced by commit;)
+BAD a.sql: 7 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (5, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 2, 'DoStmt': 4, 'SelectStmt': 1} (only DO blocks between BEGIN and ROLLBACK required)
+exit 1 (a.sql: select 1; after rollback;)
+BAD t.sql: 45 top-level statements; transaction statements [(0, 'TRANS_STMT_BEGIN'), (1, 'TRANS_STMT_SAVEPOINT'), (44, 'TRANS_STMT_ROLLBACK')]; kinds {'TransactionStmt': 3, 'DoStmt': 8, 'CreateSchemaStmt': 2, 'GrantStmt': 4, 'CreateFunctionStmt': 7, 'SelectStmt': 11, 'CreateStmt': 3, 'InsertStmt': 2, 'VariableSetStmt': 4, 'CreateSeqStmt': 1}
+exit 1 (t.sql: stage-d-tests with a savepoint after begin;)
