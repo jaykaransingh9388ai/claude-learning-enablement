@@ -333,6 +333,38 @@ Also record the dashboard's display time zone (GN-8), if shown. If it is not sho
 | Stop conditions | Each N-4 stop condition: triggered, not triggered, or cannot be determined |
 | Final recommendation | **Pass**, **Fail** or **Pending**, for each sub-check and for N-4 overall. Pass only if every pass rule is met by evidence and every limitation or review point has the owner's explicit acceptance. Fail if any stop condition is triggered. Otherwise Pending |
 
+**Evidence Register** (owner's request, 2026-12-12). This is a required part of the consolidated N-4 assessment. Each conclusion in that assessment cites the Evidence IDs it rests on.
+
+The register has these columns:
+
+| Column | Content |
+|---|---|
+| Evidence ID | E-1, E-2, … in the order received. An ID is never reused or renumbered. |
+| Related check | N-4a, N-4b, N-4c or N-4d (one only) |
+| Evidence description | What the item shows, including the page and the filter or range in effect |
+| Observation date and time | As stated or shown. Dashboard display time is labelled as such until the time zone is known (GN-8) |
+| Source | Screenshot, dashboard observation (owner's typed report) or log export |
+| Finding | What the item establishes, restricted to direct observation |
+| Status | Pass, Fail, Pending or Limitation |
+
+**Facts, interpretations and recommendations kept apart.** In the consolidated assessment, every statement is placed under exactly one of these labels:
+- **Observed:** exactly what the evidence shows, quoted or transcribed;
+- **Interpretation:** what the reviewer infers from it, with the reasoning stated;
+- **Recommendation:** what the reviewer proposes. It is for the owner to decide.
+
+The register's "Finding" column holds observed facts only. Interpretations and recommendations go in the assessment text.
+
+**Register as it stands (draft).** It is built from the evidence already recorded above. No evidence has been changed, and every Status stays Pending until the consolidated assessment.
+
+| Evidence ID | Related check | Evidence description | Observation date and time | Source | Finding (observed) | Status |
+|---|---|---|---|---|---|---|
+| E-1 | N-4a | Authentication → Users, first look | 2026-12-12, time not stated | Dashboard observation | The owner reports that the user table "appears empty". The exact count is not stated | Pending |
+| E-2 | N-4c | Authentication → URL Configuration | 2026-12-12, time not stated | Dashboard observation (the owner holds a screenshot) | Site URL `http://localhost:3000`. Redirect URLs: none configured | Pending |
+| E-3 | N-4d | Logs → API Gateway, filter "Last hour", project `Claude-learning-hub-dev` | 2026-12-12. Entries 21:34:34 to 21:45:20, dashboard display time, time zone not shown | Screenshot (kept by the owner, not committed) | "Showing 9 results"; 8 visible, all status 200:<br>• GET `/auth/v1/admin/custom-providers` ×4;<br>• OPTIONS on the same path ×1;<br>• POST `/admin/v1/network-bans/retrieve` ×2;<br>• GET `/rest-admin/v1/ready` ×1.<br>No caller shown. The 9th result is not visible | Pending |
+| E-4 | N-4d | Logs → Auth, filter "Last hour" (chart 08:45pm to 09:45pm) | 2026-12-12. Entries 21:38:55 to 21:45:20, dashboard display time | Screenshot (kept by the owner, not committed) | 4 entries, severity INFO, message `/ \| request completed`, at 21:45:20, 21:44:19, 21:40:06 and 21:38:55. No other severity shown | Pending |
+
+New evidence for GN-1 to GN-8 will be entered as E-5 onwards.
+
 **Boundaries (unchanged).** No SQL. No change to Supabase authentication settings, database permissions or Netlify settings. A3 is not started. A3 and every later database change need the owner's separate explicit approval.
 
 ### N-4 sub-check records (to be filled from your evidence)

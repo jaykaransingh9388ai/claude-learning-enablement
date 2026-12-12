@@ -22,7 +22,7 @@
 >     - unavailable evidence is recorded as a limitation;
 >     - stop conditions are not weakened.
 >   - GN-7 can close as a recorded limitation if Supabase does not show the caller.
->   - You are collecting the evidence for GN-1 to GN-8. A consolidated assessment (evidence, findings, gaps, stop conditions, and Pass, Fail or Pending) follows once it is received.
+>   - You are collecting the evidence for GN-1 to GN-8. A consolidated assessment (evidence, findings, gaps, stop conditions, and Pass, Fail or Pending) follows once it is received. Review of the controls accepted; no new issues. The assessment will include an **Evidence Register** (E-1 onwards; draft E-1 to E-4 started), and statements will be labelled Observed, Interpretation or Recommendation.
 > - **N-5 and N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >
