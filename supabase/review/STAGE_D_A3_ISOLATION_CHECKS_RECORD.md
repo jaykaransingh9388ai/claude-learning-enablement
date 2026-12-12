@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point); N-4a, N-4b and N-4d open. N-5 and N-6: pending.
+> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: owner's review done, screenshots not yet received; **pending independent review**. N-4a and N-4b open. **N-4 overall: pending independent review.** N-5 and N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -157,6 +157,13 @@ All four sub-checks are recorded with evidence, **and**:
 - No review point is raised under the N-4c rule.
 - Recorded as an **observation**. N-4 as a whole is decided only when N-4a and N-4d evidence is in and N-4b is recorded.
 
+### N-4d status (2026-12-12)
+
+- The owner reports completing the read-only review of the Development project's API Gateway and Auth logs for the last 24 hours, with screenshots.
+- **The screenshots did not reach the reviewer:** no attachment and no image file was received.
+- So nothing about the log contents is recorded here: no request counts, no Auth events, no errors.
+- N-4d stays **pending independent review** until the screenshots, or a typed description of what each log page shows, are received and assessed against the N-4d rule above.
+
 ### N-4 sub-check records (to be filled from your evidence)
 
 | Sub-check | Date/time (UTC) | Observed | Evidence | Result |
@@ -164,4 +171,4 @@ All four sub-checks are recorded with evidence, **and**:
 | N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
 | N-4b sign-up setting | | | | **Open** |
 | N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
-| N-4d API Gateway and Auth logs (24 h) | | | | **Open** |
+| N-4d API Gateway and Auth logs (24 h) | 2026-12-12 (time not stated) | Owner reports a completed read-only review of the API Gateway and Auth logs for the last 24 hours. **The screenshots have not been received by the reviewer**, so no finding is recorded yet | Screenshots held by the owner; not yet received | **Pending independent review** |

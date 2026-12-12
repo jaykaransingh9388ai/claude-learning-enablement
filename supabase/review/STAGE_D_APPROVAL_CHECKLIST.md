@@ -9,7 +9,9 @@
 > - **Netlify is not a route to Development** (N-1 to N-3 agree).
 > - **N-4 started, not passed:** four separate sub-checks: N-4a user count, N-4b sign-up setting, N-4c Site URL, N-4d API Gateway and Auth logs (24 h). Results are recorded only from your evidence. Initial impression: the Users table appears empty; the exact zero is not yet confirmed.
 >   - N-4c observed: Site URL `http://localhost:3000`, no Redirect URLs (the default; no review point). This is an observation, not a final pass.
->   - Still open: N-4a (exact user count), N-4b (sign-up setting), N-4d (24-hour API Gateway and Auth logs).
+>   - N-4d: your log review is done, but the screenshots have not been received; pending independent review.
+>   - Still open: N-4a (exact user count), N-4b (sign-up setting).
+>   - **N-4 overall: pending independent review.**
 > - **N-5 and N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >
