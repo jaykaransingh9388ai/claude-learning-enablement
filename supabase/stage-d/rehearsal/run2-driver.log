@@ -1,0 +1,5 @@
+=== image 17.12.0.002 start 2026-12-12T13:03:34Z
+first FAIL seen; SIGTERM to harness pid 812 at 2026-12-12T13:03:57Z
+exit code: 143
+=== image 17.12.0.002 end 2026-12-12T13:03:58Z exit 143
+STOPPED: image 17.12.0.002 did not pass; image 2 not started

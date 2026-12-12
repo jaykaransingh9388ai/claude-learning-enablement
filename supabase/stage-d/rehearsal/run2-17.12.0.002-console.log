@@ -1,0 +1,16 @@
+Run 812-sgqjxsxi; results folder: /home/user/clh-stage-d-rehearsal/run2/17.12.0.002
+PASS  L0  all 11 files built from clean commit cb3d39720353; the 8 Stage D files equal the reviewed copies (line 1 excepted)
+== S1: dxtm-defaults, opt1=yes opt2=yes (image supabase/postgres:17.12.0.002)
+PASS  D-T2a  pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2b  pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+PASS  D-T2c  pre-flight refuses: P4 column privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P4 column privileges: profil
+PASS  D-T2d  pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  D-T2e  pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+PASS  D-T2f1  pre-flight refuses: P6 RLS disabled -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 RLS disabled: courses. No
+PASS  D-T2f2  pre-flight refuses: P6 policies -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 policies: certificates.ce
+PASS  D-T2g1  pre-flight refuses: P7 auth.users triggers -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P7 auth.users triggers: on_a
+PASS  D-T2g2  pre-flight refuses: P7 auth.users triggers -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P7 auth.users triggers: d_t2
+PASS  D-T2h1  pre-flight refuses: P2 functions -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P2 functions: current_user_i
+PASS  D-T2h2  pre-flight refuses: P2b function definitions -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P2b function definitions: cu
+PASS  D-T2i1  pre-flight refuses: P9 auth.users rows -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P2b function definitions: cu
+FAIL  D-T2i1-x  database not back to the exact Stage C state after D-T2i1
