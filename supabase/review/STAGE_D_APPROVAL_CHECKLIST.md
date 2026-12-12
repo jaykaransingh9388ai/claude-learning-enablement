@@ -2,6 +2,17 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-12 (A3 results report, revision 2.5). This supersedes the notes below for current status; those notes are kept as history.**
+> - **A3 execution completed on 12 December 2026:** D1a, then D1b, on Development `efvgqmkjscwwmosathan`, run by the owner.
+> - **A3 result:** PASS WITH DOCUMENTED OBSERVATION, **pending the owner's explicit acceptance** (O-2).
+>   - Checker v2: B1, B2, B4, B5 and B6 PASS; **B3 FAIL retained**, with its documented observation (the `implicit` note).
+>   - Local SHA-256 outputs: verified.
+>   - D1b CSV `cd4634df…ea14`: 486 rows; independently checked; `clh_env` rows present.
+> - **The original D1a execution screenshot is unavailable** (a disclosed limitation). D1a's location and result rest on the owner's statement.
+> - **O-1 (the screenshot identity clarification): RESOLVED** on the owner's clarification. It showed the Development project `Claude-learning-hub-dev` with the default-branch "PRODUCTION" badge, not the Production project. It is **not** D1a execution evidence.
+> - **A4/D2: NOT AUTHORISED.** Prerequisites O-3 to O-9: `STAGE_D_OUTSTANDING_ITEMS_REGISTER.md`.
+> - No SQL run, no hosted change.
+>
 > **Status note, 2026-12-12 (A3 results report, revision 2.4).**
 > - **Offline `clh_env` check completed:** the existing D1b CSV (`cd4634df…ea14`) contains `schema,clh_env,postgres,CREATE` and `schema,clh_env,postgres,USAGE`. This **supports D1b having run against the marked Development project**. It does **not** independently establish where D1a was executed.
 > - **The original D1a Development screenshot remains unavailable** (an evidence limitation).

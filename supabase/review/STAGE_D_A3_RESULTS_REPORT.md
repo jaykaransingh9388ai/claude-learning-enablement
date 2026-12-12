@@ -1,6 +1,18 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
-> **Revision 2.4, 2026-12-12: for acceptance review. A3 remains PENDING the owner's explicit acceptance.** §2a: the offline `clh_env` check of the existing D1b CSV is **completed**. The CSV contains `schema,clh_env,postgres,CREATE` and `schema,clh_env,postgres,USAGE`.
+> **Revision 2.5, 2026-12-12: for acceptance review. Current status:**
+> - **A3 executed** by the owner on 12 December 2026 (D1a, then D1b, on Development).
+> - **Result: PASS WITH DOCUMENTED OBSERVATION, PENDING the owner's explicit acceptance.**
+> - **A4/D2: NOT AUTHORISED.**
+>
+> Revision 2.5 records the owner's O-1 clarification (§2a):
+> - the excluded screenshot showed the Development project `Claude-learning-hub-dev` (reference `efvgqmkjscwwmosathan`), with the orange "PRODUCTION" badge beside the branch `main`;
+> - it is the Development project, not the Production project `mxnwudtbfzytphxkcsvv`;
+> - **O-1 is RESOLVED** on the owner's clarification.
+>
+> **The screenshot does not prove D1a's execution.** The original D1a execution screenshot remains **unavailable**. The B3 FAIL and its documented observation are unchanged. Findings and evidence are otherwise unchanged.
+>
+> **Revision 2.4, 2026-12-12.** §2a: the offline `clh_env` check of the existing D1b CSV is **completed**. The CSV contains `schema,clh_env,postgres,CREATE` and `schema,clh_env,postgres,USAGE`.
 > - This supports D1b having run against the marked Development project.
 > - It does **not** independently establish where D1a was executed.
 > - The original D1a screenshot remains **unavailable**.
@@ -70,7 +82,7 @@
 | Predictions P-1 to P-4 | All confirmed (section 4) | **Independently confirmed** | Checked by the independent reviewer against the CSV and the reference TSV; also checked by the owner |
 | Owner's local hash outputs for D1a and D1b (package §4.3) | Match `c5094d72…4852` (D1a) and `943d36cb…f800` (D1b) | **Verified** | Owner's verification (revision 2.3). The output text is held by the owner |
 | D1a original Development execution screenshot (`Success. No rows returned`, the `/project/efvgqmkjscwwmosathan` address, the time) | — | **Unavailable / pending** | The original is not available. No replacement has been generated, and D1a has not been re-run |
-| A screenshot showing a Production environment | — | **Excluded: not Development evidence** | Identified by the owner (see §2a) |
+| A screenshot first described as showing a Production environment | — | **Excluded as D1a execution evidence.** O-1 resolved (revision 2.5): the owner clarifies that it shows the Development project `Claude-learning-hub-dev` (`efvgqmkjscwwmosathan`) with the default-branch "PRODUCTION" badge, not the Production project | Owner (see §2a) |
 
 **Evidence status (revision 2.3).**
 - **D1b:** the evidence is complete and verified (CSV, data-row count, checker v2 result, P-1 to P-4).
@@ -97,12 +109,19 @@
 
   Without D1a evidence, both rest on the owner's statement.
 
-**Open point, for the owner: what does the excluded screenshot show?** Without it, it cannot be determined which of these applies:
+**Point O-1: what does the excluded screenshot show?** (Raised in revision 2.3; **resolved in revision 2.5**, see below.) The two possibilities considered were:
 
 | What the excluded screenshot shows | Meaning | Consequence |
 |---|---|---|
 | Project `Claude-learning-hub-dev`, the address containing `/project/efvgqmkjscwwmosathan`, and the orange **"PRODUCTION"** badge next to the branch `main` | That badge is Supabase's label for a project's default branch. The project is still Development (record 9.10; isolation record, N-4d) | Not a Production session. It still cannot replace the missing D1a evidence unless it is the original D1a screenshot |
 | The address `/project/mxnwudtbfzytphxkcsvv` or the Production project name | A SQL Editor session on the **Production** project | **To be reported and reviewed separately as a possible deviation, before A3 acceptance.** Production access was not authorised. If D1a was run there, its guard would refuse (no marker; Production reference); D1b has no guard. No conclusion is drawn here |
+
+**O-1 resolution (revision 2.5): owner's clarification, recorded as given.**
+- The excluded screenshot showed the **Development** project `Claude-learning-hub-dev`, project reference `efvgqmkjscwwmosathan`, with the orange **PRODUCTION** badge displayed beside the branch `main`.
+- It was the Development project, not the separate Production project (`mxnwudtbfzytphxkcsvv`).
+- **Interpretation:** this is the first row of the table above. The badge is Supabase's default-branch label. **No Production session is indicated**, so the possible-deviation path does not apply.
+- **O-1: RESOLVED**, on the owner's clarification.
+- **Limitation retained:** this screenshot is **not** evidence that D1a was executed, or of its result. The **original D1a execution screenshot remains unavailable**, and D1a's location and result still rest on the owner's statement.
 
 **Offline `clh_env` check (revision 2.4): completed.**
 - **Observed:** the existing D1b CSV (SHA-256 `cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`) was checked independently. It contains exactly these two `clh_env` rows, as reported:
@@ -119,7 +138,7 @@
 
 **Recommendation**
 - Record the D1a screenshot as **unavailable**, with the limitation above.
-- The owner to state what the excluded screenshot shows (project name and address).
+- O-1 (what the excluded screenshot shows): **resolved** in revision 2.5 on the owner's clarification. It was Development, not Production. It is not D1a execution evidence.
 - The `clh_env` check on the existing CSV is **completed** (revision 2.4). It supports D1b's Development identity; it does not establish D1a's.
 - Then decide whether to accept A3 with this limitation disclosed. **Do not re-run D1a to recreate the evidence:** that would be a new execution needing its own approval, and would not be the original evidence.
 
@@ -306,7 +325,13 @@ Notes on the D2 statements:
    - B1, B2, B4, B5 and B6 pass;
    - B3's only differences are the `implicit` annotation on two PUBLIC EXECUTE rows, whose effective privilege for PUBLIC, anon and authenticated is equivalent (sections 4 and 5);
    - the D1b evidence is independently verified.
-3. **D1a evidence (revision 2.3):** the local hash outputs are verified; the original D1a Development screenshot is unavailable. The `clh_env` check is completed and supports D1b's Development identity (§2a). Still open in §2a: what the excluded screenshot shows. Then decide on acceptance with the D1a limitation disclosed. No re-run.
+3. **D1a evidence (current, revision 2.5):**
+   - the local hash outputs are verified;
+   - the original D1a execution screenshot is unavailable (a disclosed limitation);
+   - the `clh_env` check is completed and supports D1b's Development identity;
+   - O-1 is resolved: the excluded screenshot showed Development, not Production.
+
+   Nothing further is open for A3 except the owner's explicit acceptance, with the D1a limitation disclosed. No re-run.
 4. **Keep the `service_role` gap (section 6) as a separate A4 design decision.** No grant and no D2 change without a separately reviewed proposal and explicit approval.
 
 ## 7a. A3 acceptance is not A4 readiness
@@ -317,7 +342,7 @@ Notes on the D2 statements:
 | **Required** | This report; the D1a evidence limitation (§2a) resolved or accepted, with the local hash outputs verified; the owner's explicit acceptance of the documented B3 observation | **All of the following:**<br>• A3 accepted;<br>• **N-4 closed:** N-4a confirmed 0 users (the conflict with "Total: 10 users (estimated)" resolved); N-4b decided; N-4d log coverage and caller limitation resolved or accepted;<br>• **N-5 closed:** the owner's own computer evidenced or accepted;<br>• **N-6 closed:** who holds the Development keys evidenced;<br>• the `service_role` design decision (section 6) made;<br>• N-1 to N-4 repeated immediately before D2 |
 | **Authorises** | Nothing beyond recording A3 | Nothing by itself. A4 still needs a **separate explicit approval** |
 
-**Current position (revision 2.3):** A3 is **pending** the owner's explicit acceptance. The local hashes are verified; the original D1a Development screenshot is unavailable, and its open points are in §2a. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
+**Current position (revision 2.5):** A3 has been **executed** (12 December 2026). Its result, PASS WITH DOCUMENTED OBSERVATION, is **pending the owner's explicit acceptance** (O-2). The local hashes are verified; the original D1a execution screenshot is unavailable (a disclosed limitation); O-1 is resolved. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
 
 ## 8. Change control statement
 

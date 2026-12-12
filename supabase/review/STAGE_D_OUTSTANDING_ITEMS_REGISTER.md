@@ -1,7 +1,7 @@
 # Stage D: outstanding-items register (A3 acceptance and A4 prerequisites)
 
 > **2026-12-12. Documentation only.**
-> - **A3:** PASS WITH DOCUMENTED OBSERVATION, **pending the owner's explicit acceptance** (`STAGE_D_A3_RESULTS_REPORT.md`, revision 2.4).
+> - **A3:** PASS WITH DOCUMENTED OBSERVATION, **pending the owner's explicit acceptance** (`STAGE_D_A3_RESULTS_REPORT.md`, revision 2.5). A3 was executed on 2026-12-12. **O-1 is resolved; O-2 (acceptance) is the only open A3 item.**
 > - **A4/D2:** **NOT AUTHORISED.** Every A4 item below must be closed, and A4 then needs its own separate explicit approval.
 > - Closing an item records evidence or a decision. It changes nothing in Supabase, Netlify, GitHub or Production. Any item whose closure would need a change or an SQL run needs its own separately reviewed proposal and approval.
 
@@ -9,8 +9,8 @@
 
 | # | Item | Current state | Evidence or decision required to close | Blocks |
 |---|---|---|---|---|
-| O-1 | **A3: the excluded screenshot** | The owner reports that it shows "a Production environment". It is excluded from the evidence. What it shows is not recorded | The owner states whether the screenshot shows:<br>• the Development project `Claude-learning-hub-dev` with the default-branch "PRODUCTION" badge; or<br>• the Production project `mxnwudtbfzytphxkcsvv` in the address.<br>The second is reviewed separately as a possible deviation | A3 acceptance |
-| O-2 | **A3: acceptance** | Revision 2.4 issued. D1a screenshot unavailable (a limitation); the `clh_env` rows support D1b's Development identity; B3 FAIL with its documented observation | The owner's explicit acceptance, or rejection, of the outcome, with the D1a limitation disclosed | A3 closure; A4 |
+| O-1 | **A3: the excluded screenshot** | **RESOLVED (2026-12-12) on the owner's clarification:** it showed the Development project `Claude-learning-hub-dev` (`efvgqmkjscwwmosathan`), with the orange PRODUCTION badge beside the branch `main`. It was not the Production project `mxnwudtbfzytphxkcsvv` | Closed. The screenshot is **not** D1a execution evidence; the original D1a execution screenshot remains unavailable | — |
+| O-2 | **A3: acceptance** | A3 executed on 2026-12-12; results report revision 2.5 issued; O-1 resolved. D1a screenshot unavailable (a limitation); the `clh_env` rows support D1b's Development identity; B3 FAIL with its documented observation | The owner's explicit acceptance, or rejection, of the outcome, with the D1a limitation disclosed | A3 closure; A4 |
 | O-3 | **N-4a: user count** | "No users in your project" conflicts with "Total: 10 users (estimated)" (E-5). The stop-before-A4 condition "count cannot be confirmed" is in effect | One of:<br>(a) a separately approved read-only exact count;<br>(b) the owner accepts the empty-state message, relying on D2 part 10 (P9 refuses if any account exists) as the fail-closed backstop;<br>(c) the owner explains the estimate (for example, test users created and later deleted).<br>Repeat immediately before D2 | A4 |
 | O-4 | **N-4b: sign-up setting** | "Allow new users to sign up": On; Confirm email: On (E-7). The Development project ID is public (E-27) | The owner's decision:<br>• accept as is (a sign-up before D2 makes D2 refuse; one during D2–D4 makes the rollback refuse); or<br>• a separately approved change turning sign-ups off for D2–D4 | A4 |
 | O-5 | **N-4d: logs, last 24 hours** | API Gateway: about 24 of 121 entries seen, and "Load older" was still offered. Auth: 5 of 7 seen. Searches `rest/v1`, `signup` and `token`: no results, but the search is not confirmed to match request paths. Caller not shown. Display time zone not shown | View the remaining entries: the log download button, or the Status filter for anything other than 200. Search `health` to confirm that the search matches paths. The owner accepts or rejects the caller and time-zone limitations. Repeat immediately before D2 | A4 |
