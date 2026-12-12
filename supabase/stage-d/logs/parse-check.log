@@ -1,0 +1,24 @@
+# scripts/tests/parse-check-sql.py (pglast v8.9, PostgreSQL 17 parser; no database), run 2026-12-12T09:26Z at commit 6d48bd3668b8
+OK supabase/stage-d/10_preflight_stage_c_state.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/20_restrict_future_object_defaults.sql: 3 statements, 0 DO blocks
+OK supabase/stage-d/21_opt1_no.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/21_opt1_yes_apply.sql: 1 statements, 0 DO blocks
+OK supabase/stage-d/22_opt2_yes_apply.sql: 1 statements, 0 DO blocks
+OK supabase/stage-d/30_postcheck_stage_d_state.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/41_assert_opt1_applied.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/42_assert_opt2_applied.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/42_assert_opt2_declined.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/50_rollback_refuse_if_data.sql: 1 statements, 1 DO blocks
+OK supabase/stage-d/52_rollback_restore_c3_function_privileges.sql: 1 statements, 0 DO blocks
+OK supabase/stage-d/53_rollback_reset_opt2.sql: 1 statements, 0 DO blocks
+OK supabase/stage-d/54_assert_future_defaults_restricted.sql: 1 statements, 1 DO blocks
+OK supabase/dev/02_restrict_initial_schema_privileges.sql: 8 statements, 1 DO blocks
+OK supabase/stage-d/generated/stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql: 124 statements, 9 DO blocks
+OK supabase/stage-d/generated/stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: 125 statements, 9 DO blocks
+OK supabase/stage-d/generated/stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: 125 statements, 9 DO blocks
+OK supabase/stage-d/generated/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 126 statements, 9 DO blocks
+OK supabase/stage-d/generated/stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql: 68 statements, 10 DO blocks
+OK supabase/stage-d/generated/stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: 69 statements, 10 DO blocks
+OK supabase/stage-d/generated/stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: 70 statements, 12 DO blocks
+OK supabase/stage-d/generated/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: 71 statements, 12 DO blocks
+exit code: 0

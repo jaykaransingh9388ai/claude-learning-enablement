@@ -1,0 +1,19 @@
+# Static checks of the v2.1 rehearsal files, 2026-12-12T09:46Z. No database, no Docker.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## shellcheck version: 0.11.0 -S warning scripts/tests/test-stage-d.sh
+OK (no warnings)
+## parse-check-sql.py (PostgreSQL 17 parser)
+OK supabase/tests/stage_d_role_tests.sql: 43 statements, 7 DO blocks
+OK supabase/reports/acl_inventory_all_grantees.sql: 1 statements, 0 DO blocks
+## builder file tests (generated files unchanged)
+RESULT: 147 passed, 0 failed
+## generated files vs hash register
+stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: OK
+stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: OK
+stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: OK
+stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql: OK
+stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: OK
+stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: OK
+stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: OK
+stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql: OK
