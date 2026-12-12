@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: last hour only assessed (no stop condition seen; administrative entries' origin not evidenced); **pending independent review: incomplete**. N-4a and N-4b open. Remaining gaps GN-1 to GN-8 and the consolidated assessment: see the N-4 section. The correction and the six controls were accepted by the owner; evidence for GN-1 to GN-8 is being collected. **N-4 overall: not passed; pending independent review.** N-5 and N-6: pending.
+> **Status (2026-12-12, consolidated): N-1 to N-6 not passed; no Fail.** N-1, N-2, N-3 and N-4c: **Pass**. N-4a: **Pending** (the empty-state message and "Total: 10 users (estimated)" conflict; the stop-before-A4 condition "count cannot be confirmed" is in effect). N-4b: **Pending** (sign-up on: review point). N-4d: **Pending** (coverage and caller limitations). N-5: **provisional pass, repository scope**; computer scope **Pending**. N-6: **Pending** (membership evidenced; key holders not evidenced). See "Consolidated N-1 to N-6 assessment" at the end. *Earlier status line (kept): N-4 not passed; pending independent review; N-5 and N-6 pending.*
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -375,3 +375,88 @@ New evidence for GN-1 to GN-8 will be entered as E-5 onwards.
 | N-4b sign-up setting | | | | **Open** |
 | N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
 | N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all administrative or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`); **caller not evidenced** (GN-7). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. Auth, filter "Last hour": 4 INFO entries "request completed", matching the 4 `/auth/v1/admin/custom-providers` calls by time only; no sign-up, sign-in or token event. **Not yet seen:** the 24-hour range (both collections) the 9th API Gateway entry, the searches `rest/v1`, `signup` and `token`, and the callers of the administrative entries (gaps GN-4 to GN-8) | One API Gateway screenshot received and one Auth screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** (last hour only) |
+
+## Consolidated N-1 to N-6 assessment (2026-12-12, documentation only)
+
+> Prepared at the owner's request after the evidence for GN-1 to GN-8, N-5 and N-6 was received.
+> - Every statement below carries one label:
+>   - **Observed:** exactly what the evidence shows;
+>   - **Interpretation:** the reviewer's reasoning;
+>   - **Recommendation:** for the owner to decide.
+> - No item is marked passed on an assumption.
+> - No SQL was run, and nothing in Supabase, Netlify, GitHub settings or Production was changed.
+> - Screenshots are held by the owner and are not committed: some show the account name or the email address, and the repository is public.
+> - Earlier sections of this record are kept unchanged; where they differ, this section governs.
+
+### Evidence register (continued from E-1 to E-4)
+
+Times are the dashboard display time unless stated. They match the clock of the owner's computer (see E-9); the time zone is not shown.
+
+| Evidence ID | Related check | Evidence description | Observation date and time | Source | Finding (observed only) | Status |
+|---|---|---|---|---|---|---|
+| E-5 | N-4a | Authentication → Users. The address bar shows `supabase.com/dashboard/project/efvgqmkjscwwmosathan/auth/users`; project `Claude-learning-hub-dev` | 12-12-2026, clock 22:04 | Screenshot | Search box empty, with the placeholder "Search by email". Column filter "All columns"; sort "Sorted by user ID". The body reads **"No users in your project. There are currently no users who signed up to your project"**. The footer reads **"Total: 10 users (estimated)"** | Pending |
+| E-6 | N-4a | The same Users page, cropped without the footer | 12-12-2026, time not shown | Screenshot | "No users in your project"; search empty; "All columns" | Pending |
+| E-7 | N-4b | Authentication → Sign In / Providers → Supabase Auth → User Signups; project `Claude-learning-hub-dev` | 12-12-2026, time not shown | Screenshot | Toggles as displayed:<br>• "Allow new users to sign up": **on**;<br>• "Allow manual linking": off;<br>• "Allow anonymous sign-ins": off;<br>• "Confirm email": **on** | Pending |
+| E-8 | N-4c | Authentication → URL Configuration | 12-12-2026, clock 22:08 | Screenshot | Site URL `http://localhost:3000`; "Save changes" greyed out. Redirect URLs: "No Redirect URLs" | Pass |
+| E-9 | N-4d | Logs → API Gateway, "Last hour" | 12-12-2026, clock 22:09 | Screenshot | "Showing 20 results"; 8 visible, all status 200, the newest 22:09:04:<br>• POST `/admin/v1/network-bans/retrieve`;<br>• GET `/auth/v1/admin/custom-providers`;<br>• GET `/rest-admin/v1/ready`;<br>• GET `/auth/v1/health`.<br>Chart from Dec 12, 09:09pm to 10:09pm | Pending |
+| E-10 | N-4d | Logs → API Gateway, "Last 24 hours" | 12-12-2026, clock 22:11 | Screenshot | Chart from Dec 11, 2026, 10:10pm to Dec 12, 2026, 09:30pm. "Showing 100 results"; 8 visible, all status 200 (the same paths as E-9). The tooltip for the Dec 12 01:30am bar shows Errors 0, Warnings 0, Ok 11 | Pending |
+| E-11 | N-4d | The same view after "Load older" | 12-12-2026, clock 22:13 | Screenshot | "Showing 119 results"; 8 visible, from 00:37:26 to 00:40:57, all status 200:<br>• GET `/auth/v1/health`;<br>• GET `/admin/v1/service/versions`;<br>• POST `/admin/v1/network-bans/retrieve`;<br>• GET `/rest-admin/v1/ready` | Pending |
+| E-12 | N-4d | The same view after a further "Load older" | 12-12-2026, clock 22:14 | Screenshot | "Showing 121 results". The visible entries are the same as in E-11. The "Load older" button is still displayed | Pending |
+| E-13 | N-4d | API Gateway, "Last 24 hours", search `rest/v1` | 12-12-2026, clock 22:17 | Screenshot | "No results found" | Pending |
+| E-14 | N-4d | API Gateway, "Last 24 hours", search `signup` | 12-12-2026, time not shown | Screenshot | "No results found" | Pending |
+| E-15 | N-4d | API Gateway, "Last 24 hours", search `token` | 12-12-2026, time not shown | Screenshot | "No results found" | Pending |
+| E-16 | N-4d | Logs → Auth, "Last 24 hours" (two screenshots) | 12-12-2026, time not shown | Screenshot | "Showing 6 results"; 5 visible, all INFO `/ \| request completed`, at 22:07:21, 21:45:20, 21:44:19, 21:40:06 and 21:38:55. The tooltip for the Dec 12 09:30pm bar shows Errors 0, Warnings 0, Ok 5 | Pending |
+| E-17 | N-4d | Logs → Auth, "Last 24 hours", after "Load older" | 12-12-2026, time not shown | Screenshot | "Showing 7 results"; the same 5 entries visible; the tooltip is the same | Pending |
+| E-18 | N-5 | GitHub repository root listing | 12-12-2026, time not shown | Screenshot | The root shows `.env.example` and `.gitignore`. No `.env` file appears in the listing | Pending |
+| E-19 | N-5 | GitHub file finder on branch `claude/beautiful-hypatia-d5zt76`, query `.env` | 12-12-2026, time not shown | Screenshot | Result listed: **`.env.example`** (path `/.env.example`). No file named `.env` is listed | Pending |
+| E-20 | N-5 | `.env.example` contents and filename searches | 12-12-2026, time not shown | Owner's report (dashboard observation) | `.env.example` holds placeholders `YOUR_PROJECT_ID` and `YOUR_PUBLIC_ANON_KEY`. `.env.local`, `.env.production` and `.env.development`: not found | Pending |
+| E-21 | N-5 | Independent reviewer's summary of `.gitignore` and of the search results | 12-12-2026 | Third-party reviewer summary (secondary, not primary evidence) | States that the rules `.env`, `.env.*` and `!.env.example` are present. Marks `.env` and `.env.development` as "not yet independently searched" at that time | Superseded by E-20 and E-22 |
+| E-22 | N-5 | Reviewer's repository inspection of the local clone, which holds the fetched branches `main` and `claude/beautiful-hypatia-d5zt76` | 2026-12-12 | Repository inspection (git commands, read-only) | Every commit was searched:<br>• `git ls-files` and `git log --all --name-only` list only `.env.example` as a tracked env-style file, now or ever;<br>• no key-shaped string (`eyJhbGciOi`, `sb_publishable_`, `sb_secret_`) appears in any commit;<br>• `.gitignore` lines 6–8 are `.env`, `.env.*`, `!.env.example`;<br>• `.env.example` line 6 is `VITE_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co`, and line 7 is `VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY` | Pass (repository scope) |
+| E-23 | N-6 | GitHub → Settings → Collaborators and teams | 12-12-2026, time not shown | Screenshot | "Public repository: this repository is public and visible to anyone". Direct access: "0 collaborators have access to this repository. Only you can contribute to this repository." | Pending |
+| E-24 | N-6 | Supabase project settings, Development | 12-12-2026, time not shown | Screenshot (shows the owner's email: not committed) | Project ID `efvgqmkjscwwmosathan`; region `ap-northeast-1` (Tokyo). Project access: "Organization-wide access. All 1 organization members can access this project." One member, role Owner, marked as the viewing user | Pending |
+| E-25 | N-6 | GitHub account two-factor authentication | 12-12-2026 | Owner's report; no screenshot received | Enabled | Pending |
+| E-26 | N-6 | GitHub secret scanning | 12-12-2026 | Owner's report; no screenshot received | Enabled; 0 open and 0 closed alerts in the displayed alert view | Pending |
+| E-27 | N-6 | Reviewer's repository inspection | 2026-12-12 | Repository inspection (read-only) | The Development project reference `efvgqmkjscwwmosathan` appears in **68 tracked files** of this public repository. The form `efvgqmkjscwwmosathan.supabase.co` appears only in review documents. No Development or Production API key appears in any commit (see E-22) | Pending |
+
+**Correction for N-5 (owner's request).**
+- The earlier search result "`.env`" was the file `.env.example`, matched by the search text `.env`. It was not a file named `.env`.
+- **No file named `.env` has been identified** in the branch or in the repository's history (E-19, E-22).
+
+### N-1 to N-6: assessment
+
+| Check | Evidence IDs | Observed | Interpretation | Status | Outstanding limitation | Recommendation |
+|---|---|---|---|---|---|---|
+| **N-1** Netlify variables | Owner's observation (recorded above) | All four contexts set `VITE_SUPABASE_URL` to `mxnwudtbfzytphxkcsvv.supabase.co` | No Netlify build uses Development | **Pass** | The owner's screenshots are not committed | Repeat immediately before D2 |
+| **N-2** Deployments | Owner's observation | One Production deployment, from `main`, Live | — | **Pass** | Shows the current list only | Repeat before D2 |
+| **N-3** Published source | Owner's observation | The bundle `index-DWfdnVOf.js` contains the Production host; the Development host is absent | The live site uses Production | **Pass** | Tied to this bundle name | Repeat before D2 if the site is redeployed |
+| **N-4a** User count | E-1, E-5, E-6 | "No users in your project", **and** "Total: 10 users (estimated)", on the same page with no search or filter | The page gives two different answers. The estimate is probably a database statistic that can lag behind deletions, but nothing shown proves this. **Exactly 0 is not confirmed** | **Pending: the stop-before-A4 condition "count cannot be confirmed" is in effect** | The dashboard does not give an exact count. An exact count needs a read-only query, which needs separate approval and is not proposed here | Owner's decision, before A4 (not needed for A3):<br>(a) approve a separate read-only exact count;<br>(b) accept the empty-state message, relying on D2 part 10 (which refuses if `auth.users` has any row) as the fail-closed backstop;<br>(c) explain the estimate from your own knowledge, for example test users created and later deleted |
+| **N-4b** Sign-up settings | E-7 | Sign-up **on**; Confirm email on; manual linking off; anonymous sign-ins off | Anyone holding the Development URL (public, E-27) **and** its public key could attempt a sign-up. Confirm email limits sign-in, not account creation. A sign-up before D2 makes D2 refuse; one during D2–D4 makes the rollback refuse | **Pending: review point** | — | Owner's decision before A4: accept as is, or approve, separately, turning sign-ups off for D2–D4. No change is made now |
+| **N-4c** Site URL | E-2, E-8 | Site URL `http://localhost:3000`; no Redirect URLs | The default; email links cannot point to the live site | **Pass** | — | — |
+| **N-4d** Logs, last 24 hours | E-3, E-4, E-9 to E-17 | API Gateway: 121 results loaded, about 24 seen, all status 200, all paths under `/admin/v1/`, `/auth/v1/admin/`, `/auth/v1/health` or `/rest-admin/v1/ready`. Searches `rest/v1`, `signup` and `token`: no results. Auth: 7 results loaded, 5 seen, all INFO `request completed`. Chart tooltips show 0 errors and 0 warnings for the bars hovered | No stop condition appears in what was seen. The paths seen are administrative or health endpoints | **Pending** | **Coverage:** about 97 API Gateway and 2 Auth entries were not seen, and "Load older" was still offered at 121. **Caller:** not shown, a platform limitation (GN-7), so no entry is attributed to the dashboard, the application or any person. **Search:** not confirmed to match the request path. **Time zone:** not shown (GN-8; display times match the owner's clock) | View the remaining entries, for example with the log download button or by filtering Status for anything other than 200. Search `health` to confirm that the search matches paths. Accept or reject the caller limitation. Repeat immediately before D2 |
+| **N-5** Environment files | E-18 to E-22 | Repository: only `.env.example`, with placeholders, has ever been tracked; `.env` and `.env.*` are git-ignored; no keys appear in the history | No Development credentials or host are configured through the repository | **Provisional pass (repository scope)**; **Pending** for the computer scope | Filename and history searches cover tracked files only. Git-ignored files on any computer are, by design, invisible to GitHub. N-5 as defined (package §4a) concerns the owner's own clone: `grep -l efvgqmkjscwwmosathan .env*` | Owner to state one of:<br>• there is no local clone;<br>• the grep printed nothing;<br>• no `npm run dev` will be run from D2 until D4 is reviewed (the package's alternative pass) |
+| **N-6** Access | E-23 to E-27 | GitHub: public, 0 collaborators; 2FA on; secret scanning on, 0 alerts. Supabase: 1 organisation member (Owner) | **Membership is evidenced: only the owner.** Key holders are not evidenced. The Development URL is public (E-27), so "who holds the URL" is anyone. The pass rule therefore depends on who holds the **keys** | **Pending** | Not yet evidenced:<br>• whether the Development keys were ever copied anywhere (local files, chats, other tools);<br>• Supabase account access tokens and connected integrations;<br>• Supabase account 2FA (the GitHub 2FA covers Supabase only if you sign in to Supabase with GitHub) | Look-only checks:<br>• Supabase Account → Access Tokens (list only);<br>• Organization → Integrations or OAuth apps;<br>• the Supabase account's MFA status.<br>Then the owner's statement on where the Development keys have been used or pasted |
+
+### Consolidated position
+
+| | N-1 | N-2 | N-3 | N-4a | N-4b | N-4c | N-4d | N-5 | N-6 |
+|---|---|---|---|---|---|---|---|---|---|
+| Status | Pass | Pass | Pass | Pending (stop-before-A4 condition in effect) | Pending (review point) | Pass | Pending | Provisional pass (repository); Pending (computer) | Pending |
+
+- **N-1 to N-6 overall: not passed.** **Fail: none.**
+  - The one stop condition in effect is N-4a's "count cannot be confirmed". Under package §6 it is a **stop before A4**, not before A3.
+- **Effect on A3.** Package §4a says N-1 to N-6 are recommended before A3, but "not needed for A3's safety", because D1a and D1b change nothing whatever traffic exists.
+- **Effect on A4.** A4 needs all six to pass, and N-4a and N-4d repeated immediately before D2.
+
+### Outstanding gaps and risks
+
+| # | Gap or risk | Blocks | Severity |
+|---|---|---|---|
+| R-1 | N-4a: the empty-state message and the estimated total of 10 conflict | A4 | High |
+| R-2 | N-4d: about 97 API Gateway and 2 Auth entries not seen; search matching not verified | A4 | High |
+| R-3 | N-4d: the caller of the administrative requests is not shown (platform limitation) | A4 (owner's acceptance needed) | Medium |
+| R-4 | N-4b: sign-up is on and the Development URL is public | A4 (owner's decision) | Medium. Fail-closed: D2 part 10 refuses if a user exists before D2 |
+| R-5 | N-5: the owner's own computer is not evidenced | A4 | Medium |
+| R-6 | N-6: who holds the Development keys is not evidenced | A4 | Medium |
+| R-7 | Time sensitivity: N-1 to N-4 can change after today | A4 (repeat before D2) | Medium |
+| R-8 | The display time zone is not shown | None (documentation) | Low |
+

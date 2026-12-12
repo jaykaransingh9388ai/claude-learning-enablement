@@ -2,6 +2,18 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (N-1 to N-6 consolidated; A3 readiness prepared).**
+> - **Pass:** N-1, N-2, N-3 and N-4c.
+> - **Pending:**
+>   - N-4a: "No users in your project" conflicts with "Total: 10 users (estimated)". The stop-before-A4 condition "count cannot be confirmed" is in effect;
+>   - N-4b: sign-up on, a review point;
+>   - N-4d: about 97 API Gateway and 2 Auth entries not seen; caller not shown (limitation);
+>   - N-6: membership evidenced (only you); the Development key holders are not evidenced.
+> - **N-5:** provisional pass, repository scope only (only `.env.example` has ever been tracked; no keys in the history). Your own computer is still pending.
+> - **Fail: none.** Evidence register E-1 to E-27, and the full assessment: `STAGE_D_A3_ISOLATION_CHECKS_RECORD.md`.
+> - **A3 readiness:** `STAGE_D_A3_READINESS_REPORT.md`. Hashes re-verified. A3 is **ready to be presented for your approval**; the open N items block A4, not A3 (package §4a).
+> - **Not authorised:** D1a, D1b, D2 and any change to Supabase, Netlify, GitHub settings or Production. A3 and A4 each need your separate explicit approval.
+>
 > **Status note, 2026-12-12 (isolation checks in progress).**
 > - **N-2 passed:** one Production deployment from `main`, Live; no Deploy Preview or Branch deploys. Recorded in `STAGE_D_A3_ISOLATION_CHECKS_RECORD.md`.
 > - **N-3 passed:** the live bundle `/assets/index-DWfdnVOf.js` contains `mxnwudtbfzytphxkcsvv.supabase.co` (Production); the Development host was not found.
