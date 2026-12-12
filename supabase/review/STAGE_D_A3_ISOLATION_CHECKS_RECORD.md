@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). N-4 to N-6: pending.
+> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-5 and N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -12,7 +12,7 @@
 | N-1 | Netlify, site `claude-learning-enablement-2wnf` → Site configuration → Environment variables → `VITE_SUPABASE_URL`, every deploy context | The host for each context: Production ______ · Deploy Previews ______ · Branch deploys ______ · Local development ______ (or "not set") | Production `mxnwudtbfzytphxkcsvv.supabase.co` · Deploy Previews `mxnwudtbfzytphxkcsvv.supabase.co` · Branch deploys `mxnwudtbfzytphxkcsvv.supabase.co` · Local development `mxnwudtbfzytphxkcsvv.supabase.co`. No Development address seen (owner's observation, 2026-12-12) | **Yes**, all four contexts |
 | N-2 | Netlify → Deploys | Any Deploy Preview or Branch deploy, its branch, and which context it uses | One Production deployment, branch `main`, status Live. No Deploy Preview or Branch deploy entries; the list was checked to the bottom (owner's observation, 2026-12-12) | **Yes**, based on the current deployment list |
 | N-3 | `view-source:` of the live site, then its `/assets/index-….js` file; search for `supabase.co` | The project host(s) found | Bundle `/assets/index-DWfdnVOf.js`. Project host found: `https://mxnwudtbfzytphxkcsvv.supabase.co`. `efvgqmkjscwwmosathan.supabase.co` not found. One more match is the generic placeholder `YOUR_PROJECT_ID.supabase.co` (owner's observation, 2026-12-12) | **Yes**, based on the source inspected |
-| N-4 | Supabase **Development** (`/project/efvgqmkjscwwmosathan`): Authentication → Users; Sign In / Providers; URL Configuration; Logs → API Gateway and Auth (last 24 h) | User count ______ · "Allow new users to sign up" on/off ______ · Site URL ______ · Log observations ______ | | Pass if 0 users and no browser or app requests in the logs |
+| N-4 | Supabase **Development** (`/project/efvgqmkjscwwmosathan`): Authentication → Users; Sign In / Providers; URL Configuration; Logs → API Gateway and Auth (last 24 h) | User count ______ · "Allow new users to sign up" on/off ______ · Site URL ______ · Log observations ______ | **In progress** (started 2026-12-12); see sub-checks N-4a to N-4d below | **Not yet.** Pass rule: N-4 section below |
 | N-5 | Your clone: `grep -l efvgqmkjscwwmosathan .env* 2>/dev/null` | The output (file names only) | | Pass if empty, or if you confirm no `npm run dev` from D2 until D4 is reviewed |
 | N-6 | Supabase organisation members, and anyone holding the Development URL or keys | The names or roles, or "only me" | | Pass if only you, during D2–D4 |
 
@@ -90,3 +90,65 @@ ______
 - The deployed application, and any Netlify deployment built under the current settings, uses Production `mxnwudtbfzytphxkcsvv`, not Development `efvgqmkjscwwmosathan`.
 - Netlify is therefore not a route for application traffic to reach Development.
 - N-4 (activity and users seen in the Development project itself), N-5 (your computer) and N-6 (people) remain to be checked.
+
+## N-4: Development Supabase project: IN PROGRESS (started 2026-12-12)
+
+> **Not passed.** Each sub-check is recorded separately, and only from your evidence (screenshots and the values you report).
+> - **Look only:** no Save, toggle, Delete, Invite or "Add user". No SQL. D1a, D1b and D2 are not run.
+> - Do not change any setting, even one that looks wrong: report it instead.
+
+**Progress so far (owner's report, 2026-12-12)**
+- Development project opened: name `Claude-learning-hub-dev`, reference `efvgqmkjscwwmosathan`.
+- Section open: Authentication → Users.
+- First impression: the user table appears empty. **The exact zero count is not yet confirmed.** N-4a stays open until it is.
+
+### Evidence format (one block per sub-check)
+
+Copy this block for each sub-check and fill it in:
+
+```
+Sub-check:        N-4a / N-4b / N-4c / N-4d
+Date/time (UTC):  ____
+Project shown:    name ____ ; address bar contains /project/efvgqmkjscwwmosathan  yes / no
+Page:             ____ (e.g. Authentication → Users)
+Filters/search:   none / ____ (state any filter, search text or time range in effect)
+Observed value:   ____ (exact text as shown)
+Screenshot file:  ____ (keep locally; see "Screenshots" below)
+Changed anything: no
+Result:           decided at review (pass / stop / review), not during the check
+```
+
+### The four sub-checks
+
+| Sub-check | Where (Development project only) | What to record | Pass when | Stop or review when |
+|---|---|---|---|---|
+| **N-4a: Auth user count** | Authentication → Users | <br>• The page's own empty-state message or total count. <br>• That no search text or filter is applied. <br>• If the page offers a user-type filter, that it shows all users. | **Exactly 0 users** is shown explicitly, for example by an empty-state message or a total of 0, with no filter or search applied | **Stop before A4** if there is any user, or if the count cannot be confirmed (for example a loading error). Do **not** delete users; that would need a separate decision. D2 would refuse anyway (part 10: no row in `auth.users`) |
+| **N-4b: "Allow new users to sign up"** | Authentication → Sign In / Providers (the user sign-up setting); also note "Confirm email" | **On** or **Off**, exactly as shown; and Confirm email on/off | Recorded. Either value is acceptable for A3 | **Review, not a stop.** If **On**, anyone holding the Development URL and its public key could create a user through the Auth API. N-1 to N-3 show the website has no such route, so the remaining exposure depends on N-6 (who holds the Development URL and keys). Turning sign-ups off for D2–D4 is possible, but it is a settings change that **needs separate approval** and is not part of N-4 |
+| **N-4c: Site URL** | Authentication → URL Configuration | The Site URL, and the Redirect URLs list (or "none") | Recorded. Expected: the project's default, or a `localhost` address. Stage E1, which sets `http://localhost:5173`, has not been done | **Review** if the Site URL or a Redirect URL is the live site `claude-learning-enablement-2wnf.netlify.app`. That would contradict N-1 to N-3 and needs an explanation before A4. These settings affect where email links point; they do not send traffic by themselves |
+| **N-4d: logs, last 24 hours** | Logs → API Gateway (edge) and Logs → Auth, time range "last 24 hours" | <br>• The number of entries, or "no results". <br>• For any entry, its path (for example `/auth/v1/...` or `/rest/v1/...`), method, status and user agent or origin. <br>• Keep IP addresses out of anything shared or committed. | Only activity you can attribute to your own dashboard use: for example the dashboard's admin calls when you opened Authentication → Users, or the Logs pages themselves. **No** sign-up, login, token or `/rest/v1/` requests from browsers or the app; **no** Auth events (sign-up, login, password reset) | **Stop before A4** if there is any sign-up, login or token event, any `/rest/v1/` request from a browser or an unknown origin, or any request from `claude-learning-enablement-2wnf.netlify.app`. **Review** for any entry you cannot attribute. On the Free plan, logs are kept only briefly, so the 24-hour window is the available evidence, not a full history |
+
+### What passes N-4 as a whole
+
+All four sub-checks are recorded with evidence, **and**:
+- N-4a shows **exactly 0 users**, confirmed;
+- N-4d shows **no** application or browser traffic and no Auth events;
+- N-4b and N-4c are recorded, and any review point they raise is resolved or accepted by you.
+
+**N-4 is time-sensitive.** It must be **repeated immediately before D2**, at least N-4a and N-4d, because users or traffic could appear after today's check. Proposal §2b also applies: no sign-ups or app use until D4 is reviewed.
+
+### Screenshots
+
+- **The repository is public.** Keep screenshots locally. Add them to the repository only if you decide to, and then only after hiding:
+  - IP addresses;
+  - email addresses;
+  - any key or token (the anon/publishable key, the service-role key, JWTs in log entries).
+- A screenshot should show the project name or the `/project/efvgqmkjscwwmosathan` address, so it can be tied to Development.
+
+### N-4 sub-check records (to be filled from your evidence)
+
+| Sub-check | Date/time (UTC) | Observed | Evidence | Result |
+|---|---|---|---|---|
+| N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
+| N-4b sign-up setting | | | | **Open** |
+| N-4c Site URL / Redirect URLs | | | | **Open** |
+| N-4d API Gateway and Auth logs (24 h) | | | | **Open** |

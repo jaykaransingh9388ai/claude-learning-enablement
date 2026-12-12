@@ -7,7 +7,8 @@
 > - **N-3 passed:** the live bundle `/assets/index-DWfdnVOf.js` contains `mxnwudtbfzytphxkcsvv.supabase.co` (Production); the Development host was not found.
 > - **N-1 passed:** all four Netlify contexts (Production, Deploy Previews, Branch deploys, Local development) set `VITE_SUPABASE_URL` to the Production host; no Development address.
 > - **Netlify is not a route to Development** (N-1 to N-3 agree).
-> - **N-4 to N-6:** pending.
+> - **N-4 started, not passed:** four separate sub-checks: N-4a user count, N-4b sign-up setting, N-4c Site URL, N-4d API Gateway and Auth logs (24 h). Results are recorded only from your evidence. Initial impression: the Users table appears empty; the exact zero is not yet confirmed.
+> - **N-5 and N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >
 > **Status note, 2026-12-12 (A3 package accepted; gate order).**
