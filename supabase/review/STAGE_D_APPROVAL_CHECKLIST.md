@@ -2,6 +2,12 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 package revision 2).**
+> - The A3 package was approved in principle subject to two clarifications, and both are resolved in revision 2:
+>   - the B1 export-format exception is explicit and narrowed (checker v2, new self-test);
+>   - Development isolation checks N-1 to N-6 (read-only) were added. They are required before A4.
+> - Nothing executed. A4 needs its own explicit approval.
+>
 > **Status note, 2026-12-12 (A2 closed; A3 package prepared).**
 > - A2 approved by you after independent review and closed; its evidence is unchanged.
 > - A3 (D1a guard-only check, D1b read-only ACL inventory) is prepared for review in `STAGE_D_A3_EXECUTION_PACKAGE.md`. Nothing has been run; A3 runs only after your separate go-ahead. A4 (D2) needs its own explicit approval.

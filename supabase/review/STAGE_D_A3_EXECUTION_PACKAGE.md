@@ -1,6 +1,12 @@
 # Stage D A3: hosted Development read-only verification: execution package
 
-> **Status: prepared for independent review. Do not execute yet.**
+> **Revision 2, 2026-12-12: for final review. Do not execute yet.**
+> - Revision 1 (commit `0afc848`) was reviewed and approved in principle, subject to two clarifications. Revision 2 resolves both:
+>   1. **B1 export-format exception**, now explicit and narrower (§7a): the checker is v2, with a new hash and a new self-test log. The v1 log is kept unchanged.
+>   2. **Development isolation**: the repository evidence, and the read-only checks that establish it (§4a), with stop conditions (§6).
+> - **Unchanged:** D1a and D1b SQL and their approved hashes, the A2 evidence, the Stage C records and the Run 1–4 evidence. Nothing has been executed.
+>
+> **Revision 1 status: prepared for independent review. Do not execute yet.**
 > - A2 is closed: you approved it after independent review. Its evidence (`STAGE_D_A2_BUILD_VERIFICATION_REPORT.md`, `supabase/stage-d/a2-build/`) is unchanged.
 > - A3 runs only after you have reviewed this package and given a separate go-ahead.
 > - **Development only:** `efvgqmkjscwwmosathan`. No Production access. No D2. No schema, permission, data or configuration change. No administrator bootstrap, Netlify, merge or deployment.
@@ -91,7 +97,7 @@
 
 ## 4. Before you start
 
-1. **Process precondition (proposal §2b):** nobody else uses the Development project, and no sign-ups or app use against it, until D4 is reviewed.
+1. **Process precondition (proposal §2b):** nobody else uses the Development project, and no sign-ups or app use against it, until D4 is reviewed. Establish this with the read-only checks in **§4a first**.
 2. **Get the exact files.** The repository is public, and commit-pinned links never change. Use your browser's "Save as" on each raw link:
    - D1a: `https://raw.githubusercontent.com/jaykaransingh9388ai/claude-learning-enablement/3a6802b0fa1299fa823675f3666567b54e295911/supabase/stage-d/a2-build/check-efvgqmkjscwwmosathan.sql`
    - D1b: `https://raw.githubusercontent.com/jaykaransingh9388ai/claude-learning-enablement/8c68b86f8cf2c326bf6f3bb4740f53a0618a2238/supabase/reports/acl_inventory_all_grantees.sql`
@@ -107,6 +113,47 @@
    - Windows (PowerShell): `Get-FileHash .\check-efvgqmkjscwwmosathan.sql, .\acl_inventory_all_grantees.sql -Algorithm SHA256`
    - They must equal `c5094d72…4852` and `943d36cb…f800` exactly (§1). **Any difference: stop.**
 4. Open each file in a plain-text editor (TextEdit in plain-text mode, or Notepad), not a word processor.
+
+## 4a. Development isolation: does application traffic reach `efvgqmkjscwwmosathan`?
+
+### What the repository establishes (verified offline, 2026-12-12)
+
+| # | Finding | Evidence |
+|---|---|---|
+| R-1 | The application selects its Supabase project **only** from two build-time variables, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | `src/lib/supabase.js` lines 3–4 |
+| R-2 | The repository sets neither: `netlify.toml` contains only the build command, Node version and the SPA redirect. `.env.example` has placeholders only, and `.env` / `.env.*` are git-ignored | `netlify.toml`, `.env.example`, `.gitignore` lines 5–8 |
+| R-3 | No tracked file, and no commit on any branch, contains the Development API host `efvgqmkjscwwmosathan.supabase.co`. No tracked file contains the Production API host or any key-like string | `git grep` and `git log --all -S` searches, all returning nothing |
+| R-4 | Your records say **Production `mxnwudtbfzytphxkcsvv` serves the live site `claude-learning-enablement-2wnf.netlify.app`**. Connecting an application to Development belongs to Stage E (E1 Auth settings, E2 local website against Development), which has not started | `supabase/DEV_ENVIRONMENT_PLAN.md` "Fixed facts" and Stage E |
+| R-5 | **This session could not check the live site itself.** Its network policy refuses `*.netlify.app`, and I did not ask for access | — |
+| R-6 | **A built-in safeguard already exists.** D2's part 10 requires no row in `auth.users` or any `public` table. Any sign-up that reached Development before D2 makes D2 refuse, with nothing committed. After D2, a sign-up would make the rollback refuse (by design). Isolation therefore matters most **from D2 until D4 is reviewed**. A3 itself is read-only and cannot be harmed by traffic | proposal §2c, §5; part 10 |
+
+**Conclusion**
+- The repository cannot show which project the deployed site uses. That is decided only by the Netlify environment variables, which are outside the repository.
+- The records say Production. Nothing in the repository points anything at Development.
+- **I cannot confirm it independently.** The read-only checks below establish it.
+
+### Read-only isolation checks (your action; view only, change nothing)
+
+Each check is a look, not a change. **Do not click Edit, Save, Redeploy or any toggle.** Do not copy any key into the evidence: the API host name is enough.
+
+| # | Where | How | Pass |
+|---|---|---|---|
+| N-1 | Netlify, site `claude-learning-enablement-2wnf` | Site configuration → Environment variables → `VITE_SUPABASE_URL`. Expand it to see the value for **every deploy context**: Production, Deploy Previews, Branch deploys and Local development (Netlify CLI) | No context's value contains `efvgqmkjscwwmosathan`. Record the host for each context (expected: `mxnwudtbfzytphxkcsvv.supabase.co`, or empty) |
+| N-2 | Netlify → Deploys | Look for any published or recent Deploy Preview or Branch deploy | None of them uses a context whose `VITE_SUPABASE_URL` is Development (per N-1) |
+| N-3 | The live site's code, without running it | In the browser, open `view-source:https://claude-learning-enablement-2wnf.netlify.app/`. Click the `/assets/index-….js` link, then search that page for `supabase.co` | The only project host found is `mxnwudtbfzytphxkcsvv.supabase.co`; `efvgqmkjscwwmosathan` does not appear. Viewing source does not run the app, so it sends no request to any Supabase project |
+| N-4 | Supabase, **Development** project (`/project/efvgqmkjscwwmosathan`) | Authentication → Users; Authentication → Sign In / Providers and URL Configuration (read only); Logs → API Gateway and Auth (last 24 hours) | **0 users.** Record whether "Allow new users to sign up" is on, and the Site URL, without changing them. The logs show no requests from browsers or the app (only your own dashboard and SQL Editor activity) |
+| N-5 | Your own computer | In your clone, run `grep -l efvgqmkjscwwmosathan .env* 2>/dev/null` (Mac/Linux) | It prints nothing, or else you do not run `npm run dev` from D2 until D4 is reviewed |
+| N-6 | People | Supabase organisation members, and anyone holding the Development URL or keys | Only you, during D2–D4 |
+
+**How this affects the gates**
+- **Before A3:** N-1 to N-6 are recommended, because they are read-only and fast. They are not needed for A3's safety: D1a and D1b change nothing whatever traffic exists.
+- **Before A4: N-1 to N-6 must all pass**, and N-4 must still show 0 users immediately before D2.
+- **If N-1 or N-3 shows Development:** application traffic can reach this project. **Stop before A4.** An approved way to block traffic is needed first. Possible ways, each needing its own approval and none part of A3:
+  - turn off sign-ups in the Development Auth settings for D2–D4;
+  - change the affected Netlify context.
+
+  Neither is proposed here.
+- **If N-4 shows any user, or app requests in the logs:** stop. D2 would refuse anyway (part 10), and the data needs separate review.
 
 ## 5. Step-by-step: Supabase Development SQL Editor
 
@@ -124,6 +171,7 @@
 | 10 | Stop. Do not run anything else. Close the tabs without running them again | — |
 
 **What to send me afterwards**
+- The results of isolation checks N-1 to N-6 (§4a): the host name for each Netlify context, the N-3 search result, the N-4 user count, sign-up setting and Site URL, and any log observations. No keys.
 - The two hash outputs from §4.3.
 - The D1a screenshot or copied result text, with the UTC time.
 - The D1b row count and the unedited CSV.
@@ -137,11 +185,15 @@ I will then check the CSV **offline** with `scripts/tests/check-d1b-acl-export.p
 - the address check passes;
 - D1a returns `Success. No rows returned`;
 - D1b returns rows in 5 columns and exports to CSV;
-- the offline review of the CSV passes all blocking checks B1–B6 (§7).
+- the offline review of the CSV passes all blocking checks B1–B6 (§7), and the B1 line reports how often the export-format exception was used (§7a).
+
+**Required before A4, not for A3 itself:** isolation checks N-1 to N-6 pass (§4a).
 
 | Condition | Meaning | Action |
 |---|---|---|
 | Address does not contain `efvgqmkjscwwmosathan`, or shows `mxnwudtbfzytphxkcsvv` | Wrong project | **Stop before pasting anything.** Report |
+| Isolation check N-1 or N-3 shows `efvgqmkjscwwmosathan` | Application traffic can reach Development | A3 may still run (it is read-only), but **stop before A4**. Report; an isolation method needs separate approval |
+| N-4 shows any user, or app or browser requests in the Development logs | Development is not in the exact Stage C state, or is in use | **Stop before A4.** Report; D2 would refuse (part 10) |
 | A hash differs from §1 | Wrong or altered file | **Stop.** Do not paste. Report |
 | First or last line after pasting is not as in §5 | Incomplete or wrong paste | Clear the tab and paste again from the hash-checked file. If it still differs: **stop**, report |
 | D1a: error starting `GUARD STOP:` | Not the marked Development database, or its cluster changed | **Stop.** Nothing changed. **Do not run D1b.** Report the full error text |
@@ -158,13 +210,13 @@ I will then check the CSV **offline** with `scripts/tests/check-d1b-acl-export.p
 
 ## 7. Offline review of the D1b export (after A3)
 
-`scripts/tests/check-d1b-acl-export.py`, SHA-256 `edaa105535e9bec6847bbd501feffb2ab50cd3c728afab31a9b1676828314810`:
+`scripts/tests/check-d1b-acl-export.py` **v2**, SHA-256 `9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544`. It replaces v1 (`edaa1055…4810`, revision 1); the only change is to B1, see §7a.
 - It reads two files only: your CSV and the local reference.
 - The reference is `supabase/stage-d/a3-package/D1b-local-reference-stage-c.acl.tsv`, SHA-256 `ccca34b0655e8f0f10e021818176f251643e7d8a9cc270bbbd9834db4f9628f3`. It is `rej-base.acl.tsv` extracted unchanged from `run4-17.12.0.002.tar.gz`, and it is byte-identical in the 17.12.0.006 archive. It is the exact Stage C state the Run 4 harness verified.
 
 | Check | Blocking? | Rule | Local reference |
 |---|---|---|---|
-| B1 | Yes | 5 columns, at least one row | 520 rows |
+| B1 | Yes | Five **logical** columns on every row; only the 10 known categories; every row's `privilege` field has the shape the query produces for its category (a privilege name, `MEMBER`, or `super=…` attributes), and object and grantee are non-empty; at least one row. The single export-format exception is in §7a | 520 rows; exception used 0 times |
 | B2 | Yes | No `membership` row whose member (grantee column) is `service_role` | none (service_role is only a role others are members of) |
 | B3 | Yes | PUBLIC, anon and authenticated privileges on public tables, sequences, views, columns and functions equal the reference **exactly** | 19 rows: <br>• the 15 table grants (anon SELECT on courses, lessons and modules; authenticated SELECT on certificates, courses, lessons, modules, profiles and user_roles; INSERT/SELECT/UPDATE on lesson_progress; INSERT/SELECT on quiz_attempts; UPDATE on profiles); <br>• EXECUTE on `current_user_is_admin()` for anon and authenticated; <br>• PUBLIC EXECUTE on `handle_new_user()` and `set_updated_at()` |
 | B4 | Yes | No "grantable" entry held by PUBLIC, anon, authenticated or service_role | none |
@@ -172,7 +224,31 @@ I will then check the CSV **offline** with `scripts/tests/check-d1b-acl-export.p
 | B6 | Yes | No CREATE on schema `public` for PUBLIC, anon or authenticated | none |
 | INFO | No | Every other row, compared with the local reference and listed: postgres/service_role on public objects, platform schemas, default privileges, role attributes | — |
 
-**Self-test** (`supabase/stage-d/a3-package/check-d1b-selftest.log`, offline):
+### 7a. B1 export-format exception (revision 2)
+
+**The five logical columns are always required.** One export-format exception exists, in case the SQL Editor's CSV export leaves out an empty field at the end of a row. A row with **four** physical fields is read as having an **empty fifth column (`note`)** only if both of these hold:
+1. the file starts with the header `category,object,grantee,privilege,note`, so the export itself declares five columns;
+2. the row's category is one where the query can produce an empty `note`: `column`, `default_privilege` or `role_attributes`.
+   - For `schema`, `table`, `sequence`, `view`, `function` and `membership`, the query always writes a note (`owner=…` or `inherit=…`), so a four-field row there is a failure.
+
+**Safeguards**
+- Every use of the exception is **counted and shown** in the B1 line ("export-format exception used for N row(s)"), so the A3 report can state it.
+- The row-shape check means a field missing **elsewhere** in the row, which shifts the remaining values, still fails B1. Self-test `n-shifted-column` shows this.
+- Any other field count fails B1, with the line number shown: 3, 6, or 4 without the header.
+
+In revision 1 (v1) the checker accepted any four-field row. v2 is stricter and changes nothing else.
+
+**Self-test v2** (`supabase/stage-d/a3-package/check-d1b-selftest-v2.log`, SHA-256 `19569aac03bb4af4927ced4665d6baf6fad37f2e9132abadb0754855f7005393`, offline). These must pass, and do:
+- the reference as CSV;
+- platform-only differences, listed as INFO;
+- the reference with all **286** empty-note `default_privilege` and `role_attributes` rows written as four fields (exception count 286);
+- the TSV reference against itself.
+
+**All 15 doctored exports fail** (exit 1) at the intended check:
+- the 9 from v1;
+- six new B1 cases: a four-field `membership` row, a four-field `table` row, four-field rows without a header, a shifted `column` row, an unknown category, and a six-field row.
+
+**Self-test v1** (`supabase/stage-d/a3-package/check-d1b-selftest.log`, revision 1, kept unchanged; it was run with checker v1):
 - The reference as a CSV export passes.
 - A copy with platform-only differences passes, with the differences listed as INFO.
 - 9 doctored exports all fail with exit 1, each at the intended check:
@@ -193,6 +269,7 @@ I will then check the CSV **offline** with `scripts/tests/check-d1b-acl-export.p
 - D1a proves identity through the marker and the cluster identifier. It cannot read the dashboard address; that link is your step 1.
 - D1b has no guard of its own. Its identity rests on step 1 and on running it right after D1a in the same project.
 - A3 does not test D2. Passing A3 does not authorise A4.
+- Isolation (§4a) is established by your read-only checks. The repository alone cannot show which project the deployed site uses.
 
 ## 9. Files in this package
 
@@ -201,6 +278,7 @@ I will then check the CSV **offline** with `scripts/tests/check-d1b-acl-export.p
 | `supabase/review/STAGE_D_A3_EXECUTION_PACKAGE.md` | this document |
 | `supabase/stage-d/a2-build/check-efvgqmkjscwwmosathan.sql` (D1a; unchanged A2 evidence) | `c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852` |
 | `supabase/reports/acl_inventory_all_grantees.sql` (D1b; unchanged) | `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800` |
-| `scripts/tests/check-d1b-acl-export.py` (new; offline review tool) | `edaa105535e9bec6847bbd501feffb2ab50cd3c728afab31a9b1676828314810` |
+| `scripts/tests/check-d1b-acl-export.py` **v2** (offline review tool; revision 2) | `9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544` (v1, superseded: `edaa1055…4810`) |
+| `supabase/stage-d/a3-package/check-d1b-selftest-v2.log` (revision 2) | `19569aac03bb4af4927ced4665d6baf6fad37f2e9132abadb0754855f7005393` |
 | `supabase/stage-d/a3-package/D1b-local-reference-stage-c.acl.tsv` | `ccca34b0655e8f0f10e021818176f251643e7d8a9cc270bbbd9834db4f9628f3` |
-| `supabase/stage-d/a3-package/check-d1b-selftest.log` | `24c6ebe2940f8c2b18ee0f1a0c676cb401922a67f0d66e5657a669e0bb8bb51b` |
+| `supabase/stage-d/a3-package/check-d1b-selftest.log` (revision 1, v1 checker; unchanged) | `24c6ebe2940f8c2b18ee0f1a0c676cb401922a67f0d66e5657a669e0bb8bb51b` |

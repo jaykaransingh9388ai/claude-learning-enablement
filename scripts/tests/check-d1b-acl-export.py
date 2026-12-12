@@ -3,7 +3,7 @@
 # and the local Stage C reference (run 4, rej-base.acl.tsv, identical on both images).
 # Columns: category, object, grantee, privilege, note. The export may be CSV (with a header) or TSV.
 # Blocking checks (any FAIL = stop before A4; report, do not work around):
-#   B1 the export has the 5 expected columns and at least one row;
+#   B1 the export has the 5 logical columns, only known categories, and at least one row (see the exception below);
 #   B2 service_role is not a member of any role (no 'membership' row whose member is service_role): Q11e premise;
 #   B3 PUBLIC, anon and authenticated hold exactly the reference privileges on public tables, sequences, views,
 #      columns and functions (Stage C: 15 table grants, the C3 function EXECUTE, no column grants);
@@ -17,27 +17,53 @@
 import csv, sys
 API = {'PUBLIC', 'anon', 'authenticated'}
 PUBLIC_CATS = {'table', 'sequence', 'view', 'matview', 'column', 'function'}
+# The five LOGICAL columns are always required. Export-format exception (v2, documented in
+# STAGE_D_A3_EXECUTION_PACKAGE.md §7): a row with FOUR physical fields is read as having an empty fifth
+# column ("note") ONLY IF (a) the file starts with the 5-name header, so the export declares five columns,
+# and (b) the row's category is one whose note the query can leave empty: column, default_privilege or
+# role_attributes. Every other row must have exactly five fields. Every row's privilege field must also
+# have the shape the query produces for its category (a privilege name, MEMBER, or role attributes). Each use of the exception is counted
+# and reported under B1. Any other field count, a missing header for a 4-field row, or an unknown
+# category fails B1.
+HEADER = ['category', 'object', 'grantee', 'privilege', 'note']
+CATS = {'schema', 'table', 'sequence', 'view', 'matview', 'column', 'function', 'default_privilege', 'membership', 'role_attributes'}
+EMPTY_NOTE_OK = {'column', 'default_privilege', 'role_attributes'}
+PRIVS = {'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN', 'USAGE', 'CREATE',
+         'EXECUTE', 'CONNECT', 'TEMPORARY', 'SET', 'ALTER SYSTEM'}
 def load(path):
     text = open(path, newline='', encoding='utf-8-sig').read()
     first = text.split('\n', 1)[0]
     rows = list(csv.reader(text.splitlines(), delimiter='\t' if '\t' in first else ','))
-    if rows and [c.strip().lower() for c in rows[0]] == ['category', 'object', 'grantee', 'privilege', 'note']:
-        rows = rows[1:]
-    out = []
-    for r in rows:
+    header = bool(rows) and [c.strip().lower() for c in rows[0]] == HEADER
+    if header: rows = rows[1:]
+    out, padded = [], 0
+    for n, r in enumerate(rows, start=2 if header else 1):
         if not r: continue
-        if len(r) == 4: r = r + ['']          # an empty trailing note may be dropped
-        if len(r) != 5: raise SystemExit(f"FAIL  B1 {path}: a row has {len(r)} columns, expected 5: {r}")
-        out.append(tuple(c.strip() for c in r))
-    return out
-exp, ref = load(sys.argv[1]), load(sys.argv[2])
+        if len(r) == 4 and header and r[0].strip() in EMPTY_NOTE_OK:
+            r = r + ['']; padded += 1
+        if len(r) != 5:
+            raise SystemExit(f"FAIL  B1 {path} line {n}: {len(r)} fields, expected 5 (4 is accepted only with the 5-column header, "
+                             f"for categories {sorted(EMPTY_NOTE_OK)}): {r}")
+        r = [c.strip() for c in r]
+        if r[0] not in CATS:
+            raise SystemExit(f"FAIL  B1 {path} line {n}: unknown category {r[0]!r}")
+        # Shape of every row (so a shifted or missing field cannot pass as a valid row): object and grantee
+        # are non-empty, and the privilege column holds what the query puts there for that category.
+        ok_priv = (r[3] == 'MEMBER' if r[0] == 'membership' else r[3].startswith('super=') if r[0] == 'role_attributes'
+                   else r[3] in PRIVS)
+        if not (r[1] and r[2] and ok_priv):
+            raise SystemExit(f"FAIL  B1 {path} line {n}: fields do not have the expected shape for category {r[0]!r}: {r}")
+        out.append(tuple(r))
+    return out, padded
+(exp, padded), (ref, _) = load(sys.argv[1]), load(sys.argv[2])
 fails = 0
 def res(ok, cid, text, detail=()):
     global fails
     print(('PASS  ' if ok else 'FAIL  ') + cid + ' ' + text)
     for d in detail: print('        ' + '\t'.join(d) if isinstance(d, tuple) else '        ' + d)
     fails += not ok
-res(len(exp) > 0, 'B1', f'export has rows in 5 columns ({len(exp)} rows; local reference {len(ref)})')
+res(len(exp) > 0, 'B1', f'export has rows in 5 logical columns, known categories ({len(exp)} rows; local reference {len(ref)}); '
+    f'export-format exception used for {padded} row(s) (4 physical fields, empty trailing note)')
 sr = [r for r in exp if r[0] == 'membership' and r[2] == 'service_role']
 res(not sr, 'B2', 'service_role is a member of no role', sr)
 pub = lambda rows: {r for r in rows if r[0] in PUBLIC_CATS and r[2] in API}
