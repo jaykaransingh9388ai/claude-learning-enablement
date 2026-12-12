@@ -1,0 +1,157 @@
+# Stage D local rehearsal, image supabase/postgres:17.12.0.002, run 885-b8f8rdwe, sources 324d03c67755
+# LOCAL ONLY. Not hosted-Supabase validation.
+L0 | PASS | all 11 files built from clean commit 324d03c67755; the 8 Stage D files equal the reviewed copies (line 1 excepted)
+D-T2a | PASS | pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+D-T2b | PASS | pre-flight refuses: P3 table privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P3 table privileges: certifi
+D-T2c | PASS | pre-flight refuses: P4 column privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P4 column privileges: profil
+D-T2d | PASS | pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+D-T2e | PASS | pre-flight refuses: P5 function EXECUTE -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+D-T2f1 | PASS | pre-flight refuses: P6 RLS disabled -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 RLS disabled: courses. No
+D-T2f2 | PASS | pre-flight refuses: P6 policies -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P6 policies: certificates.ce
+D-T2g1 | PASS | pre-flight refuses: P7 auth.users triggers -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P7 auth.users triggers: on_a
+D-T2h2-x | PASS | set_updated_at() restored byte-identical
+D-T2l-b | FAIL | D-T2l did not list both problems
+D-T2k | PASS | non-postgres role refused: ERROR:  permission denied for schema clh_env
+D-T3a | PASS | post-check refuses: grant truncate on public.quizzes to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q2 table privileges: admin_allowl
+D-T3a-x | PASS | database unchanged after D-T3a: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3b | PASS | post-check refuses: grant select on public.quiz_answer_keys to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q2 table privileges: admin_allowl
+D-T3b-x | PASS | database unchanged after D-T3b: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3c | PASS | post-check refuses: grant update (user_id) on public.certificates to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: certificate
+D-T3c-x | PASS | database unchanged after D-T3c: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3d | PASS | post-check refuses: grant usage on sequence public.admin_role_events_id_seq to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q4 sequence privileges: admin_rol
+D-T3d-x | PASS | database unchanged after D-T3d: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3e | PASS | post-check refuses: grant execute on function public.bootstrap_admin(uuid) to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q5 function EXECUTE: admin_list_l
+D-T3e-x | PASS | database unchanged after D-T3e: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3f | PASS | post-check refuses: alter function public.start_lesson(uuid) reset search_path -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q6 search_path not pinned: start_
+D-T3f-x | PASS | database unchanged after D-T3f: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3g | PASS | post-check refuses: create policy d_t3g on public.quizzes for select using (true) -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q7 policies: admin_allowlist.admi
+D-T3g-x | PASS | database unchanged after D-T3g: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3h | PASS | post-check refuses: alter default privileges for role postgres in schema public grant select on tables to anon -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q10 default privileges in public:
+D-T3h-x | PASS | database unchanged after D-T3h: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3i | PASS | post-check refuses: grant create on schema public to authenticated -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q9 CREATE on schema public is gra
+D-T3i-x | PASS | database unchanged after D-T3i: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3j | PASS | post-check refuses: grant insert on public.admin_allowlist to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+D-T3j-x | PASS | database unchanged after D-T3j: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3k | PASS | post-check refuses: revoke select on public.admin_role_events from service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+D-T3k-x | PASS | database unchanged after D-T3k: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3l | PASS | post-check refuses: grant execute on function public.revoke_admin(uuid, text) to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+D-T3l-x | PASS | database unchanged after D-T3l: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3m | FAIL | post-check refuses: create role d_t3m nologin; grant d_t3m to postgres; alter table public.quizzes owner to d_t3m -> rc=1 missing: [STOP (Stage D state check)] [Q1b owners] ERROR:  permission denied for schema public
+D-T3m-x | PASS | database unchanged after D-T3m: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3n | PASS | post-check refuses: grant update (granted_by) on public.admin_allowlist to service_role -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+D-T3n-x | PASS | database unchanged after D-T3n: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3o | PASS | post-check refuses: grant select on public.admin_allowlist to service_role with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11a service_role direct privileg
+D-T3o-x | PASS | database unchanged after D-T3o: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3p | PASS | post-check refuses: grant select (user_id) on public.admin_allowlist to service_role with grant option -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+D-T3p-x | PASS | database unchanged after D-T3p: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3q | PASS | post-check refuses: create role d_t3q nologin; grant update (email) on public.admin_role_events to d_t3q; grant d_t3q to service_role with inherit true, set false -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+D-T3q-x | PASS | database unchanged after D-T3q: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3r | PASS | post-check refuses: create role d_t3r nologin; grant select (email) on public.admin_role_events to d_t3r with grant option; grant d_t3r to service_role with inherit false, set true -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q11c service_role column privileg
+D-T3r-x | PASS | database unchanged after D-T3r: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T3s | PASS | post-check refuses: grant references (reason) on public.admin_role_events to public -> ERROR:  STOP (Stage D state check): the result is not the expected Stage D state: Q3 column privileges: admin_role_
+D-T3s-x | PASS | database unchanged after D-T3s: schema report and all-grantees ACL inventory equal, Stage C check passes, no d_t3* role
+D-T1e | PASS | failure after Phase 2 rolls everything back -> ERROR:  D-T1e injected failure
+D-T1e-x | PASS | no Phase 2 object left; exact Stage C state
+D-T16a | FAIL | rollback refuses on a Stage C database -> rc=1 missing: [STOP (Stage D state check)] ERROR:  relation "public.admin_allowlist" does not exist
+S1-D-T1 | PASS | Stage D build opt1=yes opt2=yes applies
+S1-D-T1a | PASS | role-wide default present without PUBLIC (16384:EXECUTE)
+S1-D-T1c | PASS | set_updated_at() pinned
+S1-D-T12e | PASS | no existing function outside public changed
+S1-D-T4-13 | PASS | Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+S1-D-T14 | PASS | Phase 2 security suite (97 checks) after Stage D
+S1-D-T12f | PASS | function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+S1-D-T12g | PASS | extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+S1-D-T8 | PASS | sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+S1-D-T8a | PASS | sign-up with only full_name: name taken from full_name
+S1-D-T9 | PASS | learner updated own name; updated_at changed (set_updated_at fired)
+S1-empty | PASS | no account or row left by the tests
+S1-D-T2j | PASS | Stage D file a second time is refused -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P1 relations: admin_allowlis
+S1-D-T16-auth.users | PASS | rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+S1-D-T16-x | PASS | after the 15 refusals the database is exactly the Stage D state
+S1-D-T15a2 | PASS | rollback built with opt2=no refused -> ERROR:  STOP (D-OPT-2 declined check): set_updated_at() has a configuration setting it should not have. Nothing was
+S1-D-T15a1 | PASS | not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)
+S1-D-T17a | PASS | failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+S1-D-T17a-x | PASS | Stage D state intact (nothing dropped)
+S1-D-T15 | PASS | rollback opt1=yes opt2=yes on the empty database
+S1-D-T15b | PASS | schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+S1-D-T17 | PASS | after rollback: new table/sequence/function in public get nothing for anon/authenticated; role-wide D-OPT-1 default kept
+S1-D-T17b | PASS | future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE false
+S1-D-T17c | PASS | Stage D re-applied after the rollback
+S1-D-T17d | PASS | re-applied state equals first application (all grantees)
+S2-D-T1 | PASS | Stage D build opt1=yes opt2=no applies
+S2-D-T1a | PASS | role-wide default present without PUBLIC (16384:EXECUTE)
+S2-D-T1d | PASS | set_updated_at() unchanged
+S2-D-T12e | PASS | no existing function outside public changed
+S2-D-T4-13 | PASS | Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+S2-D-T14 | PASS | Phase 2 security suite (97 checks) after Stage D
+S2-D-T12f | PASS | function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+S2-D-T12g | PASS | extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+S2-D-T8 | PASS | sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+S2-D-T8a | PASS | sign-up with only full_name: name taken from full_name
+S2-D-T9 | PASS | learner updated own name; updated_at changed (set_updated_at fired)
+S2-empty | PASS | no account or row left by the tests
+S2-D-T16-auth.users | PASS | rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+S2-D-T16-x | PASS | after the 15 refusals the database is exactly the Stage D state
+S2-D-T15a2 | PASS | rollback built with opt2=yes refused -> ERROR:  STOP (D-OPT-2 check): set_updated_at() search_path is not pinned to an empty value. Nothing was committed.
+S2-D-T15a1 | PASS | not applicable: an opt1=no rollback on an opt1=yes database checks nothing about D-OPT-1 and leaves the default in place (documented)
+S2-D-T17a | PASS | failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+S2-D-T17a-x | PASS | Stage D state intact (nothing dropped)
+S2-D-T15 | PASS | rollback opt1=yes opt2=no on the empty database
+S2-D-T15b | PASS | schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+S2-D-T17 | PASS | after rollback: new table/sequence/function in public get nothing for anon/authenticated; role-wide D-OPT-1 default kept
+S2-D-T17b | PASS | future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE false
+S2-D-T17c | PASS | Stage D re-applied after the rollback
+S2-D-T17d | PASS | re-applied state equals first application (all grantees)
+S3-D-T1 | PASS | Stage D build opt1=no opt2=yes applies
+S3-D-T1b | PASS | role-wide default unchanged (none)
+S3-D-T1c | PASS | set_updated_at() pinned
+S3-D-T12e | PASS | no existing function outside public changed
+S3-D-T4-13 | PASS | Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+S3-D-T14 | PASS | Phase 2 security suite (97 checks) after Stage D
+S3-D-T12f | PASS | function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+S3-D-T12g | PASS | extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+S3-D-T8 | PASS | sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+S3-D-T8a | PASS | sign-up with only full_name: name taken from full_name
+S3-D-T9 | PASS | learner updated own name; updated_at changed (set_updated_at fired)
+S3-empty | PASS | no account or row left by the tests
+S3-D-T16-auth.users | PASS | rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+S3-D-T16-x | PASS | after the 15 refusals the database is exactly the Stage D state
+S3-D-T15a2 | PASS | rollback built with opt2=no refused -> ERROR:  STOP (D-OPT-2 declined check): set_updated_at() has a configuration setting it should not have. Nothing was
+S3-D-T15a1 | PASS | rollback built with opt1=yes refused -> ERROR:  STOP (D-OPT-1 check): the role-wide default that removes PUBLIC EXECUTE on new functions of postgres is mis
+S3-D-T17a | PASS | failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+S3-D-T17a-x | PASS | Stage D state intact (nothing dropped)
+S3-D-T15 | PASS | rollback opt1=no opt2=yes on the empty database
+S3-D-T15b | PASS | schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+S3-D-T17 | PASS | after rollback: new table/sequence/function in public get nothing for anon/authenticated
+S3-D-T17b | PASS | future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE true
+S3-D-T17c | PASS | Stage D re-applied after the rollback
+S3-D-T17d | PASS | re-applied state equals first application (all grantees)
+S4-D-T1 | PASS | Stage D build opt1=no opt2=no applies
+S4-D-T1b | PASS | role-wide default unchanged (none)
+S4-D-T1d | PASS | set_updated_at() unchanged
+S4-D-T12e | PASS | no existing function outside public changed
+S4-D-T4-13 | PASS | Stage D role tests (D-T4..D-T7a, D-T12a-d, D-T13)
+S4-D-T14 | PASS | Phase 2 security suite (97 checks) after Stage D
+S4-D-T12f | PASS | function created by supabase_admin keeps PUBLIC EXECUTE (D-OPT-1 is per creating role)
+S4-D-T12g | PASS | extension functions owned by another role, so D-OPT-1 does not apply; observed: supabase_admin public_execute=true
+S4-D-T8 | PASS | sign-up: profile with display_name, role learner, email confirmed (update trigger fired without error)
+S4-D-T8a | PASS | sign-up with only full_name: name taken from full_name
+S4-D-T9 | PASS | learner updated own name; updated_at changed (set_updated_at fired)
+S4-empty | PASS | no account or row left by the tests
+S4-D-T16-auth.users | PASS | rollback refused with a row in auth.users -> ERROR:  STOP (rollback data check): rows exist, and this rollback is only for an empty database: auth.users: 1. Not
+S4-D-T16-x | PASS | after the 15 refusals the database is exactly the Stage D state
+S4-D-T15a2 | PASS | rollback built with opt2=yes refused -> ERROR:  STOP (D-OPT-2 check): set_updated_at() search_path is not pinned to an empty value. Nothing was committed.
+S4-D-T15a1 | PASS | rollback built with opt1=yes refused -> ERROR:  STOP (D-OPT-1 check): the role-wide default that removes PUBLIC EXECUTE on new functions of postgres is mis
+S4-D-T17a | PASS | failure after the drops rolls the whole rollback back -> ERROR:  D-T17a injected failure
+S4-D-T17a-x | PASS | Stage D state intact (nothing dropped)
+S4-D-T15 | PASS | rollback opt1=no opt2=no on the empty database
+S4-D-T15b | PASS | schema report and ALL-grantees ACL inventory equal to Stage C (except postgres's default privileges)
+S4-D-T17 | PASS | after rollback: new table/sequence/function in public get nothing for anon/authenticated
+S4-D-T17b | PASS | future table/sequence/function after rollback: none for anon/authenticated; PUBLIC EXECUTE true
+S4-D-T17c | PASS | Stage D re-applied after the rollback
+S4-D-T17d | PASS | re-applied state equals first application (all grantees)
+S5-D-T2 | PASS | pre-flight refuses Supabase's full default privileges -> ERROR:  STOP (Stage C state check): the database is not in the expected Stage C state: P5 function EXECUTE: current
+S5-D-T2-x | PASS | nothing changed
+S5-D-T18 | PASS | test-only build without the pre-flight: Phase 2 + defaults + post-check pass from configuration (b)
+S5-D-T4-13 | PASS | Stage D role tests from configuration (b)
+RESULT: 151 passed, 3 failed
