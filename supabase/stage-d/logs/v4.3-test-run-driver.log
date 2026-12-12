@@ -1,0 +1,35 @@
+# scripts/tests/test-run-stage-d-driver.sh (stubs only: no Docker, no database), run 2026-12-12T13:14Z at commit aaf3f8eba422
+PASS  1 pass: driver exit 0
+PASS  1 pass: both images ran
+PASS  1 pass: harness exit status recorded separately (0)
+PASS  1 pass: stderr captured separately (cleanup line)
+PASS  1 pass: stdout has no stderr lines
+PASS  1 pass: exact-name verification CLEAN
+PASS  1 pass: driver log says ALL IMAGES PASSED
+PASS  2 fail: driver exit 1
+PASS  2 fail: SIGTERM recorded
+PASS  2 fail: harness exit status 143 recorded
+PASS  2 fail: trap messages kept in stderr
+PASS  2 fail: stopped before later cases
+PASS  2 fail: exact-name verification CLEAN
+PASS  2 fail: image 2 not started
+PASS  2 fail: no SIGKILL
+PASS  3 stubborn: driver exit 1
+PASS  3 stubborn: timeout and FORCED TERMINATION recorded
+PASS  3 stubborn: harness exit status 137 recorded
+PASS  3 stubborn: forced cleanup by exact name recorded
+PASS  3 stubborn: exact-name verification CLEAN after forced cleanup
+PASS  4 run limit: TIMEOUT recorded
+PASS  4 run limit: harness exit status 143, driver exit 1
+PASS  4 run limit: image 2 not started
+PASS  5 setup failure: driver exit 1, status 1 recorded
+PASS  5 setup failure: SETUP FAILED kept in stderr
+PASS  5 setup failure: image 2 not started
+PASS  6 leak: driver exit 3
+PASS  6 leak: PRESENT resources listed, NOT CLEAN
+PASS  6 leak: image 2 not started
+PASS  7 non-empty run folder refused (exit 2)
+PASS  7 run folder inside the repository refused (exit 2)
+PASS  7 nothing created inside the repository
+RESULT: 32 passed, 0 failed
+exit code: 0

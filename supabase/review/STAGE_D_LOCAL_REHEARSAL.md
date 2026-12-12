@@ -1,6 +1,9 @@
 # Stage D local rehearsal (L1–L4): exact instructions
 
-> **Version 3, 2026-12-12 (supersedes v2.1). Instructions only. Nothing here has been run.**
+> **Version 4.3, 2026-12-12:** section 3 now runs both images through the run driver (R5); the D-T2h2
+> restore happens inside its loop (R4). Runs 1 and 2 (v4.1, v4.2) stopped on harness defects; see their
+> failure reports.
+> **Version 3, 2026-12-12 (supersedes v2.1). Instructions only.**
 > v3 changes: `set -o pipefail` on every run command; results outside the repository; cleanup by the
 > exact names of the current run only; all tools checked at start; timeouts on every wait; section 5a
 > explains cleanup after failures and interruptions.
@@ -110,17 +113,30 @@ docker pull supabase/postgres:17.12.0.002 && docker pull supabase/postgres:17.12
 mkdir -p ../clh-stage-d-rehearsal
 ```
 
-Image 1. The parentheses run the command in a sub-shell with `pipefail`, so a failed harness is not
-hidden by `tee`; the last line prints the harness's own exit code:
+**v4.3: both images are run by the run driver** (`scripts/tests/run-stage-d-rehearsal.sh`, R5). It
+runs image `17.12.0.002`, then `17.12.0.006` only if the first passed. It stops on the first `FAIL`
+line with SIGTERM, waits at most 300 s for the harness's cleanup, and records any timeout or SIGKILL.
+It keeps stdout, stderr and the harness's exit status in separate files, and verifies cleanup by
+exact resource name. Use a new, empty run folder outside the repository (run 1 used
+`../clh-stage-d-rehearsal/17.12.0.002/` and run 2 used `../clh-stage-d-rehearsal/run2/`; do not reuse them):
+
+```bash
+scripts/tests/run-stage-d-rehearsal.sh ../clh-stage-d-rehearsal/run3; echo "driver exit code: $?"
+```
+
+Files in the run folder:
+- `driver.log`: every step, with UTC times;
+- for each image:
+  - `<image>.stdout.log`: PASS/FAIL lines and the RESULT line;
+  - `<image>.stderr.log`: SETUP FAILED and the trap and cleanup messages;
+  - `<image>.exit`: the harness's own exit status;
+  - `<image>.cleanup-verification.txt`;
+  - `<image>/`: the harness results folder.
+
+The older per-image commands (before v4.3), kept for reference only:
 
 ```bash
 ( set -o pipefail; PG_IMAGE=supabase/postgres:17.12.0.002 CLH_STAGE_D_OUT="$PWD/../clh-stage-d-rehearsal/17.12.0.002" scripts/tests/test-stage-d.sh 2>&1 | tee ../clh-stage-d-rehearsal/17.12.0.002.log ); echo "exit code: $?"
-```
-
-Image 2:
-
-```bash
-( set -o pipefail; PG_IMAGE=supabase/postgres:17.12.0.006 CLH_STAGE_D_OUT="$PWD/../clh-stage-d-rehearsal/17.12.0.006" scripts/tests/test-stage-d.sh 2>&1 | tee ../clh-stage-d-rehearsal/17.12.0.006.log ); echo "exit code: $?"
 ```
 
 Confirm the source tree is still clean after each run:
@@ -132,7 +148,10 @@ git status --porcelain
 ## 4. Expected results
 
 **For each image:**
-- `exit code: 0`. Before it: `RESULT: <n> passed, 0 failed`, the results folder path, and
+- v4.3: `driver exit code: 0`, and `ALL IMAGES PASSED` in `driver.log`. For each image: `<image>.exit` is
+  `0`, `<image>.stdout.log` has no `FAIL` and ends with `RESULT: <n> passed, 0 failed`,
+  `<image>.stderr.log` has the `cleanup: …` line, and `<image>.cleanup-verification.txt` ends with `CLEAN`.
+- (Before v4.3) `exit code: 0`. Before it: `RESULT: <n> passed, 0 failed`, the results folder path, and
   `cleanup: no container or network of run <run id> remains`.
 - `git status --porcelain` still prints nothing.
 - `RESULTS.txt` in the results folder lists every case as `<id> | PASS | <description>`. It starts

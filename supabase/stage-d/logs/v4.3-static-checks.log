@@ -1,0 +1,117 @@
+# Static checks of the v4.3 rehearsal tooling, 2026-12-12T13:14Z, commit aaf3f8eba422. No Docker, no database.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## bash -n scripts/tests/run-stage-d-rehearsal.sh
+OK
+## bash -n scripts/tests/test-run-stage-d-driver.sh
+OK
+## bash -n scripts/tests/local-supabase-stack.sh
+OK
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck 0.11.0 -S warning (harness, driver, driver test, stack helper, builder)
+OK (no warnings)
+## driver tests (stubs): see v4.3-test-run-driver.log
+RESULT: 32 passed, 0 failed
+## builder file tests: see v4.3-test-build-stage-d.log
+RESULT: 147 passed, 0 failed
+## parse checks: see v4.3-parse-check.log
+24 files OK
+0 files failed
+## the Stage D SQL package is unchanged since v4.2
+## (corrected check: the first run compared the generated files with fa20480, the v4.2 SOURCES commit, which still holds the
+##  v4.1 generated files; the v4.2 generated files were committed in d933a40. It reported FAIL for that reason only.)
+OK no change to parts, builder, migration, rollback, guard or C2 file since v4.2 sources fa20480
+OK no change to the 8 generated files since v4.2 generated-files commit d933a40
+## the 8 generated files still match STAGE_D_HASH_REGISTER_V4_2.md
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## a fresh build at aaf3f8eba422 equals the reviewed generated files except line 1 (what harness step L0 checks)
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## R4: harness diff v4.2 -> v4.3
+diff --git a/scripts/tests/test-stage-d.sh b/scripts/tests/test-stage-d.sh
+index 005f7bf..9fa6f94 100755
+--- a/scripts/tests/test-stage-d.sh
++++ b/scripts/tests/test-stage-d.sh
+@@ -93,6 +93,8 @@ sa()  { docker exec "$CUR-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin
+ sar() { sa "set session_replication_role = replica; $1"; }   # superuser, triggers and FK checks off (test data only)
+ one() { psql "$URL" -X -q -c "$(cat "$1")" >"$2" 2>&1; }      # whole file as ONE query, like the SQL Editor
+ rows_of() { grep -c . <<<"$1"; }   # number of non-empty lines (test rows) in a table
++# The exact Stage C definition of set_updated_at(), taken from the Stage C migration (D-T2h2's undo).
++restore_set_updated_at() { q "$(awk '/^create or replace function public.set_updated_at\(\)/,/^\$\$;/' "$root/supabase/migrations/202612100001_initial_schema.sql")"; }
+ count_check() { # count_check <case> <processed> <rows in the table> <expected>: every planned row ran
+   if [[ "$2" -eq "$4" && "$3" -eq "$4" ]]; then ok "$1" "all $4 planned cases executed"
+   else bad "$1" "executed $2 of $3 rows in the table; expected $4 (a planned case was skipped or the table changed)"; fi
+@@ -181,7 +183,7 @@ D-T2f2|q "alter policy courses_read_published on public.courses rename to d_t2f2
+ D-T2g1|sa "alter table auth.users disable trigger on_auth_user_created"|sa "alter table auth.users enable trigger on_auth_user_created"|P7 auth.users triggers
+ D-T2g2|sa "create trigger d_t2g2 before update on auth.users for each row execute function public.set_updated_at()"|sa "drop trigger d_t2g2 on auth.users"|P7 auth.users triggers
+ D-T2h1|q "alter function public.set_updated_at() set search_path = ''"|q "alter function public.set_updated_at() reset search_path"|P2 functions
+-D-T2h2|q "create or replace function public.set_updated_at() returns trigger language plpgsql as \$\$ begin new.updated_at = now(); return new; end; \$\$"|true|P2b function definitions
++D-T2h2|q "create or replace function public.set_updated_at() returns trigger language plpgsql as \$\$ begin new.updated_at = now(); return new; end; \$\$"|restore_set_updated_at|P2b function definitions
+ D-T2i1|sar "insert into auth.users (id, aud, role, email) values ('00000000-0000-4000-8000-0000000d2101', 'authenticated', 'authenticated', 'd-t2i@example.invalid')"|sar "delete from auth.users where id = '00000000-0000-4000-8000-0000000d2101'"|P9 auth.users rows
+ D-T2i2|q "insert into public.courses (slug, title) values ('d-t2i2', 'x')"|q "delete from public.courses where slug = 'd-t2i2'"|P9 public.courses rows
+ D-T2l|q "grant truncate on public.courses to anon; insert into public.courses (slug, title) values ('d-t2l', 'x')"|q "revoke truncate on public.courses from anon; delete from public.courses where slug = 'd-t2l'"|P3 table privileges
+@@ -193,15 +195,16 @@ EOF
+     n=$((n+1))
+     eval "$chg" >/dev/null 2>"$OUT/$c.setup.err" </dev/null || { bad "$c" "setup failed: $(head -c 200 "$OUT/$c.setup.err")"; continue; }
+     expect_stop "$c" "pre-flight refuses: $exp" "$F" "STOP (Stage C state check)" "$exp" </dev/null
+-    [[ "$undo" == true ]] && continue   # restored separately below
++    # Every row is undone at once, so the next row starts from the exact Stage C baseline (run 2: D-T2h2's
++    # restore used to run after the loop, and the rows after it inherited its change).
+     eval "$undo" >/dev/null 2>"$OUT/$c.undo.err" </dev/null || die "$c undo failed: $(head -c 200 "$OUT/$c.undo.err")"
+-    state "$c-after" </dev/null; if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then :; else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
++    state "$c-after" </dev/null
++    if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then
++      [[ "$c" == D-T2h2 ]] && ok D-T2h2-x "set_updated_at() restored byte-identical (definition fingerprint equal to the Stage C baseline); exact Stage C state before the next row"
++    elif [[ "$c" == D-T2h2 ]]; then bad D-T2h2-x "set_updated_at() not restored exactly"
++    else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
+   done <<<"$rows"
+   count_check D-T2-count "$n" "$(rows_of "$rows")" 15
+-  # D-T2h2 changes the body text (the fingerprint), then restores the exact original definition.
+-  # (Its "undo" is the restore below; the loop's state comparison already ran, so re-check.)
+-  q "$(awk '/^create or replace function public.set_updated_at\(\)/,/^\$\$;/' "$root/supabase/migrations/202612100001_initial_schema.sql")" || die "D-T2h2 restore"
+-  state rej-h2; if same rej-base rej-h2 && precheck_c rej-h2-pc; then ok D-T2h2-x "set_updated_at() restored byte-identical"; else bad D-T2h2-x "set_updated_at() not restored exactly"; fi
+   grep -qF 'P9 public.courses rows' "$OUT/D-T2l.out" && ok D-T2l-b "several problems listed in one message" || bad D-T2l-b "D-T2l did not list both problems"
+   # D-T2k: run by a role other than postgres (authenticator has a throwaway password on the local stack).
+   local u2="${URL/postgres:/authenticator:}"
+## R4: static facts
+OK D-T2h2 undo is restore_set_updated_at; expected text unchanged (P2b function definitions)
+OK no deferred undo remains in any table
+OK post-loop restore removed
+OK D-T2: 15 rows, expected 15
+OK D-T3: 19 rows, expected 19
+OK D-T16: 15 rows, expected 15
+OK D-T2: same case IDs and same expected texts as v4.2
+OK D-T3: same case IDs and same expected texts as v4.2
+OK D-T16: same case IDs and same expected texts as v4.2
+## hashes
+10d716c896679daac823547ec8ed9fbbb35b4f9cda942e4c5863725b4f438f58  scripts/tests/test-stage-d.sh
+328f7e70dd320f78093423fb55e082209396a64ac6737d90fb117c068fdec014  scripts/tests/run-stage-d-rehearsal.sh
+ce09e12c165c17a4ee2cfaa2fb4f03e7d781d51aaa2ea4a7876251dfa83a8704  scripts/tests/test-run-stage-d-driver.sh
+4e762ce5837ea5dcddcf8a360c49de9d6395dae5bb5ea93f6036afd45ea29235  scripts/tests/local-supabase-stack.sh
+## run 1 and run 2 evidence unchanged
+OK run 1 unchanged since a861fad
+OK run 1 and run 2 unchanged since 20a12eb
+1908e1cd281c1fe671c4b8705ffcb9280e6ce945202a25eac342ab18e5577098  supabase/stage-d/rehearsal/run1-17.12.0.002-885-b8f8rdwe.tar.gz
+7865f01056926adbac71f9e75b2a8789a0063757cc994f63f48e76ec31420d15  supabase/stage-d/rehearsal/run1-17.12.0.002-RESULTS.txt
+e9609fd4cdb58b0ef53fd78244b4a2c74988509d44ec6e2ca84e79d63aba5351  supabase/stage-d/rehearsal/run1-17.12.0.002-console.log
+5921f97cb35b50f683821b7d9d0ff79b1eb49b424eb134a0034f1d9f54f70927  supabase/stage-d/rehearsal/run2-17.12.0.002-812-sgqjxsxi.tar.gz
+532804e9ae45834d0522e0d0a1579a69e078f4bac9c97c6667089a79c12e5412  supabase/stage-d/rehearsal/run2-17.12.0.002-console.log
+2db49681d8781743af44a99203e73b542941dc35107aed74225f586e133e14b6  supabase/stage-d/rehearsal/run2-cleanup-verification.txt
+66b92e9e764b32814e949611a649358a548d1d0ffada603584f2c7faaa2b7569  supabase/stage-d/rehearsal/run2-driver.log
+67c17bd3601a7ed23d9e8733da2cfd095f5ca6027776360cec71a62a419c4a84  supabase/stage-d/rehearsal/run2-driver.sh
