@@ -1,0 +1,87 @@
+# Static checks of the v4.1 package, 2026-12-12T11:16Z, sources commit 9b1744829585 (generated files committed in 1f76b39ad535). No database, no Docker.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## bash -n scripts/tests/local-supabase-stack.sh
+OK
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck 0.11.0 -S warning (harness, stack helper)
+OK (no warnings)
+## builder file tests: see v4.1-test-build-stage-d.log
+RESULT: 147 passed, 0 failed
+## parse checks: see v4.1-parse-check.log
+24 files OK
+0 files failed
+## each generated file's line 1 names the clean sources commit 9b1744829585
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## generated files equal a fresh build at 9b1744829585 (built to the scratchpad, compared byte for byte)
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## v4 -> v4.1: every changed line of every generated file (line 1 excepted) is a changed line of part 30
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql (6 changed lines)
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql (6 changed lines)
+## the part 30 change, v4 -> v4.1
+179a180,181
+>   --      NOT covered: TABLE-level privileges that service_role could use only through SET ROLE to a role it
+>   --      does not inherit from (Q11a is direct entries only; Q11b counts inherited privileges only).
+209c211,213
+<       and (x.grantee = 0 or pg_has_role('service_role', x.grantee, 'MEMBER'))) s;
+---
+>       -- PUBLIC (grantee OID 0) is not a role: CASE keeps OID 0 away from pg_has_role(), whatever order
+>       -- the planner evaluates conditions in. Only real role OIDs from the ACL reach pg_has_role().
+>       and case when x.grantee = 0 then true else pg_has_role('service_role', x.grantee, 'MEMBER') end) s;
+## Q11c: pg_has_role() appears in code only inside the CASE ELSE branch (comment lines excluded)
+211:      -- PUBLIC (grantee OID 0) is not a role: CASE keeps OID 0 away from pg_has_role(), whatever order
+212:      -- the planner evaluates conditions in. Only real role OIDs from the ACL reach pg_has_role().
+213:      and case when x.grantee = 0 then true else pg_has_role('service_role', x.grantee, 'MEMBER') end) s;
+OK (1 code occurrence, inside CASE ELSE; the other 2 matches above are comment lines)
+## Phase 2 migration and rollback unchanged
+c23133c0949a4fde37ef8944c9a6c90ebbc8b8266c86c53785ac41007c4f8dbb  supabase/migrations/202612110001_phase2_security_hardening.sql
+0ddbf2ce3ef4a8a08be0d1cba8eec507c3ef7c48040c17751bd247f8d89df3c5  supabase/rollback/202612110001_phase2_security_hardening_down.sql
+OK no change since v3 sources 7b54dc0
+## SHA-256 of the 8 generated files
+7c89235d77d1323875fd5ddbf42a97ca8d9582222271f8db41f4e151ba310674  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+79b74e8cfedb22b27f57fff703808df7729ab1b9daae07566c0dd4e51c7b96c3  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+7597079dc8f0a64a950bdee6127ceaafb0aa2cb782617ce9a7177e8cd7ef04d5  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+22f6c141c86a6b8049cf99addabeaa62571929b8fe338d52f62090703b43836c  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+c4e4fb8aca73846f3b438cbc82cabfb0715355933480df99665d12a91533c158  stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+c561bc5a44115e1e56c6a57cc9c723a0c91d3e2d088521c7d9e26267fa8cb0f0  stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+a434dff05896c726c5832c689a55d7fa72a06dd874a20dd74f5001d73871cd45  stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+3fc3601ff65fb542d1df9f4cf92b30e32175f598c428b578d97335a6788ec888  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## every expected label of D-T3a-s is in part 30
+OK [Q10 default privileges]
+OK [Q11a service_role direct privileges]
+OK [Q11b service_role effective privileges]
+OK [Q11c service_role column privileges]
+OK [Q11d service_role effective column privileges]
+OK [Q1b owners]
+OK [Q2 table privileges]
+OK [Q3 column privileges]
+OK [Q4 sequence privileges]
+OK [Q5 function EXECUTE]
+OK [Q6 search_path not pinned]
+OK [Q7 policies]
+OK [Q9 CREATE on schema public]
+## D-T3s row
+D-T3s|grant references (reason) on public.admin_role_events to public|Q11d service_role effective column privileges|admin_role_events.reason REFERENCES|Q11c service_role column privileges|admin_role_events.reason PUBLIC REFERENCES

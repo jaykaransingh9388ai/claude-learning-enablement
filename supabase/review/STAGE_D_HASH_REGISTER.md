@@ -1,34 +1,34 @@
 # Stage D SHA-256 hash register
 
-> **Version 4, 2026-12-12 (supersedes v3).** Every file below was produced in the repository only;
+> **Version 4.1, 2026-12-12 (supersedes v4).** Every file below was produced in the repository only;
 > none has been executed against any database, and the rehearsal harness has not been run.
 >
-> **Sources commit: `8a5670b`** (`8a5670bd07e2`). The generated files name it on line 1. They were
-> committed separately in `0258233`. To reproduce them byte for byte, check out `8a5670b` with a
-> clean tree and run the builder. A build at any later commit has a different line 1, and therefore
-> a different hash, even if no source changed. The test log lists other hashes because the test builds in a temporary copy that
-> is not clean (`+uncommitted`).
+> **Sources commit: `9b17448`** (`9b1744829585`). The generated files
+> were committed separately in `1f76b39`. To reproduce them byte for byte, check out `9b17448` with
+> a clean tree and run the builder. A build at any later commit has a different line 1, and
+> therefore a different hash, even if no source changed. The test log lists other hashes because the
+> test builds in a temporary copy that is not clean (`+uncommitted`).
 >
-> v3 -> v4: only part 30 (Q11) changed; in each generated file, line 1 and the 54 changed lines of
-> part 30 differ, nothing else (checked, see `v4-static-checks.log`). The Phase 2 migration and
-> rollback are unchanged.
+> v4 -> v4.1: only part 30 changed (Q11c uses CASE to keep PUBLIC away from `pg_has_role()`; one
+> comment). In each generated file, line 1 and those 6 lines differ, nothing else (checked, see
+> `v4.1-static-checks.log`). The Phase 2 migration and rollback are unchanged.
 
 ## Generated files (review copies in `supabase/stage-d/generated/`)
 
 | File | Lines | SHA-256 |
 |---|---|---|
-| `stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 1654 | `543d4d89f91314c172909bb21d5e0f10b5129cf29b50f124e7f61d6a1d0d36f4` |
-| `stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 1650 | `8e7e24528723e68dc7d9abf7e4bf11d8ed097dd77f64a3c85b96d21eec828d17` |
-| `stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 1637 | `619ac48583e0a9df364072f7f4f027bd33ae2a522df512c61f5fa2ef2202bb6f` |
-| `stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 1633 | `331ee60cbb9cf55c48ad238f97b906c173b6755b4eefc9592a83ebbfcf9cca38` |
-| `stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 950 | `4e9c327b18175a770d333885e456684caf069fffa5062da584a7c98e4c34f875` |
-| `stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 945 | `34b3b0c184251073d68b7b4ad5d8b76d9a5e110471b4536791def6cd2797534b` |
-| `stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 918 | `9411d0f5ac276e008c198797b5bee58c89cdee2ccf62f1f2aeeea2fe56f098ed` |
-| `stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 913 | `97ce3e241bed90eb611708375f7fde96225f64650dbd8f212227e27d2e319ba4` |
+| `stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 1658 | `22f6c141c86a6b8049cf99addabeaa62571929b8fe338d52f62090703b43836c` |
+| `stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 1654 | `7597079dc8f0a64a950bdee6127ceaafb0aa2cb782617ce9a7177e8cd7ef04d5` |
+| `stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 1641 | `79b74e8cfedb22b27f57fff703808df7729ab1b9daae07566c0dd4e51c7b96c3` |
+| `stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 1637 | `7c89235d77d1323875fd5ddbf42a97ca8d9582222271f8db41f4e151ba310674` |
+| `stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 954 | `3fc3601ff65fb542d1df9f4cf92b30e32175f598c428b578d97335a6788ec888` |
+| `stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 949 | `a434dff05896c726c5832c689a55d7fa72a06dd874a20dd74f5001d73871cd45` |
+| `stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 922 | `c561bc5a44115e1e56c6a57cc9c723a0c91d3e2d088521c7d9e26267fa8cb0f0` |
+| `stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 917 | `c4e4fb8aca73846f3b438cbc82cabfb0715355933480df99665d12a91533c158` |
 
 Use only the pair whose options match your D-OPT-1 and D-OPT-2 decisions.
 
-## Sources (at `8a5670b`)
+## Sources (at `9b17448`)
 
 | File | SHA-256 | Status |
 |---|---|---|
@@ -41,7 +41,7 @@ Use only the pair whose options match your D-OPT-1 and D-OPT-2 decisions.
 | `supabase/stage-d/21_opt1_yes_apply.sql` | `a283dd3629bf67937f38898c88e7843765af78633a279bbd0983e645e8cd21f4` | Unchanged since v2 |
 | `supabase/stage-d/21_opt1_no.sql` | `a664196a2529a5b5e4ebe017b39bc2f2a19a1c3b18b0c37dc0221ef77116b3b3` | Unchanged since v2 |
 | `supabase/stage-d/22_opt2_yes_apply.sql` | `544b3e4baa5173185d4de264cb11215a8c628c8629010343c231ed392c9d2761` | Unchanged since v2 |
-| `supabase/stage-d/30_postcheck_stage_d_state.sql` | `8ff7083dca747d4f87ca59609f2a8caf2dad90a5566553e597d35f09723e3965` | **Changed in v4** (Q11a grant option, Q11b SELECT WITH GRANT OPTION, new Q11c and Q11d, notice; v3: `6b32f89d…79b99`; v2: `0d6e8870…4b871`) |
+| `supabase/stage-d/30_postcheck_stage_d_state.sql` | `c0bc9f0c2d354b221d39f2860015026f0483fdaede997408ecd193e1cbb090c7` | **Changed in v4.1** (Q11c CASE for PUBLIC; comment on SET ROLE table-level scope; v4: `8ff7083d…3965`). **Changed in v4** (Q11a grant option, Q11b SELECT WITH GRANT OPTION, new Q11c and Q11d, notice; v3: `6b32f89d…79b99`; v2: `0d6e8870…4b871`) |
 | `supabase/stage-d/41_assert_opt1_applied.sql` | `ba1ce118a2fe58604b57aef2808fb298ce76779b819671b2b79343fd55644558` | Unchanged since v2 |
 | `supabase/stage-d/42_assert_opt2_applied.sql` | `019890dc64672ec12de8e26693fd91c00de5c88f8491943460b46627d785b6a5` | Unchanged since v2 |
 | `supabase/stage-d/42_assert_opt2_declined.sql` | `1626a4f7e26097773dba2d5a0bf6141a4e918f34eccb79e3c9586fa8649725a1` | Unchanged since v2 |
@@ -52,6 +52,19 @@ Use only the pair whose options match your D-OPT-1 and D-OPT-2 decisions.
 | `scripts/build-dev-sql.sh` | `ceca26af270c7f5bc97a3b6e3aeed34b68109d7783560aadd854d938e4c76091` | Changed (v1 at `d6fc385`: `2cb44344b3ce06d2d928dcf19368f61cdf3a2d349be642d3fc0812b2ada41b8a`); the other actions give identical output |
 | `scripts/tests/test-build-stage-d.sh` | `2f79cef004627b1d48b136aec472226dc960d718d2a8769c96c9bb1bcd4c5504` | Unchanged since v2 |
 | `scripts/tests/parse-check-sql.py` | `6c2a9f086a11c77af77c7947ceec1ad88bf833ec96663a42aea9c9106ff6afb5` | Unchanged since v2 |
+
+## Superseded: v4 generated files (sources commit `8a5670b`; must not be used)
+
+| File | Lines | SHA-256 |
+|---|---|---|
+| `stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 1654 | `543d4d89f91314c172909bb21d5e0f10b5129cf29b50f124e7f61d6a1d0d36f4` |
+| `stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 1650 | `8e7e24528723e68dc7d9abf7e4bf11d8ed097dd77f64a3c85b96d21eec828d17` |
+| `stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 1637 | `619ac48583e0a9df364072f7f4f027bd33ae2a522df512c61f5fa2ef2202bb6f` |
+| `stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 1633 | `331ee60cbb9cf55c48ad238f97b906c173b6755b4eefc9592a83ebbfcf9cca38` |
+| `stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql` | 950 | `4e9c327b18175a770d333885e456684caf069fffa5062da584a7c98e4c34f875` |
+| `stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql` | 945 | `34b3b0c184251073d68b7b4ad5d8b76d9a5e110471b4536791def6cd2797534b` |
+| `stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql` | 918 | `9411d0f5ac276e008c198797b5bee58c89cdee2ccf62f1f2aeeea2fe56f098ed` |
+| `stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql` | 913 | `97ce3e241bed90eb611708375f7fde96225f64650dbd8f212227e27d2e319ba4` |
 
 ## Superseded: v3 generated files (sources commit `7b54dc0`; must not be used)
 
@@ -91,24 +104,24 @@ Use only the pair whose options match your D-OPT-1 and D-OPT-2 decisions.
 To reproduce the generated files at the sources commit:
 
 ```bash
-git checkout 8a5670b && scripts/build-dev-sql.sh stage-d efvgqmkjscwwmosathan --opt1=yes --opt2=yes
+git checkout 9b17448 && scripts/build-dev-sql.sh stage-d efvgqmkjscwwmosathan --opt1=yes --opt2=yes
 ```
 
 Use your chosen options. The builder prints the SHA-256, which must equal the table above. It
 refuses to overwrite an existing file in `dev-run/`.
 
-## Rehearsal tooling, v4 (not part of any generated file)
+## Rehearsal tooling, v4.1 (not part of any generated file)
 
 | File | SHA-256 | Status |
 |---|---|---|
-| `scripts/tests/test-stage-d.sh` (harness) | `aed8a18b0985ade445db2b66b6e1c7e47afef3d530be77de2175e975364599a2` | **Changed in v4**: rows D-T3n to D-T3s; every D-T3 case also checks that no test role remains (v3: `bd2c034e…733d3`) |
+| `scripts/tests/test-stage-d.sh` (harness) | `0770c1e32d31edf1ac158d1901abdffe9d2070f2e8c22b1fa2898ea5d54041c6` | **Changed in v4.1**: D-T3s also requires the Q11c label (v4: `aed8a18b…99a2`). **Changed in v4**: rows D-T3n to D-T3s; every D-T3 case also checks that no test role remains (v3: `bd2c034e…733d3`) |
 | `scripts/tests/local-supabase-stack.sh` | `4e762ce5837ea5dcddcf8a360c49de9d6395dae5bb5ea93f6036afd45ea29235` | Unchanged since v3 (v3 change: `down` also removes anonymous volumes; before: `c5f8a39f…25f48`) |
 | `supabase/tests/stage_d_role_tests.sql` | `314f333dd2dd27a96070c94080cf961431a7b4ed00e991fec2c7f63e65b6c3b2` | Unchanged since v2.1 |
 | `supabase/reports/acl_inventory_all_grantees.sql` | `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800` | **Changed in v4**: grant options marked ("grantable") on schemas, columns, functions and default privileges (relations already were); attributes listed for every role except `pg_*` (before: 6 named roles) (v3/v2.1: `d7dc5628…8bb33`) |
 
-All four files are in the v4 review package. Static-check logs for v4:
-`supabase/stage-d/logs/v4-static-checks.log`, `v4-parse-check.log`, `v4-test-build-stage-d.log`.
-(The v2 and v3 logs are kept unchanged beside them.)
+All four files are in the v4 review package. Static-check logs for v4.1:
+`supabase/stage-d/logs/v4.1-static-checks.log`, `v4.1-parse-check.log`, `v4.1-test-build-stage-d.log`.
+(The v2, v3 and v4 logs are kept unchanged beside them.)
 
 ## Rehearsal tooling, v3 (historical; superseded by the table above)
 
