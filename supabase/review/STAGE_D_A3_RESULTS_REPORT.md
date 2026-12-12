@@ -1,6 +1,15 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
-> **Revision 2.5, 2026-12-12: for acceptance review. Current status:**
+> **Revision 2.6, 2026-12-12: A3 FORMALLY ACCEPTED. Current status:**
+> - **A3: CLOSED.** Formally accepted by the owner as **PASS WITH DOCUMENTED OBSERVATION**, on Revision 2.5; the acceptance is recorded in §9. O-2 is closed.
+> - **Retained:**
+>   - the checker v2 result (B1, B2, B4, B5, B6 PASS; **B3 FAIL**, with the documented `implicit` observation);
+>   - O-1's resolution;
+>   - the disclosed limitation that the original D1a execution screenshot is unavailable, so D1a's execution location and result rely on the owner's confirmation.
+> - **A4/D2: NOT AUTHORISED.** The acceptance covers A3 only.
+> - Revision 2.6 adds only the owner's acceptance record. No finding, result or evidence changed.
+>
+> **Revision 2.5, 2026-12-12 (accepted text).**
 > - **A3 executed** by the owner on 12 December 2026 (D1a, then D1b, on Development).
 > - **Result: PASS WITH DOCUMENTED OBSERVATION, PENDING the owner's explicit acceptance.**
 > - **A4/D2: NOT AUTHORISED.**
@@ -342,7 +351,9 @@ Notes on the D2 statements:
 | **Required** | This report; the D1a evidence limitation (§2a) resolved or accepted, with the local hash outputs verified; the owner's explicit acceptance of the documented B3 observation | **All of the following:**<br>• A3 accepted;<br>• **N-4 closed:** N-4a confirmed 0 users (the conflict with "Total: 10 users (estimated)" resolved); N-4b decided; N-4d log coverage and caller limitation resolved or accepted;<br>• **N-5 closed:** the owner's own computer evidenced or accepted;<br>• **N-6 closed:** who holds the Development keys evidenced;<br>• the `service_role` design decision (section 6) made;<br>• N-1 to N-4 repeated immediately before D2 |
 | **Authorises** | Nothing beyond recording A3 | Nothing by itself. A4 still needs a **separate explicit approval** |
 
-**Current position (revision 2.5):** A3 has been **executed** (12 December 2026). Its result, PASS WITH DOCUMENTED OBSERVATION, is **pending the owner's explicit acceptance** (O-2). The local hashes are verified; the original D1a execution screenshot is unavailable (a disclosed limitation); O-1 is resolved. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
+**Current position (revision 2.6):** **A3 is CLOSED:** formally accepted by the owner as PASS WITH DOCUMENTED OBSERVATION (§9), with the D1a screenshot limitation disclosed. A4 is **not ready** and **not authorised**; see `STAGE_D_OUTSTANDING_ITEMS_REGISTER.md` O-3 to O-9.
+
+**Position at revision 2.5 (history):** A3 has been **executed** (12 December 2026). Its result, PASS WITH DOCUMENTED OBSERVATION, is **pending the owner's explicit acceptance** (O-2). The local hashes are verified; the original D1a execution screenshot is unavailable (a disclosed limitation); O-1 is resolved. A4 is **not ready**: N-4, N-5 and N-6 are open, and the `service_role` decision is open.
 
 ## 8. Change control statement
 
@@ -354,3 +365,27 @@ Notes on the D2 statements:
   - the committed repository files;
   - the owner's verification;
   - the independent reviewer's direct inspection of the CSV, offline checker v2 run and check of P-1 to P-4.
+
+## 9. Owner's acceptance of A3 (revision 2.6)
+
+**Decision recorded:** A3 is **formally accepted** as **PASS WITH DOCUMENTED OBSERVATION**.
+
+**Owner's statement (verbatim, 2026-12-12):**
+
+> "I have reviewed the Stage D A3 Results Report, Revision 2.5, including the documented observations and evidence limitations. I accept the A3 outcome as PASS WITH DOCUMENTED OBSERVATION. I acknowledge that the original D1a execution screenshot is unavailable and that its execution location and result rely on my confirmation. This acceptance is limited strictly to A3 and does not constitute approval for A4/D2 or any further SQL execution or hosted environment changes."
+
+**What the acceptance covers**
+- The A3 results in Revision 2.5:
+  - checker v2: B1, B2, B4, B5 and B6 PASS; **B3 FAIL retained**, with the documented `implicit` annotation observation (§3 to §5);
+  - the D1b evidence: CSV `cd4634df…ea14`, 486 rows, independently checked, with `clh_env` rows present;
+  - local SHA-256 outputs verified;
+  - O-1 resolved.
+- **The evidence limitation stays disclosed:** the original D1a execution screenshot is unavailable. D1a's execution location and result rely on the owner's confirmation.
+
+**What the acceptance does not cover**
+- A4/D2, which remains **NOT AUTHORISED**.
+- Any further SQL execution.
+- Any hosted environment change.
+- The A4 prerequisites O-3 to O-9 (`STAGE_D_OUTSTANDING_ITEMS_REGISTER.md`), including the separate `service_role` design decision (§6). These remain open.
+
+**Effect:** O-2 is closed. No SQL was executed and no hosted setting was changed in recording this decision. Checker v2, the reference TSV and all SQL are unchanged.

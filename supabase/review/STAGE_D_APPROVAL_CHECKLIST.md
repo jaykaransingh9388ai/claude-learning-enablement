@@ -2,6 +2,22 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-12 (A3 formally accepted; results report revision 2.6). This supersedes the notes below for current status; those notes are kept as history.**
+> - **A3: CLOSED.** Executed on 12 December 2026, and **formally accepted by the owner as PASS WITH DOCUMENTED OBSERVATION** on Revision 2.5. The owner's statement is recorded verbatim in the results report §9. O-2 is closed.
+> - **Retained:**
+>   - checker v2: B1, B2, B4, B5 and B6 PASS; **B3 FAIL**, with the `implicit` observation;
+>   - the O-1 resolution (the screenshot showed Development, not Production);
+>   - the **disclosed limitation**: the original D1a execution screenshot is unavailable, and D1a's execution location and result rely on the owner's confirmation.
+> - **A4/D2: NOT AUTHORISED.** The acceptance is limited strictly to A3. Prerequisites O-3 to O-9 are open (`STAGE_D_OUTSTANDING_ITEMS_REGISTER.md`):
+>   - N-4a, N-4b and N-4d;
+>   - N-5 (computer scope);
+>   - N-6;
+>   - the `service_role` decision;
+>   - the pre-D2 repeats.
+>
+>   A4 then needs its own separate explicit approval.
+> - No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-12 (A3 results report, revision 2.5). This supersedes the notes below for current status; those notes are kept as history.**
 > - **A3 execution completed on 12 December 2026:** D1a, then D1b, on Development `efvgqmkjscwwmosathan`, run by the owner.
 > - **A3 result:** PASS WITH DOCUMENTED OBSERVATION, **pending the owner's explicit acceptance** (O-2).
