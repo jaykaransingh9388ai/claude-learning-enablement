@@ -1,6 +1,6 @@
 # Stage D SHA-256 hash register
 
-> **Version 2, 2026-12-12.** Every file below was produced in the repository only; none has been
+> **Version 2.1, 2026-12-12.** Every file below was produced in the repository only; none has been
 > executed against any database.
 >
 > **Sources commit: `6d48bd3`** (`6d48bd3668b8`). The generated files name it on line 1. To
@@ -66,3 +66,11 @@ git checkout 6d48bd3 && scripts/build-dev-sql.sh stage-d efvgqmkjscwwmosathan --
 
 Use your chosen options. The builder prints the SHA-256, which must equal the table above. It
 refuses to overwrite an existing file in `dev-run/`.
+
+## v2.1 additions (not part of any generated file; the 8 hashes above are unchanged)
+
+| File | SHA-256 |
+|---|---|
+| `scripts/tests/test-stage-d.sh` | `72d60b3ec153aa56682aad6a86b8b09cc244a2d690b51689d4dd12c989d311ee` |
+| `supabase/tests/stage_d_role_tests.sql` | `314f333dd2dd27a96070c94080cf961431a7b4ed00e991fec2c7f63e65b6c3b2` |
+| `supabase/reports/acl_inventory_all_grantees.sql` | `d7dc5628135477bea658fa5bbc8db59305ce7213b404b63ab80d6f67e118bb33` |

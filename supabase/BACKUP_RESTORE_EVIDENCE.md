@@ -1336,6 +1336,29 @@ the guard would have stopped there before creating anything.
 
 **Not yet verified:** the resulting schema and grants. Those are C3, which needs its own approval.
 
+### 9.11 Stage C3 on the development project: reported result and archival status (G1–G4)
+
+**Prepared 2026-12-12 from evidence already available. No C3 query and no hosted query was run to
+prepare it. This entry does not change or replace 9.10.**
+
+| Item | Available evidence | Where | Status |
+|---|---|---|---|
+| C3 read-only snapshot (G1) | Reported by the owner in the Stage C closure brief: the snapshot was taken after C2 and reviewed independently (ChatGPT) | Owner's files; slot `supabase/evidence/stage-c/c3_snapshot.csv` | Reported and reviewed independently; **not archived**; SHA-256: *to be filled from the owner's file* |
+| C3 checker (G2) | Reported: `C3 OK (permissions: variant dxtm-defaults)` | Slot `c3_checker_output.txt` | Reported (summary only); full output **not archived** |
+| C1 → C3 schema comparison and function definitions (G3) | Reported: the structure comparison matched, and the three function definitions matched the reference | Slot `c1_c3_schema_comparison.txt` | Reported (summary only); **not archived** |
+| C3 approval (G4) | No explicit "C3 approved" message is in the conversation record kept by the assistant. C3 was run by the owner, read-only, after C2 | This entry | **Draft, needs owner confirmation** (text below) |
+
+**Draft G4 record, for the owner to confirm or correct:**
+> "C3 (read-only snapshot, checker and schema comparison) was run by the owner on the development
+> project `efvgqmkjscwwmosathan` after C2. No data or permissions were changed. The approval was
+> given by the owner at the time of running and is recorded here retrospectively on
+> `<date of confirmation>`."
+
+**Independent safety net:** the Stage D pre-flight (`supabase/stage-d/10_preflight_stage_c_state.sql`)
+re-checks the C3 state inside the Stage D transaction. Its privilege checks cover `PUBLIC`, `anon`
+and `authenticated` only (`supabase/review/STAGE_D_ACL_COVERAGE.md`). This complements the archival;
+it does not replace it.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |

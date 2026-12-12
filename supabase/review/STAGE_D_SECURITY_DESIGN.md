@@ -140,7 +140,9 @@ in the output file name: `stage-d-opt1<yes|no>-opt2<yes|no>-<ref>.sql`.
 ## 3b. Pre-flight: the exact starting state it requires
 
 `10_preflight_stage_c_state.sql` refuses (with every difference listed) unless **all** of these
-hold. Nothing is normalised.
+hold. Nothing is normalised. **Scope:** privilege checks are exact for `PUBLIC`, `anon` and
+`authenticated` only (the roles a browser request can act as). They do not prove other roles'
+privileges (`postgres`, `service_role`, platform roles) are exact. See `STAGE_D_ACL_COVERAGE.md`.
 
 | Check | Required |
 |---|---|
@@ -149,9 +151,9 @@ hold. Nothing is normalised.
 | P1 relations | Exactly the 8 Stage C tables; no view, sequence or Phase 2 object |
 | P2 functions | Exactly 3, owned by `postgres`: `current_user_is_admin()` and `handle_new_user()` SECURITY DEFINER with `search_path=""`; `set_updated_at()` invoker with no setting |
 | P2b definitions | md5 of each full definition equals the Stage C reference (`21c04920…`, `cec40ff5…`, `4d6804d5…`) |
-| P3 table grants | For `anon`, `authenticated` and PUBLIC: exactly the 15 explicit privileges (nothing more, nothing less) |
+| P3 table grants | For `anon`, `authenticated` and PUBLIC only: exactly the 15 explicit privileges (nothing more, nothing less). Other grantees are not checked |
 | P4 column grants | None |
-| P5 function EXECUTE | Exactly: `current_user_is_admin()` to `anon` and `authenticated`; `handle_new_user()` and `set_updated_at()` to PUBLIC |
+| P5 function EXECUTE | For `anon`, `authenticated` and PUBLIC only, exactly: `current_user_is_admin()` to `anon` and `authenticated`; `handle_new_user()` and `set_updated_at()` to PUBLIC |
 | P6 RLS and policies | RLS on all 8 tables; exactly the 19 initial policies |
 | P7 `auth.users` triggers | Exactly `on_auth_user_created` → `public.handle_new_user`, enabled |
 | P7b `public` triggers | Exactly the 3 `*_set_updated_at` triggers, enabled |

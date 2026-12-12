@@ -1,6 +1,11 @@
 # Stage D test plan
 
-> **Version 2, 2026-12-12 (v1: commit `76f5623`).**
+> **Version 2.1, 2026-12-12 (v1: commit `76f5623`; v2: `93621cc`).** v2.1 adds:
+> - the runnable harness `scripts/tests/test-stage-d.sh` and `supabase/tests/stage_d_role_tests.sql`
+>   (both prepared, **never run**);
+> - the exact instructions `STAGE_D_LOCAL_REHEARSAL.md`;
+> - tests D-T12e–g (D-OPT-1 reach, `STAGE_D_OPT1_IMPACT.md`);
+> - all-grantees comparisons (`STAGE_D_ACL_COVERAGE.md`).
 > - So far only the file-level tests (kinds **File** and **Parse**) have been run; section 5 has
 >   the results.
 > - No database test has run.
@@ -107,7 +112,7 @@ These run after each build, on **all 14 tables**, as `anon` and as a signed-in l
 | D-T4 | `truncate public.<t> cascade` | Role | `permission denied`, 28 of 28 |
 | D-T5 | `create trigger … execute function public.set_updated_at()` on each table | Role | `permission denied`, 28 of 28 |
 | D-T6 | `has_table_privilege(role, t, …)` for `REFERENCES`, `TRIGGER`, `TRUNCATE` and `MAINTAIN` | Catalog | false, 224 of 224 |
-| D-T7 | `analyze`, `vacuum` and `lock table … in access exclusive mode` on each table | Role | Refused everywhere, with one exception: `authenticated` can LOCK exactly the 7 tables where it has table-level writes (`courses`, `modules`, `lessons`, `quizzes`, `quiz_questions`, `quiz_options`, `quiz_answer_keys`). This is residual risk F2, and the list must be exactly those 7 |
+| D-T7 | `lock table … in access exclusive mode` on each table (Role). ANALYZE and VACUUM are covered by the MAINTAIN privilege in D-T6: a denied ANALYZE is only a WARNING, and VACUUM cannot run inside a transaction block | Role + Catalog | Refused everywhere, with one exception: `authenticated` can LOCK exactly the 7 tables where it has table-level writes (`courses`, `modules`, `lessons`, `quizzes`, `quiz_questions`, `quiz_options`, `quiz_answer_keys`). This is residual risk F2, and the list must be exactly those 7 |
 | D-T7a | SELECT/INSERT/UPDATE/DELETE on each table, for `anon`, a learner and the admin | Role | As in section 3 of the design (grants and RLS together) |
 
 ### E. Future objects
@@ -120,6 +125,9 @@ These run after each build, and again after each rollback.
 | D-T12b | `create sequence public.d_probe_seq` | Sim + Catalog | No privilege for `anon` or `authenticated` |
 | D-T12c | `create function public.d_probe_fn() returns int …`, and one more in another schema (`extensions`) | Sim + Catalog | `anon` and `authenticated` have no EXECUTE. PUBLIC has no EXECUTE if D-OPT-1 = yes, and keeps EXECUTE if D-OPT-1 = no |
 | D-T12d | The same as `authenticated` (`create table`) | Role | `permission denied for schema public` |
+| D-T12e | ACL and owner of every existing function outside `public`, before and after Stage D | Catalog | Identical (D-OPT-1 never touches existing functions) |
+| D-T12f | A function created in `public` by `supabase_admin` | Sim + Catalog | Keeps PUBLIC EXECUTE (D-OPT-1 applies per creating role) |
+| D-T12g | `create extension pg_trgm schema extensions` as `postgres` (rolled back) | Sim + Catalog | Owner and PUBLIC EXECUTE **recorded**. If the owner is `postgres`, it follows D-OPT-1; otherwise it is unaffected |
 
 ### F. Sign-up, triggers, learner and admin authorization
 
@@ -139,11 +147,13 @@ These run after each build, and again after each rollback.
 
 | # | Test | Kind | Expected |
 |---|---|---|---|
-| D-T15 | Empty database: the matching `stage-d-rollback` for each of the 4 builds | Role (postgres) | `Success`. The final check confirms the exact Stage C state with defaults `restricted`. The schema report equals the C3 report except for the `default_privilege` rows |
+| D-T15 | Empty database: the matching `stage-d-rollback` for each of the 4 builds | Role (postgres) | `Success`. The final check confirms the exact Stage C state with defaults `restricted` |
+| D-T15b | Compare the schema report **and the all-grantees ACL inventory** after the rollback with the Stage C ones | Catalog | Identical, except the default-privilege rows of role `postgres`. This covers **every** grantee, `service_role` included |
 | D-T15a | Wrong options: a rollback built with different options from the applied build | Sim | `STOP (D-OPT-…)`; nothing changed |
 | D-T16 | Data present: one row in **each** of the 14 tables in turn, then one account | Sim (+ Auth for the account) | `STOP (rollback data check)`, naming that table; nothing dropped |
 | D-T16a | Rollback run on a Stage C database (Stage D never applied) | Sim | `STOP (Stage D state check)` |
 | D-T17 | After the rollback: repeat D-T12a–c, then re-apply Stage D | Sim + Catalog | Future-object defaults are still restricted, and the D-OPT-1 default is still present if it was approved. The pre-flight reports `future-object defaults: restricted`, and Stage D applies again |
+| D-T17d | The re-applied state compared with the first application (schema report and all-grantees ACL inventory) | Catalog | Identical |
 | D-T17a | A failure injected in the rollback after the drops | Sim | Error. The Stage D state is intact (nothing dropped) |
 
 ### H. Configuration independence

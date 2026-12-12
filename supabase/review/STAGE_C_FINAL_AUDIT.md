@@ -154,6 +154,14 @@ Columns:
 | C3 schema comparison C1 → C3 (and function definitions) | Yes | Summary only ("matched") | **No** | **Yes** (G3): the comparison output already produced |
 | C3 approval record | n/a | n/a | **No** | **Yes** (G4): one retrospective line in the evidence (read-only step) |
 
+**Archival update (2026-12-12, v2.1):**
+- the slots are prepared in `supabase/evidence/stage-c/` (README with file names, hash and
+  reconciliation steps);
+- `BACKUP_RESTORE_EVIDENCE.md` 9.11 records the reported C3 results and holds a draft G4 record for
+  your confirmation.
+
+G1–G3 remain **not archived** until the files are added. No query was run to prepare this.
+
 Notes:
 - G1–G3 are files the owner **already has**. Committing them (or pasting them for the auditor to
   commit) is enough. **Do not run the C3 queries again.**
@@ -170,8 +178,9 @@ Notes:
   risks F1–F9 in `STAGE_C_RISK_REGISTER.md`.
 - **Independent safety net (v2):** the Stage D file starts with an exact check of the C3 state
   (`supabase/stage-d/10_preflight_stage_c_state.sql`):
-  - the 15 table grants and no column grants;
-  - the C3 function grants and the three definition fingerprints of section 5;
+  - for `PUBLIC`, `anon` and `authenticated` only: the 15 table grants, no column grants and the
+    C3 function grants (other roles' privileges are not checked; `STAGE_D_ACL_COVERAGE.md`);
+  - the three definition fingerprints of section 5;
   - the 19 policies and RLS;
   - the auth and `updated_at` triggers;
   - the `dxtm-defaults`;
