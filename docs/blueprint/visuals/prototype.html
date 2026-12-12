@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Learning Hub: concept prototype (illustrative, not the real app)</title>
+<!--
+  CONCEPT PROTOTYPE ONLY. Static mock-up of how the completed hub could look and work.
+  All people, names, scores and codes are invented sample data. No real data, no backend.
+  Name "Claude Learning Hub" is a working title, subject to decision D-01 (trademark review).
+  Open it in a browser and use the links; ?screen=<id> opens one screen; ?tour=1 plays the guided tour.
+-->
+<style>
+  :root{--ink:#14213D;--teal:#0F4C5C;--teal2:#1B6F7F;--mint:#2EC4B6;--mintbg:#E3F6F4;--sun:#FFB703;
+        --bg:#F6F8FA;--card:#FFFFFF;--line:#E3E8EE;--muted:#5B6B7C;--red:#C2410C;--ok:#15803D}
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.5}
+  a{color:var(--teal2);text-decoration:none;cursor:pointer}
+  .top{display:flex;align-items:center;gap:28px;padding:14px 40px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--teal)}
+  .mark{width:30px;height:30px;border-radius:9px;background:var(--teal);display:grid;place-items:center}
+  .mark i{width:12px;height:12px;border-radius:50%;background:var(--mint);display:block;box-shadow:7px 7px 0 -2px var(--sun)}
+  .tag{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px;margin-left:4px}
+  .nav{display:flex;gap:22px;font-weight:500}.nav a{color:var(--muted)}.nav a.on{color:var(--teal)}
+  .sp{flex:1}.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;background:var(--teal);color:#fff}
+  .btn.ghost{background:transparent;color:var(--teal);border:1.5px solid var(--teal)} .btn.sun{background:var(--sun);color:var(--ink)} .btn.sm{padding:6px 12px;font-size:13px}
+  .avatar{width:34px;height:34px;border-radius:50%;background:var(--mintbg);color:var(--teal);display:grid;place-items:center;font-weight:700}
+  main{max-width:1180px;margin:0 auto;padding:32px 40px 60px}
+  .screen{display:none}.screen.on{display:block}
+  h1{font-size:40px;line-height:1.15;margin:0 0 14px;letter-spacing:-.5px} h2{font-size:26px;margin:0 0 6px} h3{margin:0 0 6px;font-size:17px}
+  .muted{color:var(--muted)} .grid{display:grid;gap:20px} .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 10px;background:var(--mintbg);color:var(--teal)}
+  .pill.draft{background:#FFF4D6;color:#8A5A00}.pill.pub{background:#DCFCE7;color:var(--ok)}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:30px 0 10px}
+  .heroart{height:330px;border-radius:24px;background:var(--teal);position:relative;overflow:hidden}
+  .heroart .b{position:absolute;border-radius:18px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:14px;font-size:13px}
+  .cover{height:120px;border-radius:12px;margin:-6px -6px 14px;position:relative;overflow:hidden}
+  .cover:after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;right:-20px;top:-30px;background:rgba(255,255,255,.18)}
+  .bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}.bar b{display:block;height:100%;background:var(--mint)}
+  .row{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}
+  .lessonrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:12px;color:#fff}
+  .dot.done{background:var(--ok);border-color:var(--ok)}.dot.now{border-color:var(--mint);box-shadow:inset 0 0 0 4px #fff;background:var(--mint)}
+  .player{display:grid;grid-template-columns:280px 1fr;gap:28px}
+  .side .lessonrow{font-size:14px}.video{height:300px;border-radius:14px;background:#0B2830;display:grid;place-items:center;color:#fff;position:relative}
+  .play{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.15);display:grid;place-items:center}
+  .play i{border-left:20px solid #fff;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:6px}
+  .try{border:2px dashed var(--mint);background:var(--mintbg);border-radius:14px;padding:18px}
+  code,.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#EEF2F6;border-radius:8px;padding:2px 6px}
+  pre.code{padding:12px;white-space:pre-wrap;margin:8px 0}
+  .opt{display:flex;gap:12px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0;cursor:pointer;background:#fff}
+  .opt.sel{border-color:var(--teal);background:#F0F7F8}.opt.right{border-color:var(--ok);background:#F0FDF4}.opt.wrong{border-color:var(--red);background:#FFF7ED}
+  .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);flex:none}.opt.sel .radio{border:6px solid var(--teal)}
+  .result{display:none}.result.on{display:block}
+  .ring{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:800;color:var(--teal)}
+  .cert{background:#fff;border-radius:18px;padding:46px 60px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(20,33,61,.12);position:relative;overflow:hidden;max-width:900px;margin:0 auto}
+  .cert:before{content:"";position:absolute;inset:14px;border:2px solid var(--mintbg);border-radius:12px;pointer-events:none}
+  .seal{width:92px;height:92px;border-radius:50%;background:var(--teal);display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px;text-align:center;line-height:1.2}
+  table{width:100%;border-collapse:collapse;font-size:14px} th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line)} th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  .stat{font-size:34px;font-weight:800;color:var(--teal)}
+  .adminwrap{display:grid;grid-template-columns:220px 1fr;gap:28px}
+  .adminnav a{display:block;padding:10px 14px;border-radius:10px;color:var(--muted);font-weight:500}.adminnav a.on{background:var(--mintbg);color:var(--teal)}
+  input,textarea,select{font:inherit;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;background:#fff}
+  textarea{min-height:170px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin:12px 0 6px}
+  .ok{color:var(--ok);font-weight:700}.foot{max-width:1180px;margin:0 auto;padding:20px 40px 40px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+  .toast{position:fixed;right:30px;bottom:110px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:20}
+  /* guided tour */
+  .caption{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(20,33,61,.94);color:#fff;padding:14px 22px;border-radius:14px;font-size:19px;font-weight:600;max-width:1000px;text-align:center;z-index:30;display:none}
+  .caption small{display:block;font-size:13px;font-weight:500;color:#B7E9E4;margin-top:2px}
+  .cursor{position:fixed;width:22px;height:22px;border-radius:50%;background:rgba(255,183,3,.85);border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);z-index:40;pointer-events:none;display:none;transition:left .7s ease,top .7s ease;transform:translate(-50%,-50%)}
+  .titlecard{position:fixed;inset:0;background:var(--teal);color:#fff;display:none;place-items:center;text-align:center;z-index:50}
+  .titlecard h1{font-size:54px;color:#fff}.titlecard p{font-size:22px;color:#CFEDEA;margin:6px 0}
+  .titlecard .s{font-size:14px;color:#9FD3CD;margin-top:26px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark"><i></i></span>Claude Learning Hub <span class="tag">working title</span></div>
+  <nav class="nav" id="nav">
+    <a data-go="home">Home</a><a data-go="catalogue">Courses</a><a data-go="dashboard">My learning</a><a data-go="verify">Verify a certificate</a><a data-go="admin" id="adminlink">Admin</a>
+  </nav>
+  <div class="sp"></div>
+  <div class="row" id="who"><span class="muted" style="font-size:13px">Asha R. (sample learner)</span><span class="avatar">AR</span></div>
+</header>
+
+<main>
+<!-- 1 HOME -->
+<section class="screen" id="s-home">
+  <div class="hero">
+    <div>
+      <span class="pill">Free · self-paced · certificate on completion</span>
+      <h1 style="margin-top:14px">Learn to work with AI assistants: safely, clearly, practically.</h1>
+      <p class="muted" style="font-size:18px">Short lessons, hands-on exercises, quizzes checked on the server, and a certificate anyone can verify.</p>
+      <div class="row" style="margin-top:22px"><button class="btn" data-go="catalogue" id="cta">Browse courses</button><button class="btn ghost">Create free account</button></div>
+      <div class="row muted" style="margin-top:26px;gap:26px;font-size:14px"><span><b style="color:var(--ink)">4</b> courses</span><span><b style="color:var(--ink)">34</b> lessons</span><span><b style="color:var(--ink)">5–15 min</b> per lesson</span></div>
+    </div>
+    <div class="heroart">
+      <div class="b" style="left:30px;top:34px;width:230px"><b>Lesson 2.1</b><br><span class="muted">Role · Task · Context · Format</span><div class="bar" style="margin-top:8px"><b style="width:70%"></b></div></div>
+      <div class="b" style="right:28px;top:120px;width:190px"><b>Quiz passed</b><br><span class="ok">80%</span> <span class="muted">· pass mark 70%</span></div>
+      <div class="b" style="left:70px;bottom:34px;width:250px"><b>Certificate</b><br><span class="muted">Code CLH-7Q4M-2KXD · verifiable</span></div>
+    </div>
+  </div>
+  <div class="grid g4" style="margin-top:34px">
+    <div class="card"><h3>Learn</h3><p class="muted">Bite-size lessons with examples and short videos.</p></div>
+    <div class="card"><h3>Practise</h3><p class="muted">Guided exercises using invented data only.</p></div>
+    <div class="card"><h3>Prove it</h3><p class="muted">Quizzes scored on the server, never in the browser.</p></div>
+    <div class="card"><h3>Share</h3><p class="muted">A completion certificate with a public verification code.</p></div>
+  </div>
+</section>
+
+<!-- 2 CATALOGUE -->
+<section class="screen" id="s-catalogue">
+  <h2>Courses</h2><p class="muted">Start anywhere. Each course ends with a quiz and a certificate of completion.</p>
+  <div class="grid g4" style="margin-top:18px">
+    <div class="card" id="c1"><div class="cover" style="background:#0F4C5C"></div><span class="pill">Beginner · 45 min</span><h3 style="margin-top:8px">Claude Fundamentals</h3><p class="muted">What AI assistants do, how to start, and how to use them responsibly.</p><div class="bar"><b style="width:100%"></b></div><p class="muted" style="font-size:13px">Completed</p></div>
+    <div class="card" id="c2"><div class="cover" style="background:#1B6F7F"></div><span class="pill">Beginner–Intermediate · 60 min</span><h3 style="margin-top:8px">Prompt Engineering</h3><p class="muted">Write clearer instructions and refine weak answers.</p><div class="bar"><b style="width:40%"></b></div><p class="muted" style="font-size:13px">4 of 10 lessons · <a data-go="course" id="opencourse">Continue</a></p></div>
+    <div class="card"><div class="cover" style="background:#2EC4B6"></div><span class="pill">Intermediate · 50 min</span><h3 style="margin-top:8px">Projects and Knowledge</h3><p class="muted">Organise ongoing work and use reference material well.</p><div class="bar"><b style="width:0"></b></div><p class="muted" style="font-size:13px">Not started</p></div>
+    <div class="card"><div class="cover" style="background:#E09F00"></div><span class="pill">Advanced · 75 min</span><h3 style="margin-top:8px">Advanced Workflows</h3><p class="muted">Multi-step work, analysis and responsible automation.</p><div class="bar"><b style="width:0"></b></div><p class="muted" style="font-size:13px">Not started</p></div>
+  </div>
+</section>
+
+<!-- 3 COURSE -->
+<section class="screen" id="s-course">
+  <div class="row between"><div><span class="pill">Beginner–Intermediate · 60 min · 4 modules</span><h2 style="margin-top:8px">Prompt Engineering</h2><p class="muted">Write clearer instructions and improve the quality of responses.</p></div>
+  <div class="card" style="width:300px"><b>Your progress</b><div class="bar" style="margin:10px 0"><b style="width:40%"></b></div><span class="muted">4 of 10 lessons · course quiz locked until all lessons are done</span></div></div>
+  <div class="grid g2" style="margin-top:18px">
+    <div class="card"><h3>Module 2.1 · Anatomy of a good prompt</h3>
+      <div class="lessonrow"><span class="dot done">✓</span>Role, task, context, format<span class="sp"></span><span class="muted">8 min</span></div>
+      <div class="lessonrow"><span class="dot done">✓</span>Being specific<span class="sp"></span><span class="muted">7 min</span></div>
+      <div class="lessonrow"><span class="dot done">✓</span>Examples (few-shot)<span class="sp"></span><span class="muted">9 min</span></div></div>
+    <div class="card"><h3>Module 2.2 · Structure and iteration</h3>
+      <div class="lessonrow"><span class="dot done">✓</span>Step-by-step instructions<span class="sp"></span><span class="muted">6 min</span></div>
+      <div class="lessonrow"><span class="dot now"></span><b>Asking for a plan first</b><span class="sp"></span><a class="btn sm" data-go="lesson" id="startlesson">Start</a></div>
+      <div class="lessonrow"><span class="dot"></span>Refining a weak answer<span class="sp"></span><span class="muted">10 min</span></div></div>
+    <div class="card"><h3>Module 2.3 · Output control</h3>
+      <div class="lessonrow"><span class="dot"></span>Tables, JSON and templates<span class="sp"></span><span class="muted">8 min</span></div>
+      <div class="lessonrow"><span class="dot"></span>Tone and audience<span class="sp"></span><span class="muted">6 min</span></div>
+      <div class="lessonrow"><span class="dot"></span>Length and summarising<span class="sp"></span><span class="muted">6 min</span></div></div>
+    <div class="card"><h3>Module 2.4 · Practice lab</h3>
+      <div class="lessonrow"><span class="dot"></span>Five prompt makeovers<span class="sp"></span><span class="muted">12 min</span></div>
+      <div class="lessonrow"><span class="dot" style="border-style:dashed"></span>Course quiz (10 questions · pass mark 70%)<span class="sp"></span><span class="muted">Locked</span></div></div>
+  </div>
+</section>
+
+<!-- 4 LESSON -->
+<section class="screen" id="s-lesson">
+  <div class="player">
+    <aside class="side card" style="padding:16px 18px;align-self:start"><b style="font-size:13px" class="muted">MODULE 2.2</b>
+      <div class="lessonrow"><span class="dot done">✓</span>Step-by-step instructions</div>
+      <div class="lessonrow"><span class="dot now"></span><b>Asking for a plan first</b></div>
+      <div class="lessonrow"><span class="dot"></span>Refining a weak answer</div>
+      <div class="lessonrow"><span class="dot"></span>Lesson quiz · 3 questions</div></aside>
+    <article>
+      <span class="pill">Lesson 5 of 10 · 7 min</span><h2 style="margin-top:8px">Asking for a plan first</h2>
+      <div class="video" style="margin:14px 0"><div class="play"><i></i></div><span style="position:absolute;left:16px;bottom:12px;font-size:13px;opacity:.8">Video · 3:40 · captions on</span></div>
+      <h3>Why this matters</h3><p>For bigger tasks, asking the assistant to outline its approach first lets you correct course <i>before</i> it writes anything long.</p>
+      <pre class="code">Before you start, list the steps you will take to write a one-page
+onboarding guide for new volunteers at a (fictional) community library.
+Wait for my OK before writing the guide.</pre>
+      <div class="try"><b>Try it (5 min)</b><p style="margin:6px 0">Use your own assistant account. Ask for a plan for a fictional task, change one step, then let it write. Use invented details only. Never paste personal or confidential information.</p></div>
+      <div class="row" style="margin-top:18px"><button class="btn" id="complete">Mark lesson complete</button><button class="btn ghost" data-go="quiz" id="toquiz">Take the lesson quiz</button><span class="ok" id="donemsg" style="display:none">✓ Saved to your progress</span></div>
+    </article>
+  </div>
+</section>
+
+<!-- 5 QUIZ -->
+<section class="screen" id="s-quiz">
+  <div style="max-width:780px;margin:0 auto">
+    <span class="pill">Lesson quiz · 3 questions · pass mark 70% · attempt 1 of 3</span>
+    <h2 style="margin-top:8px">Asking for a plan first</h2>
+    <div class="card" style="margin-top:14px"><b>1. When is it most useful to ask for a plan first?</b>
+      <div class="opt" data-q="1"><span class="radio"></span>For one-word answers</div>
+      <div class="opt" data-q="1" id="q1a"><span class="radio"></span>For larger, multi-step tasks</div>
+      <div class="opt" data-q="1"><span class="radio"></span>Only when writing code</div></div>
+    <div class="card" style="margin-top:14px"><b>2. What should you do after reviewing the plan?</b>
+      <div class="opt" data-q="2" id="q2a"><span class="radio"></span>Correct or approve steps, then ask it to continue</div>
+      <div class="opt" data-q="2"><span class="radio"></span>Start a new conversation</div>
+      <div class="opt" data-q="2"><span class="radio"></span>Accept the plan without reading it</div></div>
+    <div class="card" style="margin-top:14px"><b>3. Which detail is safe to include in a practice prompt?</b>
+      <div class="opt" data-q="3"><span class="radio"></span>A colleague's phone number</div>
+      <div class="opt" data-q="3" id="q3a"><span class="radio"></span>An invented library name</div>
+      <div class="opt" data-q="3"><span class="radio"></span>Your password</div></div>
+    <div class="row" style="margin-top:18px"><button class="btn" id="submit">Submit answers</button><span class="muted" style="font-size:13px">Scored on the server. Answer keys never reach your browser.</span></div>
+    <div class="card result" id="result" style="margin-top:18px"><div class="row" style="gap:22px">
+      <div class="ring" style="background:conic-gradient(var(--mint) 100%,var(--line) 0)"><span style="background:#fff;width:92px;height:92px;border-radius:50%;display:grid;place-items:center">100%</span></div>
+      <div><h3 class="ok">Passed. Well done!</h3><p class="muted" style="margin:4px 0 10px">3 of 3 correct. Explanations are shown for each question. Lesson marked complete.</p><button class="btn" data-go="dashboard" id="todash">Back to my learning</button></div></div></div>
+  </div>
+</section>
+
+<!-- 6 DASHBOARD -->
+<section class="screen" id="s-dashboard">
+  <h2>Welcome back, Asha</h2><p class="muted">Pick up where you left off.</p>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><span class="muted">Lessons completed</span><div class="stat">14</div><span class="muted" style="font-size:13px">of 19 in your courses</span></div>
+    <div class="card"><span class="muted">Quiz average</span><div class="stat">86%</div><span class="muted" style="font-size:13px">7 quizzes passed</span></div>
+    <div class="card"><span class="muted">Certificates</span><div class="stat">1</div><a data-go="certificate" style="font-size:13px" id="viewcert">View certificate</a></div>
+  </div>
+  <div class="grid g2" style="margin-top:20px">
+    <div class="card"><h3>Continue learning</h3><p><b>Prompt Engineering</b> · next: Refining a weak answer</p><div class="bar"><b style="width:50%"></b></div><p class="muted" style="font-size:13px">5 of 10 lessons</p><button class="btn sm" data-go="course">Resume</button></div>
+    <div class="card"><h3>Your certificates</h3><div class="lessonrow"><span class="dot done">✓</span><b>Claude Fundamentals</b><span class="sp"></span><span class="muted">CLH-7Q4M-2KXD</span></div><div class="lessonrow"><span class="dot"></span>Prompt Engineering<span class="sp"></span><span class="muted">in progress</span></div></div>
+  </div>
+</section>
+
+<!-- 7 CERTIFICATE -->
+<section class="screen" id="s-certificate">
+  <div class="cert">
+    <div class="row between"><div class="brand"><span class="mark"><i></i></span>Claude Learning Hub</div><div class="seal">COURSE<br>COMPLETED</div></div>
+    <p class="muted" style="margin:28px 0 4px;letter-spacing:2px;font-size:13px">CERTIFICATE OF COMPLETION</p>
+    <h1 style="font-size:46px;margin:0">Asha R.</h1>
+    <p style="font-size:18px">has completed the course <b>Claude Fundamentals</b> (9 lessons and the course quiz, score 86%).</p>
+    <div class="row between" style="margin-top:34px;font-size:14px"><div><b>Issued</b><br>12 March 2027</div><div><b>Certificate code</b><br>CLH-7Q4M-2KXD</div><div><b>Verify at</b><br>hub-site/verify</div></div>
+    <p class="muted" style="font-size:11px;margin-top:26px">A certificate of completion of an independent, free course. It is not an accreditation or a qualification. Not affiliated with or endorsed by Anthropic.</p>
+  </div>
+  <div class="row" style="justify-content:center;margin-top:18px"><button class="btn">Download PDF</button><button class="btn ghost" data-go="verify" id="toverify">Check it on the verification page</button></div>
+</section>
+
+<!-- 8 VERIFY -->
+<section class="screen" id="s-verify">
+  <div style="max-width:640px;margin:20px auto" class="card">
+    <h2>Verify a certificate</h2><p class="muted">Enter the code printed on the certificate. No account needed.</p>
+    <div class="row"><input id="code" placeholder="e.g. CLH-XXXX-XXXX"><button class="btn" id="check">Check</button></div>
+    <div class="result" id="vres" style="margin-top:18px"><div class="card" style="background:#F0FDF4;border-color:#BBF7D0"><b class="ok">✓ Valid certificate</b><p style="margin:6px 0 0">Asha R. completed <b>Claude Fundamentals</b> on 12 March 2027.</p><p class="muted" style="font-size:12px;margin:6px 0 0">Only the name, course and date are shown. No email or other personal data.</p></div></div>
+  </div>
+</section>
+
+<!-- 9 ADMIN -->
+<section class="screen" id="s-admin">
+  <div class="adminwrap">
+    <aside class="adminnav card" style="padding:10px;align-self:start"><a class="on">Overview</a><a data-go="editor" id="adminlessons">Courses &amp; lessons</a><a>Quizzes</a><a>Learners</a><a>Certificates</a><a>Audit log</a></aside>
+    <div>
+      <div class="row between"><h2>Admin overview</h2><span class="pill">Single designated administrator</span></div>
+      <div class="grid g4" style="margin-top:14px">
+        <div class="card"><span class="muted">Learners</span><div class="stat">412</div></div>
+        <div class="card"><span class="muted">Active this month</span><div class="stat">96</div></div>
+        <div class="card"><span class="muted">Certificates issued</span><div class="stat">58</div></div>
+        <div class="card"><span class="muted">Avg. quiz pass rate</span><div class="stat">81%</div></div>
+      </div>
+      <div class="card" style="margin-top:20px"><h3>Content status</h3>
+        <table><tr><th>Course</th><th>Lessons</th><th>Status</th><th>Last checked</th><th>Pass rate</th></tr>
+        <tr><td>Claude Fundamentals</td><td>9</td><td><span class="pill pub">Published</span></td><td>Feb 2027</td><td>84%</td></tr>
+        <tr><td>Prompt Engineering</td><td>10</td><td><span class="pill pub">Published</span></td><td>Feb 2027</td><td>78%</td></tr>
+        <tr><td>Projects and Knowledge</td><td>7</td><td><span class="pill draft">Draft</span></td><td>—</td><td>—</td></tr>
+        <tr><td>Advanced Workflows</td><td>8</td><td><span class="pill draft">Draft</span></td><td>—</td><td>—</td></tr></table>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">Learners see only published content. Every admin action is recorded in the audit log.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 EDITOR -->
+<section class="screen" id="s-editor">
+  <div class="adminwrap">
+    <aside class="adminnav card" style="padding:10px;align-self:start"><a data-go="admin">Overview</a><a class="on">Courses &amp; lessons</a><a>Quizzes</a><a>Learners</a><a>Certificates</a><a>Audit log</a></aside>
+    <div class="grid g2">
+      <div class="card"><div class="row between"><h3>Edit lesson</h3><span class="pill draft" id="status">Draft</span></div>
+        <label>Course / module</label><select><option>Projects and Knowledge · 3.2 Working with documents</option></select>
+        <label>Lesson title</label><input value="Comparing two documents">
+        <label>Content (Markdown)</label><textarea>## Why this matters
+Comparing versions by hand is slow and error-prone...
+
+## Try it (invented data only)
+Paste two short fictional policy texts and ask for a table of differences.</textarea>
+        <label>Video (approved host only)</label><input value="https://video-host.example/embed/abc123">
+        <div class="row" style="margin-top:14px"><button class="btn ghost">Preview as learner</button><button class="btn sun" id="publish">Publish</button></div></div>
+      <div class="card"><h3>Publishing checklist</h3>
+        <div class="lessonrow"><span class="dot done">✓</span>Facts checked against official docs · last checked date set</div>
+        <div class="lessonrow"><span class="dot done">✓</span>Review prompt P-11 run; issues fixed</div>
+        <div class="lessonrow"><span class="dot done">✓</span>All assets in the asset register with licence evidence</div>
+        <div class="lessonrow"><span class="dot done">✓</span>No personal or organisational data</div>
+        <div class="lessonrow"><span class="dot done">✓</span>Captions and alt text added</div>
+        <p class="muted" style="font-size:12px">Publishing is only possible for the designated administrator; the database enforces it.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="foot">Independent educational project. Not affiliated with, sponsored by or endorsed by Anthropic. Claude is a trademark of Anthropic. · Privacy notice · Terms · Contact<br>
+<b>Concept prototype:</b> illustrative screens with invented sample data; the product name is a working title subject to review.</div>
+
+<div class="toast" id="toast"></div>
+<div class="caption" id="cap"></div><div class="cursor" id="cur"></div>
+<div class="titlecard" id="tc"><div><h1 id="tch"></h1><p id="tcp"></p><p class="s" id="tcs"></p></div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+function go(id){ $$('.screen').forEach(e=>e.classList.remove('on')); $('#s-'+id).classList.add('on');
+  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.go===id||(id==='editor'&&a.dataset.go==='admin')));
+  $('#who').style.visibility=(id==='verify'?'hidden':'visible'); window.scrollTo(0,0); }
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]'); if(t){e.preventDefault();go(t.dataset.go);}
+  const o=e.target.closest('.opt'); if(o){$$('.opt[data-q="'+o.dataset.q+'"]').forEach(x=>x.classList.remove('sel')); o.classList.add('sel');}});
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200);}
+$('#complete').onclick=()=>{$('#donemsg').style.display='inline';toast('Progress saved');};
+$('#submit').onclick=()=>{['#q1a','#q2a','#q3a'].forEach(s=>$(s).classList.add('right'));$('#result').classList.add('on');$('#result').scrollIntoView({behavior:'smooth',block:'center'});};
+$('#check').onclick=()=>$('#vres').classList.add('on');
+$('#publish').onclick=()=>{const s=$('#status');s.textContent='Published';s.className='pill pub';toast('Published. Learners can now see this lesson');};
+const p=new URLSearchParams(location.search); go(p.get('screen')||'home');
+
+// Guided tour (used to record the video): captions + a moving cursor.
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function cap(t,s){const c=$('#cap'); c.innerHTML=t+(s?'<small>'+s+'</small>':''); c.style.display='block';}
+async function point(sel,click=true){const el=$(sel); el.scrollIntoView({block:'center'}); await sleep(250); const r=el.getBoundingClientRect(), c=$('#cur');
+  c.style.display='block'; c.style.left=(r.left+r.width/2)+'px'; c.style.top=(r.top+r.height/2)+'px'; await sleep(900); if(click) el.click(); await sleep(400);}
+async function card(h,pp,s,ms){$('#tch').textContent=h;$('#tcp').textContent=pp;$('#tcs').textContent=s||'';$('#tc').style.display='grid';await sleep(ms);$('#tc').style.display='none';}
+async function type(sel,txt){const el=$(sel); for(const ch of txt){el.value+=ch; await sleep(70);} }
+window.tour=async function(){
+  $('#cur').style.left='640px';$('#cur').style.top='360px';
+  await card('Claude Learning Hub','How the completed hub would look and work','Concept walkthrough · illustrative screens · invented sample data · working title',5000);
+  go('home'); await cap('1 · A visitor discovers the hub','Free, self-paced courses on using AI assistants safely and well'); await sleep(4500);
+  await point('#cta'); await cap('2 · The course catalogue','Four courses, from fundamentals to advanced workflows'); await sleep(4000);
+  await point('#opencourse'); await cap('3 · A course: modules, lessons and progress','The course quiz unlocks once every lesson is complete'); await sleep(4500);
+  await point('#startlesson'); await cap('4 · A lesson: video, explanation, worked example','Every lesson ends with a hands-on “Try it” exercise using invented data'); await sleep(5000);
+  await point('#complete'); await cap('5 · Progress is saved by a checked server function','Learners cannot fake progress or scores'); await sleep(3500);
+  await point('#toquiz'); await cap('6 · A short quiz','Answer keys stay on the server; scoring happens there'); await sleep(2500);
+  await point('#q1a'); await point('#q2a'); await point('#q3a'); await point('#submit'); await cap('7 · Instant result with explanations','Pass mark and attempt limits are set per quiz'); await sleep(4500);
+  await point('#todash'); await cap('8 · My learning dashboard','Progress, quiz average and certificates in one place'); await sleep(4500);
+  await point('#viewcert'); await cap('9 · Certificate of completion','Issued automatically when all lessons are done and the course quiz is passed'); await sleep(5000);
+  await point('#toverify'); await cap('10 · Anyone can verify a certificate','Only name, course and date are shown, never an email address');
+  await point('#code',false); $('#code').focus(); await type('#code','CLH-7Q4M-2KXD'); await point('#check'); await sleep(4000);
+  go('admin'); await cap('11 · The administrator’s view','One designated administrator; learners see only published content'); await sleep(5000);
+  await point('#adminlessons'); await cap('12 · Create, check, then publish','A publishing checklist covers facts, licences, privacy and accessibility'); await sleep(3500);
+  await point('#publish'); await sleep(3500);
+  $('#cap').style.display='none'; $('#cur').style.display='none';
+  await card('Built on independent, low-cost cloud services','Netlify (website) · Supabase (database and sign-in) · email and video providers','About ₹2,700–3,000 a month up to ~500 learners (indicative)',5500);
+  await card('Next steps','Name and employment checks → Stage D → lessons, quizzes, certificates → testing → pilot → public launch','Concept prototype for review. Not the final design or a commitment.',6000);
+  window.tourDone=true;
+};
+if(p.get('tour')) setTimeout(()=>window.tour(),500);
+</script>
+</body>
+</html>
