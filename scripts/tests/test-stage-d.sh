@@ -93,6 +93,8 @@ sa()  { docker exec "$CUR-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin 
 sar() { sa "set session_replication_role = replica; $1"; }   # superuser, triggers and FK checks off (test data only)
 one() { psql "$URL" -X -q -c "$(cat "$1")" >"$2" 2>&1; }      # whole file as ONE query, like the SQL Editor
 rows_of() { grep -c . <<<"$1"; }   # number of non-empty lines (test rows) in a table
+# The exact Stage C definition of set_updated_at(), taken from the Stage C migration (D-T2h2's undo).
+restore_set_updated_at() { q "$(awk '/^create or replace function public.set_updated_at\(\)/,/^\$\$;/' "$root/supabase/migrations/202612100001_initial_schema.sql")"; }
 count_check() { # count_check <case> <processed> <rows in the table> <expected>: every planned row ran
   if [[ "$2" -eq "$4" && "$3" -eq "$4" ]]; then ok "$1" "all $4 planned cases executed"
   else bad "$1" "executed $2 of $3 rows in the table; expected $4 (a planned case was skipped or the table changed)"; fi
@@ -181,7 +183,7 @@ D-T2f2|q "alter policy courses_read_published on public.courses rename to d_t2f2
 D-T2g1|sa "alter table auth.users disable trigger on_auth_user_created"|sa "alter table auth.users enable trigger on_auth_user_created"|P7 auth.users triggers
 D-T2g2|sa "create trigger d_t2g2 before update on auth.users for each row execute function public.set_updated_at()"|sa "drop trigger d_t2g2 on auth.users"|P7 auth.users triggers
 D-T2h1|q "alter function public.set_updated_at() set search_path = ''"|q "alter function public.set_updated_at() reset search_path"|P2 functions
-D-T2h2|q "create or replace function public.set_updated_at() returns trigger language plpgsql as \$\$ begin new.updated_at = now(); return new; end; \$\$"|true|P2b function definitions
+D-T2h2|q "create or replace function public.set_updated_at() returns trigger language plpgsql as \$\$ begin new.updated_at = now(); return new; end; \$\$"|restore_set_updated_at|P2b function definitions
 D-T2i1|sar "insert into auth.users (id, aud, role, email) values ('00000000-0000-4000-8000-0000000d2101', 'authenticated', 'authenticated', 'd-t2i@example.invalid')"|sar "delete from auth.users where id = '00000000-0000-4000-8000-0000000d2101'"|P9 auth.users rows
 D-T2i2|q "insert into public.courses (slug, title) values ('d-t2i2', 'x')"|q "delete from public.courses where slug = 'd-t2i2'"|P9 public.courses rows
 D-T2l|q "grant truncate on public.courses to anon; insert into public.courses (slug, title) values ('d-t2l', 'x')"|q "revoke truncate on public.courses from anon; delete from public.courses where slug = 'd-t2l'"|P3 table privileges
@@ -193,15 +195,16 @@ EOF
     n=$((n+1))
     eval "$chg" >/dev/null 2>"$OUT/$c.setup.err" </dev/null || { bad "$c" "setup failed: $(head -c 200 "$OUT/$c.setup.err")"; continue; }
     expect_stop "$c" "pre-flight refuses: $exp" "$F" "STOP (Stage C state check)" "$exp" </dev/null
-    [[ "$undo" == true ]] && continue   # restored separately below
+    # Every row is undone at once, so the next row starts from the exact Stage C baseline (run 2: D-T2h2's
+    # restore used to run after the loop, and the rows after it inherited its change).
     eval "$undo" >/dev/null 2>"$OUT/$c.undo.err" </dev/null || die "$c undo failed: $(head -c 200 "$OUT/$c.undo.err")"
-    state "$c-after" </dev/null; if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then :; else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
+    state "$c-after" </dev/null
+    if same rej-base "$c-after" && precheck_c "$c-pc" </dev/null; then
+      [[ "$c" == D-T2h2 ]] && ok D-T2h2-x "set_updated_at() restored byte-identical (definition fingerprint equal to the Stage C baseline); exact Stage C state before the next row"
+    elif [[ "$c" == D-T2h2 ]]; then bad D-T2h2-x "set_updated_at() not restored exactly"
+    else bad "$c-x" "database not back to the exact Stage C state after $c"; fi
   done <<<"$rows"
   count_check D-T2-count "$n" "$(rows_of "$rows")" 15
-  # D-T2h2 changes the body text (the fingerprint), then restores the exact original definition.
-  # (Its "undo" is the restore below; the loop's state comparison already ran, so re-check.)
-  q "$(awk '/^create or replace function public.set_updated_at\(\)/,/^\$\$;/' "$root/supabase/migrations/202612100001_initial_schema.sql")" || die "D-T2h2 restore"
-  state rej-h2; if same rej-base rej-h2 && precheck_c rej-h2-pc; then ok D-T2h2-x "set_updated_at() restored byte-identical"; else bad D-T2h2-x "set_updated_at() not restored exactly"; fi
   grep -qF 'P9 public.courses rows' "$OUT/D-T2l.out" && ok D-T2l-b "several problems listed in one message" || bad D-T2l-b "D-T2l did not list both problems"
   # D-T2k: run by a role other than postgres (authenticator has a throwaway password on the local stack).
   local u2="${URL/postgres:/authenticator:}"
