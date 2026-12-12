@@ -1,6 +1,13 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
-> **Revision 2.1, 2026-12-12: for acceptance review.** It corrects revision 2 (commit `e835d25`) in two places:
+> **Revision 2.2, 2026-12-12: for acceptance review.** It corrects the evidence attribution in §2, §3 and §4:
+> - the owner supplied the D1b CSV and verified it;
+> - the independent reviewer also inspected the CSV directly and ran checker v2 offline against the reference TSV;
+> - the report author did not handle the CSV.
+>
+> The results are unchanged: B1, B2, B4, B5 and B6 PASS; B3 FAIL.
+>
+> **Revision 2.1, 2026-12-12.** It corrects revision 2 (commit `e835d25`) in two places:
 > - §5: `service_role` access is equivalent before D2 only;
 > - §6a: the trigger count is reconciled.
 >
@@ -32,16 +39,21 @@
 
 ## 2. Evidence and hashes
 
+**Roles used in this section**
+- **Owner:** ran D1a and D1b, and exported and supplied the CSV.
+- **Independent reviewer:** the owner's independent reviewer.
+- **Report author:** Claude, which prepared this report. Rows marked "Reviewer" in the first four lines of the table refer to the report author.
+
 | Item | Value or SHA-256 | Status | Verified by |
 |---|---|---|---|
 | D1a `check-efvgqmkjscwwmosathan.sql` (commit `3a6802b`) | `c5094d728d1ed4ea44094f7702c1049ae5f9637444f5718c4f166dcf4dd34852` | Verified | Reviewer: the commit-pinned download, before execution |
 | D1b `acl_inventory_all_grantees.sql` (commit `8c68b86`) | `943d36cb2b75c88d48dad33e0af2819f886890977ef96e9bd025528ae491f800` | Verified | Reviewer: the commit-pinned download, before execution |
 | Reference TSV `supabase/stage-d/a3-package/D1b-local-reference-stage-c.acl.tsv` (commit `0afc848`; 520 rows, 32,795 bytes) | `ccca34b0655e8f0f10e021818176f251643e7d8a9cc270bbbd9834db4f9628f3` | Verified, unchanged | Reviewer: working copy, the committed blob and a fresh raw download all match |
 | Checker v2 `scripts/tests/check-d1b-acl-export.py` (commit `36f8139`; 88 lines, 6,802 bytes) | `9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544` | Verified, unchanged | Reviewer |
-| **D1b CSV export** (exported directly from Supabase; header `category,object,grantee,privilege,note`; 31,797 bytes) | **`cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`** | **Independently verified** | Owner's independent review |
-| D1b data rows | **486** | **Independently verified.** This matches the 486 rows shown in Supabase. The earlier figure of "486 physical lines including the header" was a line count, now superseded by this verification | Owner's independent review |
-| Checker v2 output on this CSV | B1, B2, B4, B5, B6 PASS; B3 FAIL (section 3) | **Independently reviewed** | Owner's independent review. The verbatim text is held by the owner and is not reproduced in this repository |
-| Predictions P-1 to P-4 | All confirmed (section 4) | **Independently confirmed** | Owner's independent review, against the CSV and the reference TSV |
+| **D1b CSV export** (exported directly from Supabase; header `category,object,grantee,privilege,note`; 31,797 bytes) | **`cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`** | **Verified** | Supplied by the owner, who verified it; **the independent reviewer inspected the actual CSV directly** |
+| D1b data rows | **486** | **Independently verified.** This matches the 486 rows shown in Supabase. The earlier figure of "486 physical lines including the header" was a line count, now superseded by this verification | Owner's verification; independent reviewer's direct inspection of the CSV |
+| Checker v2 output on this CSV | B1, B2, B4, B5, B6 PASS; B3 FAIL (section 3) | **Independently produced** | **The independent reviewer ran checker v2 offline** against this CSV and the reference TSV. The owner also verified the result. The verbatim output is held by the owner and the independent reviewer; it is not reproduced in this repository |
+| Predictions P-1 to P-4 | All confirmed (section 4) | **Independently confirmed** | Checked by the independent reviewer against the CSV and the reference TSV; also checked by the owner |
 | D1a result screenshot (`Success. No rows returned`, address, time) | — | **Pending** | Owner (to be supplied) |
 | Owner's local hash outputs for D1a and D1b (package §4.3) | — | **Pending** | Owner (to be supplied) |
 
@@ -52,11 +64,15 @@
   - The local hash outputs confirm that the files pasted were the approved ones.
 
   Both are needed before the A3 outcome is final.
-- The reviewer has not handled the CSV directly. The CSV findings are the owner's independent verification, recorded as such.
+- **Who handled the CSV:**
+  - the owner supplied it and verified it;
+  - the independent reviewer inspected it directly, ran checker v2 offline against the reference TSV, and checked P-1 to P-4.
+- **The report author did not handle the CSV.** The author's contribution is the analysis in sections 5, 6 and 6a, which rests on the repository files and on the independent reviewer's and owner's results.
+- The CSV, checker v2, the reference TSV and the SQL are unchanged.
 
 ## 3. Checker v2 result
 
-**Result** (independently reviewed by the owner):
+**Result** (checker v2 run offline by the independent reviewer; also verified by the owner):
 
 | Check | Result | Note |
 |---|---|---|
@@ -74,7 +90,7 @@
 | `public.handle_new_user()` | `function  public.handle_new_user()  PUBLIC  EXECUTE  " owner=postgres definer=true"` | the same, with note `"implicit owner=postgres definer=true"` |
 | `public.set_updated_at()` | `function  public.set_updated_at()  PUBLIC  EXECUTE  " owner=postgres definer=false"` | the same, with note `"implicit owner=postgres definer=false"` |
 
-The verbatim checker v2 output has been independently reviewed by the owner and is held by the owner. The summary above is the result it reports. No re-run or altered output is used.
+The summary above is the result reported by the independent reviewer's offline checker v2 run. The verbatim output is held by the owner and the independent reviewer, and it is not altered here. Running the checker offline involves no SQL and no database access.
 
 ### Why B3 fails
 
@@ -87,7 +103,7 @@ The verbatim checker v2 output has been independently reviewed by the owner and 
 
 ## 4. The four predictions (independently confirmed)
 
-These were stated before the CSV was examined, as conditions that must **all** hold for the explanation in section 5 to be correct. All four were independently confirmed against the D1b CSV (SHA-256 `cd4634df…ea14`) and the reference TSV (`ccca34b0…28f3`).
+These were stated before the CSV was examined, as conditions that must **all** hold for the explanation in section 5 to be correct. All four were confirmed by the independent reviewer, and also by the owner, against the D1b CSV (SHA-256 `cd4634df…ea14`) and the reference TSV (`ccca34b0…28f3`).
 
 | # | Prediction | Result (independently confirmed) |
 |---|---|---|
@@ -258,4 +274,5 @@ Notes on the D2 statements:
 - **No Production, Netlify or GitHub setting was touched.**
 - The analysis used only:
   - the committed repository files;
-  - the owner's independently verified CSV evidence, checker result and predictions.
+  - the owner's verification;
+  - the independent reviewer's direct inspection of the CSV, offline checker v2 run and check of P-1 to P-4.

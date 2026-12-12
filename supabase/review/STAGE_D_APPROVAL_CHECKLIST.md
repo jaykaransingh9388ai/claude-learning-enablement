@@ -2,6 +2,17 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 results report, revision 2.2).**
+> - **Evidence attribution corrected (report §2 to §4):**
+>   - the owner supplied the D1b CSV (`cd4634df…ea14`, 486 data rows) and verified it;
+>   - the independent reviewer inspected the CSV directly, ran checker v2 offline against the reference TSV, and checked P-1 to P-4;
+>   - the report author (Claude) did not handle the CSV.
+> - **Result unchanged:** B1, B2, B4, B5 and B6 PASS; **B3 FAIL retained**.
+> - **Still pending:**
+>   1. the D1a screenshot (project address and execution time);
+>   2. the local SHA-256 outputs for D1a and D1b.
+> - **A3 acceptance and A4 approval remain separate decisions.** Nothing executed or changed.
+>
 > **Status note, 2026-12-12 (A3 results report, revision 2 corrections).**
 > - Report §5: `service_role` access is equivalent **before D2 only** (explicit locally, through PUBLIC on Development). After D2: 0 of 22 functions on Development, against 20 of 22 locally. The §6 finding stands.
 > - Report §6a trigger count reconciled:
