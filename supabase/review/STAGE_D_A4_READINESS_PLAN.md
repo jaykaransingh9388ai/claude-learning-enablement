@@ -1,0 +1,126 @@
+# Stage D: A4 readiness plan (O-3 to O-9)
+
+> **2026-12-12. Documentation only. A4/D2: NOT AUTHORISED.**
+> - A3 is CLOSED: accepted as PASS WITH DOCUMENTED OBSERVATION (results report revision 2.6, §9).
+> - This plan sets out how each A4 prerequisite can be closed with evidence. Items are worked through **one at a time**, starting with O-3.
+> - Closing every item makes A4 **ready to be considered**. It does not approve A4, and A4 approval is not D2 execution.
+> - **Boundaries:** no SQL; no Supabase, sign-up, Netlify or GitHub change; no Production access; no D2, D3, D4 or rollback; no change to approved SQL, checkers or reference files; no credentials requested or stored.
+
+## Step 1: repository status, confirmed 2026-12-12 (commit `a24cbed`)
+
+| Point | Confirmed in |
+|---|---|
+| A3 CLOSED | Results report revision 2.6 §9; register header; checklist current-status note; `IMPLEMENTATION_STATUS.md` |
+| O-1 resolved; O-2 closed | Register rows O-1 and O-2 |
+| O-3 to O-9 open | Register rows O-3 to O-9 |
+| B3 FAIL preserved | Results report header and §3 |
+| D1a screenshot limitation disclosed | Results report §2a and §9; checklist |
+| A4/D2 NOT AUTHORISED | All four documents |
+
+## Step 2: per-item plan
+
+### O-3: N-4a, Development user count
+
+| | |
+|---|---|
+| **Known** | Authentication → Users shows "No users in your project", with no search or filter. The same page's footer shows "Total: 10 users (estimated)" (E-5) |
+| **Unresolved** | Which one is right. The empty-state message lists actual users; "estimated" suggests a database statistic, which can be out of date (for example after test users were deleted). Not proven |
+| **Why it matters** | D2 requires an empty `auth.users`. Its part 10 (P9) refuses and commits nothing if any account exists. A user would also mean the project is not in the exact Stage C state, or is in use |
+| **Owner's instructions** | Look-only, in two views (see the chat guide for the exact steps):<br>(1) Users page again, after the page's refresh button, plus the tooltip text of the "?" next to "Total";<br>(2) Table Editor → schema `auth` → table `users`, if the dashboard offers it, which lists actual rows |
+| **Evidence** | Screenshots showing the project name or address, the page, and the empty state or rows; the tooltip text; the date and time |
+| **PASS** | Both views show no user rows, with no filter applied, and the "estimated" figure is shown or explained to be an estimate. Plus the owner's acceptance that the estimate is a statistic, with D2 P9 as the fail-closed backstop |
+| **FAIL** (stop before A4) | Any user row is visible in either view |
+| **PENDING** | A view is unavailable or unclear, or the views disagree in a way that cannot be explained. Option then: a separately approved read-only exact count (not proposed now) |
+
+### O-4: N-4b, sign-up and Confirm email
+
+| | |
+|---|---|
+| **Known** | "Allow new users to sign up": On; "Confirm email": On; manual linking and anonymous sign-ins: Off (E-7). The Development project ID is public (E-27). No Development key was found in the repository |
+| **Unresolved** | The owner's decision on whether sign-up may stay on during D2–D4 |
+| **Why it matters** | A sign-up before D2 makes D2 refuse (safe, but blocks). A sign-up during D2–D4 makes the rollback refuse, by design |
+| **Owner's instructions** | No new check. A decision: (a) accept as is, relying on the fail-closed refusals and on N-6; or (b) a separately approved proposal to turn sign-ups off for D2–D4 |
+| **PASS** | Decision (a) recorded, or (b) approved and evidenced later |
+| **PENDING** | No decision yet |
+
+### O-5: N-4d, API Gateway and Auth logs
+
+| | |
+|---|---|
+| **Known** | API Gateway: 121 results loaded, about 24 seen, all status 200, administrative and health paths only. Searches `rest/v1`, `signup` and `token`: no results. Auth: 7 loaded, 5 seen, all INFO. No error seen. Caller never shown |
+| **Unresolved** | About 97 API Gateway and 2 Auth entries not seen; the search not confirmed to match paths; the caller and time-zone limitations not yet accepted |
+| **Why it matters** | It shows whether anything other than dashboard-type traffic reached Development |
+| **Owner's instructions** | Look-only:<br>• in each log page, use the Status filter for anything other than 200, or the download button;<br>• search `health` (it should return entries, which proves the search matches paths);<br>• Auth: "Load older" to the end.<br>Then accept or reject the caller and time-zone limitations |
+| **PASS** | No sign-up, sign-in or token event; no `/rest/v1/` request; nothing from the live site; no error; the search proven to work; limitations accepted |
+| **FAIL** (stop) | Any of those events or requests |
+| **PENDING** | Coverage still incomplete |
+
+### O-6: N-5, the owner's computer
+
+| | |
+|---|---|
+| **Known** | The repository has never tracked a real `.env` file and holds no key (E-22) |
+| **Unresolved** | The owner's own computer |
+| **Why it matters** | A local `.env` pointing at Development would let a local `npm run dev` send traffic to Development during D2–D4 |
+| **Owner's instructions** | A statement: no local copy of the repository; or the package's search found nothing; or no `npm run dev` until D4 is reviewed |
+| **PASS** | Any one of those statements |
+| **PENDING** | None given |
+
+### O-7: N-6, access and key holders
+
+| | |
+|---|---|
+| **Known** | Supabase organisation: 1 member (the owner). GitHub: 0 collaborators; 2FA and secret scanning on |
+| **Unresolved** | Who holds the Development keys; Supabase access tokens and integrations; Supabase account MFA |
+| **Why it matters** | With the project ID public, only the keys limit who can call Development |
+| **Owner's instructions** | Look-only:<br>• Supabase → Account → Access Tokens (names and dates only, **never the token**);<br>• Organization → Integrations;<br>• the account's MFA status.<br>Then a statement on where the Development keys have been used or pasted |
+| **PASS** | No unexplained token or integration; MFA status recorded; the statement given |
+| **FAIL or review** | An unknown token or integration, or keys shared, means review before A4 |
+| **PENDING** | Not checked |
+
+### O-8: the `service_role` decision
+
+See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request a separate grant proposal.
+
+### O-9: pre-D2 repeats
+
+| | |
+|---|---|
+| **When** | Immediately before D2. **Not now.** It only makes sense once A4 approval is being sought for a specific session |
+| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record |
+| **PASS** | The same results as on 2026-12-12 |
+| **FAIL** | Any change pointing at Development, or any user or app traffic |
+
+## Step 4: O-8 analysis (Stage E review)
+
+**Observed** (`supabase/DEV_ENVIRONMENT_PLAN.md` Stage E; `supabase/PHASE2_REVIEW.md` V6–V20; the Phase 2 test suite build):
+
+| Planned activity | Role used | Direct `service_role` RPC on a Phase 2 function? |
+|---|---|---|
+| E1 Auth settings; E2 local site against Development | Dashboard; anon key | No |
+| E3 sign-up, then `select public.bootstrap_admin(…)` in the SQL Editor | Auth service; `postgres` | No (`postgres` owns the functions) |
+| E4 verification query | `postgres` | No |
+| V6–V9, V11–V15, V20 | anon or authenticated tokens; `postgres` | No |
+| **V10** server key: `rpc/bootstrap_admin`, `POST admin_allowlist` | `service_role` | Yes, but it **expects permission denied**. That is the same in both environments (D2 revokes `bootstrap_admin` from `service_role` explicitly) |
+| **V16** server key: Auth Admin API soft delete | Auth service (not a `service_role` RPC) | No. It fires the `auth.users` trigger, and trigger firing does not check EXECUTE |
+| V17 dashboard delete; V18 test suite in the SQL Editor | Dashboard; `postgres` | No. The suite's `service_role` tests A21 and A22 expect denial on `bootstrap_admin` and `revoke_admin` |
+| Website (`src/`) | anon or authenticated | No. `service_role` is not referenced |
+
+**Finding:** no planned Stage D or Stage E activity requires `service_role` to execute a Phase 2 function directly. Every planned `service_role` function call expects denial, in both environments.
+
+**Practical implications of the gap**
+- After D2, a script or tool using the server key to call `/rest/v1/rpc/<Phase 2 function>` on Development gets "permission denied". Locally, 20 of 22 would work. Nothing planned does this.
+- Unaffected:
+  - sign-up and user updates (triggers);
+  - the website;
+  - the dashboard;
+  - the SQL Editor;
+  - the `service_role` key's table access through the REST API: table grants are not covered by this gap, and RLS is bypassed as usual.
+- **Residual risk:**
+  - local and Development behaviour differ for `service_role` RPC, so a future server-side feature (for example an Edge Function using the server key) would need explicit grants;
+  - the local rehearsal does not represent Development for that path.
+
+**Recommendation**
+- Option (a): **accept the gap** for A4. It is restrictive, matches the stated principle that the server key cannot manage the admin, and no planned step needs it.
+- Record that any future server-key RPC use needs a separately reviewed grant proposal.
+- No grant or SQL change is proposed.
