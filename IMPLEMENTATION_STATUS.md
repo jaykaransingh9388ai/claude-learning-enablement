@@ -11,7 +11,7 @@
 | Repo housekeeping (`.gitignore`, `.env.example`, lockfile, Node 22) | Done (Phase 1) |
 | Netlify build and SPA routing | Included |
 | Supabase project connection | Awaiting your project URL and public key in deployment configuration |
-| Database hardening: single admin by Supabase UUID allowlist (owner-controlled), tightened grants, server-side quiz scoring | Phase 2: migration written and tested locally (Stage D local rehearsal Run 4 passed). **Not applied to any hosted project.** Stage D gates (2026-12-12): A1 and A2 closed; A3 package (revision 2) accepted; **now: read-only Development isolation checks N-1 to N-6 (N-2 passed; others pending)**, then separate approval for A3 (read-only D1a/D1b), then separate approval for A4 (D2). Production untouched. See `supabase/review/STAGE_D_APPROVAL_CHECKLIST.md` |
+| Database hardening: single admin by Supabase UUID allowlist (owner-controlled), tightened grants, server-side quiz scoring | Phase 2: migration written and tested locally (Stage D local rehearsal Run 4 passed). **Not applied to any hosted project.** Stage D gates (2026-12-12): A1 and A2 closed; A3 package (revision 2) accepted; **now: read-only Development isolation checks N-1 to N-6 (N-2 and N-3 passed; live site uses Production; others pending)**, then separate approval for A3 (read-only D1a/D1b), then separate approval for A4 (D2). Production untouched. See `supabase/review/STAGE_D_APPROVAL_CHECKLIST.md` |
 | Lessons in the database, lesson player, seed content | Phase 3 |
 | Quiz and progress persistence | Phase 4 |
 | Certificate generation and verification | Phase 5 |

@@ -4,8 +4,9 @@
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
 > **Status note, 2026-12-12 (isolation checks in progress).**
 > - **N-2 passed:** one Production deployment from `main`, Live; no Deploy Preview or Branch deploys. Recorded in `STAGE_D_A3_ISOLATION_CHECKS_RECORD.md`.
+> - **N-3 passed:** the live bundle `/assets/index-DWfdnVOf.js` contains `mxnwudtbfzytphxkcsvv.supabase.co` (Production); the Development host was not found.
 > - **N-1:** result not yet received for the record.
-> - **N-3 to N-6:** pending.
+> - **N-4 to N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >
 > **Status note, 2026-12-12 (A3 package accepted; gate order).**

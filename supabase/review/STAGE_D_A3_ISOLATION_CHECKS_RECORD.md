@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-2 recorded (2026-12-12). N-1: result not yet received for the record. N-3 to N-6: pending.
+> **Status: in progress.** N-2 and N-3 recorded (2026-12-12). N-1: result not yet received for the record. N-4 to N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | N-1 | Netlify, site `claude-learning-enablement-2wnf` → Site configuration → Environment variables → `VITE_SUPABASE_URL`, every deploy context | The host for each context: Production ______ · Deploy Previews ______ · Branch deploys ______ · Local development ______ (or "not set") | | Pass if no value contains `efvgqmkjscwwmosathan` |
 | N-2 | Netlify → Deploys | Any Deploy Preview or Branch deploy, its branch, and which context it uses | One Production deployment, branch `main`, status Live. No Deploy Preview or Branch deploy entries; the list was checked to the bottom (owner's observation, 2026-12-12) | **Yes**, based on the current deployment list |
-| N-3 | `view-source:` of the live site, then its `/assets/index-….js` file; search for `supabase.co` | The project host(s) found | | Pass if only `mxnwudtbfzytphxkcsvv.supabase.co`, and `efvgqmkjscwwmosathan` is absent |
+| N-3 | `view-source:` of the live site, then its `/assets/index-….js` file; search for `supabase.co` | The project host(s) found | Bundle `/assets/index-DWfdnVOf.js`. Project host found: `https://mxnwudtbfzytphxkcsvv.supabase.co`. `efvgqmkjscwwmosathan.supabase.co` not found. One more match is the generic placeholder `YOUR_PROJECT_ID.supabase.co` (owner's observation, 2026-12-12) | **Yes**, based on the source inspected |
 | N-4 | Supabase **Development** (`/project/efvgqmkjscwwmosathan`): Authentication → Users; Sign In / Providers; URL Configuration; Logs → API Gateway and Auth (last 24 h) | User count ______ · "Allow new users to sign up" on/off ______ · Site URL ______ · Log observations ______ | | Pass if 0 users and no browser or app requests in the logs |
 | N-5 | Your clone: `grep -l efvgqmkjscwwmosathan .env* 2>/dev/null` | The output (file names only) | | Pass if empty, or if you confirm no `npm run dev` from D2 until D4 is reviewed |
 | N-6 | Supabase organisation members, and anyone holding the Development URL or keys | The names or roles, or "only me" | | Pass if only you, during D2–D4 |
@@ -41,6 +41,21 @@ ______
   - The other way to rule it out is the N-1 values for Deploy Previews and Branch deploys: if they don't point to Development, any automatic deploy wouldn't either.
   - During D2–D4, no new pull request or branch push should trigger a Netlify deploy against Development.
 - The feature branch `claude/beautiful-hypatia-d5zt76` is not merged into `main`, so the live Production deployment does not include any Stage D work.
+
+### N-3: published website source: completed 2026-12-12 (owner's report, recorded as given)
+
+- The published HTML references `/assets/index-DWfdnVOf.js`.
+- The JavaScript bundle contains the Supabase project URL `https://mxnwudtbfzytphxkcsvv.supabase.co` (Production).
+- The Development host `efvgqmkjscwwmosathan.supabase.co` was not found in the search results.
+- The last search match is `YOUR_PROJECT_ID.supabase.co`, a generic configuration placeholder, not a project URL.
+- **Result:** the published JavaScript references the Production Supabase project, not Development. **Pass: yes**, based on the source inspected.
+- The owner confirms no application code, settings or deployment were changed.
+
+**Reviewer notes**
+- **The placeholder is expected.** It comes from the app's setup notice, `src/components/SetupNotice.jsx` line 9. That text is shown only when the variables are missing, and it is compiled into every build. It is not a project URL.
+- **This is the strongest single piece of evidence** on which project the live site uses: the value actually compiled into the deployed code. It agrees with N-2 (one Production deployment) and with the records (`DEV_ENVIRONMENT_PLAN.md`, "Fixed facts").
+- **Optional, look-only strengthening.** In the same bundle page, search once for the bare reference `efvgqmkjscwwmosathan`, without `.supabase.co`. This also rules out any other form of the Development address. Expected: no match.
+- **The bundle name ties this result to the current deployment.** If the site is redeployed before A4, the name changes, and N-3 should be repeated just before D2.
 
 ### N-1: Netlify environment variables
 
