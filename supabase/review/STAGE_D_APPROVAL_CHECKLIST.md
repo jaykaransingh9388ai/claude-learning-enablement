@@ -2,6 +2,16 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 package accepted; gate order).**
+> - A3 package revision 2, checker v2 and its self-test have been independently reviewed and accepted. Both clarifications are resolved.
+> - **Current activity:** you carry out the read-only isolation checks N-1 to N-6 (package §4a) and record them in `STAGE_D_A3_ISOLATION_CHECKS_RECORD.md`; then they are reviewed.
+> - **Then, each with its own separate explicit approval:**
+>   1. A3 execution (D1a, then D1b; read-only);
+>   2. an independent review of the A3 results;
+>   3. A4 (D2).
+> - **Not authorised now:** D1a, D1b and D2; any change to Supabase, Netlify, application configuration or deployment.
+> - **Frozen:** D1a/D1b SQL and their hashes (`c5094d72…4852`, `943d36cb…f800`), the A2 evidence, the Stage C records (G1–G3 disclosed limitation) and the Run 1–4 evidence.
+>
 > **Status note, 2026-12-12 (A3 package revision 2).**
 > - The A3 package was approved in principle subject to two clarifications, and both are resolved in revision 2:
 >   - the B1 export-format exception is explicit and narrowed (checker v2, new self-test);
