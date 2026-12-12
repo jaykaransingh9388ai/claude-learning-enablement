@@ -5,7 +5,8 @@
 > **Status note, 2026-12-12 (isolation checks in progress).**
 > - **N-2 passed:** one Production deployment from `main`, Live; no Deploy Preview or Branch deploys. Recorded in `STAGE_D_A3_ISOLATION_CHECKS_RECORD.md`.
 > - **N-3 passed:** the live bundle `/assets/index-DWfdnVOf.js` contains `mxnwudtbfzytphxkcsvv.supabase.co` (Production); the Development host was not found.
-> - **N-1:** result not yet received for the record.
+> - **N-1 passed:** all four Netlify contexts (Production, Deploy Previews, Branch deploys, Local development) set `VITE_SUPABASE_URL` to the Production host; no Development address.
+> - **Netlify is not a route to Development** (N-1 to N-3 agree).
 > - **N-4 to N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >
