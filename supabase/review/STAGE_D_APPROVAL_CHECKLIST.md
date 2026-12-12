@@ -2,6 +2,15 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 results report, revision 2 corrections).**
+> - Report §5: `service_role` access is equivalent **before D2 only** (explicit locally, through PUBLIC on Development). After D2: 0 of 22 functions on Development, against 20 of 22 locally. The §6 finding stands.
+> - Report §6a trigger count reconciled:
+>   - 9 unique trigger functions: 2 first created by the initial migration, 7 first created by D2;
+>   - 14 trigger definitions after D2: 4 from the initial migration, 10 from D2.
+> - **Still pending:** the D1a screenshot and the local hash outputs.
+> - **B3 FAIL is retained.** Checker v2, the reference TSV and the SQL are unchanged.
+> - Nothing executed or changed. **A4 not approved.**
+>
 > **Status note, 2026-12-12 (A3 results report, revision 2).**
 > - **D1b evidence independently verified:** CSV SHA-256 `cd4634df57716eb88d1f8fce869b61cf6465fc77f6e1380cf317120ea6dfea14`, 486 data rows. The checker v2 result was independently reviewed; P-1 to P-4 were independently confirmed.
 > - **Still pending:** the D1a screenshot and the local hash outputs.

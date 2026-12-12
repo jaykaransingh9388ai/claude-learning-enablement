@@ -1,5 +1,9 @@
 # Stage D A3: results report (hosted Development, read-only D1a and D1b)
 
+> **Revision 2.1, 2026-12-12: for acceptance review.** It corrects revision 2 (commit `e835d25`) in two places:
+> - §5: `service_role` access is equivalent before D2 only;
+> - §6a: the trigger count is reconciled.
+>
 > **Revision 2, 2026-12-12.** Revision 1 is commit `64ce348`. Revision 2 adds, at the owner's request:
 > - the independently verified CSV evidence;
 > - the `service_role` gap, stated explicitly;
@@ -119,7 +123,10 @@ These were stated before the CSV was examined, as conditions that must **all** h
 - **PUBLIC, anon and authenticated: no difference.** Every role can execute both functions in both environments, through PUBLIC.
   - This is the accepted Stage C state, not a new exposure.
   - It is removed by D2, which revokes EXECUTE on both functions from PUBLIC, anon and authenticated (D2 build, line 1317 onwards).
-- **`service_role`: no practical difference.** It has EXECUTE locally explicitly, and on Development through PUBLIC.
+- **`service_role`: equivalent before D2 only.**
+  - **Now (the Stage C state, before D2):** `service_role` can execute both functions in both environments. Locally this comes from an explicit entry; on Development it comes through PUBLIC. The effect is equivalent.
+  - **After D2: not equivalent.** D2 revokes EXECUTE from PUBLIC. On Development that removes `service_role`'s only route, so it would hold EXECUTE on **0 of 22** functions, against **20 of 22** locally. See section 6, whose finding stands.
+  - So the equivalence established in this section is for PUBLIC, anon and authenticated, and for `service_role` before D2 only.
 - **No grant option** is held by any API role (B4).
 - **No broader privilege** was found: B2, B5 and B6 pass.
 
@@ -162,7 +169,22 @@ These were stated before the CSV was examined, as conditions that must **all** h
 - All 22 functions are owned by `postgres`. D2 check Q6 requires it; for the three existing functions it is shown in the D1b export (`owner=postgres`).
 - 17 are SECURITY DEFINER and 5 are invoker (Q6; D2 lines 1430–1434).
 
-**Trigger functions (9)**
+**Trigger count reconciliation** (from the `create trigger` statements: 4 in the initial migration, 10 in the D2 build)
+
+| Count | Number | Detail |
+|---|---|---|
+| Unique trigger functions | **9** | Listed in the table below |
+| Of which first created by the initial migration | 2 | `set_updated_at()`, `handle_new_user()` (migration lines 101 and 117). D2 also re-defines `handle_new_user()` with `create or replace` (D2 line 543); it is the same function, not a new one |
+| Of which first created by D2 | **7** | `validate_admin_allowlist()`, `mirror_admin_allowlist()`, `enforce_single_admin()`, `handle_user_updated()`, `validate_quiz()`, `validate_answer_key()`, `remove_option_from_answer_key()` |
+| Total trigger definitions after D2 | **14** | 4 + 10 |
+| Triggers added by the initial migration | **4** | `profiles_set_updated_at`, `courses_set_updated_at`, `lessons_set_updated_at` (all `set_updated_at()`); `on_auth_user_created` (`handle_new_user()`) |
+| Triggers added by D2 | **10** | `admin_allowlist_validate`, `admin_allowlist_mirror`, `user_roles_enforce_single_admin`, `on_auth_user_updated_check_admin`, `quizzes_set_updated_at`, `quiz_questions_set_updated_at`, `quiz_answer_keys_set_updated_at` (the last three on `set_updated_at()`), `quizzes_validate`, `quiz_answer_keys_validate`, `quiz_options_cleanup_answer_key` |
+
+Notes on the D2 statements:
+- D2 also contains `drop trigger if exists` statements: one for each trigger it creates, plus `on_auth_user_updated_sync_role` (line 591). That name is not created by the initial migration, so the statement removes nothing from the Stage C state.
+- D2 does not drop or re-create any of the 4 initial-migration triggers.
+
+**Trigger functions (9 unique)**
 
 | Function | Security | Trigger(s) (definition) | Fired by (invocation path) |
 |---|---|---|---|
