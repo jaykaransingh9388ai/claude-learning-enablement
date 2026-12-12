@@ -1,0 +1,19 @@
+# Exact-name cleanup verification, 2026-12-12T13:24:50Z
+run id: 851-c5vpn7qq
+absent  container clh-sdtd-s1-851-c5vpn7qq-db
+absent  container clh-sdtd-s1-851-c5vpn7qq-auth
+absent  network clh-sdtd-s1-851-c5vpn7qq-net
+absent  container clh-sdtd-s2-851-c5vpn7qq-db
+absent  container clh-sdtd-s2-851-c5vpn7qq-auth
+absent  network clh-sdtd-s2-851-c5vpn7qq-net
+absent  container clh-sdtd-s3-851-c5vpn7qq-db
+absent  container clh-sdtd-s3-851-c5vpn7qq-auth
+absent  network clh-sdtd-s3-851-c5vpn7qq-net
+absent  container clh-sdtd-s4-851-c5vpn7qq-db
+absent  container clh-sdtd-s4-851-c5vpn7qq-auth
+absent  network clh-sdtd-s4-851-c5vpn7qq-net
+absent  container clh-sdtd-s5-851-c5vpn7qq-db
+absent  container clh-sdtd-s5-851-c5vpn7qq-auth
+absent  network clh-sdtd-s5-851-c5vpn7qq-net
+after: containers=0 clh-networks=0 volumes=0
+CLEAN
