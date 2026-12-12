@@ -11,7 +11,9 @@
 >   - N-4c observed: Site URL `http://localhost:3000`, no Redirect URLs (the default; no review point). This is an observation, not a final pass.
 >   - N-4d: one API Gateway screenshot assessed. Range "Last hour": 9 results, 8 visible, all dashboard admin/health calls with status 200; no app, sign-up or sign-in request. Auth logs ("Last hour"): 4 INFO "request completed" entries, matching the dashboard calls; no sign-up or sign-in event. This supports isolation for that hour but is **incomplete**: the 24-hour range for both collections and the 9th API Gateway result are still needed. Pending independent review.
 >   - Still open: N-4a (exact user count), N-4b (sign-up setting).
->   - **N-4 overall: pending independent review.**
+>   - **Correction (owner's request):** the "dashboard" label on the administrative and health log entries is an inference. The evidence shows only path, method, status and time, not the caller. These entries are now recorded as **unattributed: a review point, not a stop**, until the entry details or the owner's confirmation attribute them. Stop conditions unchanged.
+>   - Remaining gaps GN-1 to GN-8: exact user count; sign-up and Confirm email values; time of the N-4c observation; 24-hour range for both logs; full pagination; searches `rest/v1`, `signup`, `token`; callers of the administrative entries; display time zone.
+>   - **N-4 overall: not passed; pending independent review.** No stop condition seen so far.
 > - **N-5 and N-6:** pending.
 > - A3 execution still needs your separate approval after these are reviewed. Nothing executed or changed.
 >

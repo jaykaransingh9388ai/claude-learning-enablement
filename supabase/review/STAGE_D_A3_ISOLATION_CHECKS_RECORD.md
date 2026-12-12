@@ -1,6 +1,6 @@
 # Stage D: Development isolation checks N-1 to N-6: record form
 
-> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: owner's review done, screenshots not yet received; **pending independent review**. N-4a and N-4b open. **N-4 overall: pending independent review.** N-5 and N-6: pending.
+> **Status: in progress.** N-1, N-2 and N-3 recorded and passed (2026-12-12). **N-4 started, not yet passed**: four separate sub-checks N-4a to N-4d (see the N-4 section). N-4c observed (no review point). N-4d: last hour only assessed (no stop condition seen; administrative entries' origin not evidenced); **pending independent review: incomplete**. N-4a and N-4b open. Remaining gaps GN-1 to GN-8 and the consolidated assessment: see the N-4 section. **N-4 overall: not passed; pending independent review.** N-5 and N-6: pending.
 > - Every check is **look only**, as defined in `STAGE_D_A3_EXECUTION_PACKAGE.md` §4a (revision 2): no Edit, Save, Redeploy or toggle in Netlify or Supabase. No SQL is run. D1a, D1b and D2 are **not** part of this activity.
 > - **Do not record any key or password.** API host names (`<ref>.supabase.co`) are enough.
 > - The results are reviewed before A3 execution is approved. All six must pass before A4.
@@ -166,6 +166,8 @@ All four sub-checks are recorded with evidence, **and**:
 
 ### N-4d: assessment of the API Gateway screenshot received (2026-12-12)
 
+> **Note (2026-12-12):** the "Dashboard" labels below are an inference; the screenshot does not show the caller. See "Attribution correction" further down, which governs.
+
 **What the screenshot shows**
 - Project `Claude-learning-hub-dev`, branch `main`. The "PRODUCTION" label is Supabase's name for a project's default branch (9.10); the project is Development.
 - Logs → API Gateway collection.
@@ -196,6 +198,8 @@ All four sub-checks are recorded with evidence, **and**:
 
 ### N-4d: assessment of the Auth log screenshot received (2026-12-12)
 
+> **Note (2026-12-12):** the "Dashboard" labels below are an inference; the screenshot does not show the caller. See "Attribution correction" further down, which governs.
+
 **What the screenshot shows**
 - Logs → Auth collection.
 - Time filter: **"Last hour"**. The chart spans Dec 12, 2026, 08:45pm to 09:45pm.
@@ -216,6 +220,66 @@ All four sub-checks are recorded with evidence, **and**:
 
 **Screenshot handling:** the screenshots show part of your account name. It is not added to the repository (which is public); this written record stands in for it.
 
+### N-4: attribution correction, remaining gaps and consolidated assessment (2026-12-12)
+
+> Added at the owner's request. The two earlier assessment sections above are kept as written; where they differ from this section, **this section governs**. No new log, user-count or sign-up evidence was received with this request, so no observation is added or changed.
+
+#### Attribution correction (N-4d)
+
+The earlier assessments labelled the admin and health entries "Dashboard". **The evidence does not show who or what made those requests.** It shows only time, status, method and path. Restated exactly as evidenced:
+
+| Entries (time as displayed, time zone not shown) | Evidenced | Not evidenced |
+|---|---|---|
+| GET `/auth/v1/admin/custom-providers` ×4 (21:45:20, 21:44:18, 21:40:06, 21:38:55); OPTIONS same path ×1 (21:38:55) | Status 200; an administrative Auth endpoint | Caller: user agent, origin or referer, key role |
+| POST `/admin/v1/network-bans/retrieve` ×2 (21:38:33, 21:34:34) | Status 200; an administrative endpoint | Caller |
+| GET `/rest-admin/v1/ready` ×1 (21:34:34) | Status 200; a readiness endpoint | Caller: it may be the dashboard or the platform's own health checking |
+| 9th API Gateway result | "Showing 9 results" | Its time, method, path, status |
+| Auth: 4 × INFO `/ \| request completed` (21:45:20, 21:44:19, 21:40:06, 21:38:55) | Severity INFO; no sign-up, sign-in, token or password-reset message | Which request each line belongs to. The match with the four `custom-providers` calls is **by time only** |
+
+What can and cannot be said:
+- **Consistent with** the owner's dashboard inspection, which happened at about that time. That is a correlation, not proof.
+- **Possible callers** of administrative endpoints: the Supabase dashboard, Supabase's own platform services, or anyone holding a service-role key or a management access token for this project.
+- **Not the public website:** administrative endpoints do not accept the public (anon) key, and N-1 to N-3 show the website is configured only for Production. This narrows, but does not identify, the caller.
+- **Rule applied from now on:** an entry counts as "attributed" only with evidence, for example:
+  - the entry's detail panel shows the user agent, origin or referer, or the key role;
+  - or the owner confirms an action at that exact time.
+
+  Otherwise it is recorded as **"unattributed administrative or health request": a review point, not a stop.** The stop conditions are unchanged: any sign-up, sign-in or token event, any `/rest/v1/` request, or any request from the live site. This makes the existing N-4d "review for any entry you cannot attribute" rule explicit. The pass criteria are not loosened.
+
+#### Remaining gaps
+
+| # | Sub-check | Gap | Evidence that closes it (look only; no setting changed) |
+|---|---|---|---|
+| GN-1 | N-4a | The exact user count is not confirmed. Only the impression "table appears empty" is recorded | Authentication → Users, no search or filter: the page's empty-state message or total, in a screenshot that shows the project name or `/project/efvgqmkjscwwmosathan` |
+| GN-2 | N-4b | "Allow new users to sign up" not recorded; "Confirm email" not recorded | Authentication → Sign In / Providers: each value **On** or **Off**, exactly as shown |
+| GN-3 | N-4c | Time of the observation not stated. Otherwise recorded | Optional: the time, for the record. The value itself raises no review point |
+| GN-4 | N-4d | The range seen is "Last hour", not "Last 24 hours", for both collections | API Gateway and Auth with the range **Last 24 hours**: the total shown for each |
+| GN-5 | N-4d | Pagination is incomplete: the 9th result of the last hour was not seen, and the 24-hour lists are not seen at all | Scroll or "Load older" until nothing more loads. Record every entry: time, method, path, status, or for Auth its severity and message |
+| GN-6 | N-4d | The additional searches have not been made | API Gateway, last 24 hours: search `rest/v1`, `signup` and `token`, and record the result count for each, or "no results" |
+| GN-7 | N-4d | The origin of the administrative and health entries is not evidenced | For each such entry, if the detail panel shows them: user agent, origin or referer, key role. Hide IP addresses, emails and any key or token. Or the owner states that the entry matches their own dashboard action. Otherwise the entry stays a review point that the owner accepts or rejects |
+| GN-8 | N-4d | The display time zone is not shown, so entry times cannot yet be stated in UTC | Note the time zone the dashboard uses, or record the times as "dashboard display time" (as done so far) |
+
+#### Consolidated N-4 assessment (as of this record)
+
+| Sub-check | State | Stop condition seen? | Review point open? |
+|---|---|---|---|
+| N-4a user count | **Open**: not evidenced | No evidence yet | n/a |
+| N-4b sign-up setting | **Open**: not evidenced | n/a (cannot stop) | Pending its value |
+| N-4c Site URL / Redirect URLs | **Observation recorded:** `http://localhost:3000`, no Redirect URLs | No | No |
+| N-4d logs | **Pending independent review: incomplete.** Last hour only: 9 API Gateway results (8 seen) and 4 Auth INFO entries | **None in what was seen:** no sign-up, sign-in, token or `/rest/v1/` request, nothing from the live site, no error | **Yes:** the 8 administrative or health entries are unattributed (GN-7) |
+
+**Overall: N-4 NOT PASSED. Status: pending independent review.**
+- Nothing seen so far meets a stop condition or contradicts N-1 to N-3.
+- The evidence is too incomplete to decide N-4: GN-1, GN-2 and GN-4 to GN-7 are open.
+- N-4 can be decided only when:
+  - N-4a shows exactly 0 users;
+  - N-4b is recorded;
+  - N-4d covers the full 24 hours with every entry and the searches;
+  - every administrative entry is attributed or accepted by the owner as a review point.
+- **Time-sensitive:** N-4a and N-4d must be repeated immediately before D2.
+- **Nothing was changed:** no authentication setting, SQL, database change, D1a, D1b or D2.
+- **A3 execution requires the owner's separate explicit approval.**
+
 ### N-4 sub-check records (to be filled from your evidence)
 
 | Sub-check | Date/time (UTC) | Observed | Evidence | Result |
@@ -223,4 +287,4 @@ All four sub-checks are recorded with evidence, **and**:
 | N-4a user count | | Initial impression only: "table appears empty"; exact count not yet confirmed | Screenshot pending | **Open** |
 | N-4b sign-up setting | | | | **Open** |
 | N-4c Site URL / Redirect URLs | 2026-12-12 (time not stated) | Site URL `http://localhost:3000`; Redirect URLs: none configured. Read-only inspection, nothing modified (owner's observation) | Owner's observation; screenshot held by the owner | **Observation recorded: not a final pass.** Consistent with the expected default; raises no review point (see note) |
-| N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all dashboard admin or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. Auth, filter "Last hour": 4 INFO entries "request completed", at the same times as the 4 dashboard `/auth/v1/admin/custom-providers` calls; no sign-up, sign-in or token event. **Not yet seen:** the 24-hour range (both collections) and the 9th API Gateway entry | One API Gateway screenshot received and one Auth screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** (last hour only) |
+| N-4d API Gateway and Auth logs (24 h) | 12 Dec 2026, entries 21:34:34–21:45:20 (dashboard display time) | **Partial.** API Gateway, filter **"Last hour"**: 9 results, 8 visible, all status 200, all administrative or health endpoints (`/auth/v1/admin/custom-providers`, `/admin/v1/network-bans/retrieve`, `/rest-admin/v1/ready`); **caller not evidenced** (GN-7). No `/auth/v1/signup`, `/auth/v1/token` or `/rest/v1/` request among those visible. Auth, filter "Last hour": 4 INFO entries "request completed", matching the 4 `/auth/v1/admin/custom-providers` calls by time only; no sign-up, sign-in or token event. **Not yet seen:** the 24-hour range (both collections) the 9th API Gateway entry, the searches `rest/v1`, `signup` and `token`, and the callers of the administrative entries (gaps GN-4 to GN-8) | One API Gateway screenshot received and one Auth screenshot received (kept by the owner; not committed) | **Pending independent review: incomplete** (last hour only) |
