@@ -2,6 +2,15 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (A3 results report).**
+> - The owner reports that D1a and D1b were executed on Development. `STAGE_D_A3_RESULTS_REPORT.md` records the outcome as **PASS WITH DOCUMENTED OBSERVATION: SUBJECT TO USER ACCEPTANCE**:
+>   - checker v2: B1, B2, B4, B5 and B6 PASS; **B3 FAIL (preserved)**;
+>   - cause: the checker compares the whole note, and two PUBLIC EXECUTE rows (`handle_new_user()`, `set_updated_at()`) carry D1b's `implicit` label (their privilege list is NULL on Development);
+>   - the effective PUBLIC EXECUTE is equivalent, and predictions P-1 to P-4 were verified by the owner.
+> - **Provisional** until the reviewer receives: the CSV and its hash, the verbatim checker output, the D1a evidence, the hash outputs and the row-count reconciliation.
+> - **A4 review point:** after D2, `service_role` would hold no EXECUTE on the Phase 2 functions on Development, unlike the local rehearsal (report §6).
+> - No SQL re-run; no permission or hosted setting changed. **A4 not approved.**
+>
 > **Status note, 2026-12-12 (A3 approved by the owner; A3 only).**
 > - The owner approved **A3 only**: D1a, then D1b, on Development `efvgqmkjscwwmosathan`, strictly per the A3 execution package (revision 2) and `STAGE_D_A3_READINESS_REPORT.md`.
 > - **Who executes:** the owner, in the Supabase SQL Editor (package §5). The reviewer has no Supabase access and holds no credentials.
