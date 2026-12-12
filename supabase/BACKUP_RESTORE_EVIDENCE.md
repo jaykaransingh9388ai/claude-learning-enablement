@@ -1306,6 +1306,36 @@ command is in the plan (C1, optional check). With row 18 as reported, the curren
 print `C1 OK (pgcrypto in extensions; default privileges: dxtm-defaults)` and the NOTE. That
 expectation is shown only on the locally reproduced equivalent (H1), not on the hosted file.
 
+### 9.10 Stage C on the development project `efvgqmkjscwwmosathan` (hosted)
+
+All steps below were run by the user, who reported the results. This session never connected to
+Supabase.
+
+| Step | Result (as reported by the user) |
+|---|---|
+| C0 (repeat) | Built from `d6fc38525112fdbedcdc6b7f0199494c54c8eb2c` in `../clh-stage-c2`. Both hashes matched: `initial-schema` `5b9e0b40fff8082db5017c81900581835db996e16a9d5a5584ae63f1548f07f8`, `initial-schema-down` `0df4ddbec751a2195b08628ad54d2267fe7eb8413b3f054effc6982664575b47` |
+| C0r (repeat) | Line 1 `(sources: commit d6fc38525112).`, `v_expected_ref` `'efvgqmkjscwwmosathan'`, restriction step present before `commit;` |
+| C1 | Read-only snapshot export `c767c4f9…bfea74` (40 rows, reviewed independently). Current checker (`6a2f69d4…79a26`): `C1 OK (pgcrypto in extensions; default privileges: dxtm-defaults)`, exit code 0 |
+| C2 | Approved by the user for `efvgqmkjscwwmosathan` after verifying the project URL and the file hash. The whole file was run once in the SQL Editor. Result: **`Success. No rows returned`**, no error, no destructive-operation warning reported |
+
+**What `Success` establishes.** The file is one transaction, and any exception rolls all of it
+back. So success means all of the following held:
+- the guard passed: one marker row for `efvgqmkjscwwmosathan`, with the cluster identifier matching
+  the one recorded at Stage B;
+- the migration completed;
+- the restriction step's fail-closed check found exactly the 15 explicit table privileges for
+  `anon` and `authenticated`.
+
+The NOTICE lines (`GUARD PASSED`, `TABLE PRIVILEGES RESTRICTED`) are not shown by the SQL Editor
+(H7 in section 6). They are established by the absence of an error, not observed.
+
+**Screenshot note.** The dashboard header showed the project `Claude-learning-hub-dev`, branch
+`main`, with the label `PRODUCTION`. That label is Supabase's name for a project's default branch,
+not the production project. The production project is `mxnwudtbfzytphxkcsvv`, which has no marker:
+the guard would have stopped there before creating anything.
+
+**Not yet verified:** the resulting schema and grants. Those are C3, which needs its own approval.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |

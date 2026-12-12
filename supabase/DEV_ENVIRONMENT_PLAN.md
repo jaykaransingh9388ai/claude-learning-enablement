@@ -22,11 +22,11 @@
   - B3 marker created (cluster identifier `7709921036448056681`);
   - B4 guard passed;
   - results are in `BACKUP_RESTORE_EVIDENCE.md` section 8.
-- **Stage C: C0 and C0r done with the `5fd5322` files (now superseded); C1 run (read-only) on the
-  development project.** The C1 export (SHA-256 `c767c4f9…bfea74`, reviewed independently) showed
-  the `dxtm-defaults` variant; C1 stays under review (evidence section 9.9). The Stage C file was
-  revised (build commit `d6fc385`): **C0 and C0r must be repeated** with the new hashes before C2. C2
-  has not run and needs separate approval. Stages D onward have not started. Production and the Netlify site haven't been touched.
+- **Stage C: C0, C0r, C1 and C2 done on the development project** (evidence section 9.10):
+  - C0 and C0r repeated with the revision 5 files (build commit `d6fc385`, `5b9e0b40…f07f8`);
+  - C1 checker passed on the hosted export (`dxtm-defaults`, exit 0);
+  - C2 executed: `Success. No rows returned`.
+  **C3 (read-only reports and checker) is pending its own approval.** Stages D onward have not started. Production and the Netlify site haven't been touched.
 - Every step is done by you. Each stage has its **own approval**, and no stage starts until its
   approval has been given.
 
