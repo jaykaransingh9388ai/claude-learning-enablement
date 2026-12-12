@@ -6,9 +6,9 @@ be found stays listed as missing; it is never recreated.
 
 | Slot | File to place here | What it is | Status |
 |---|---|---|---|
-| G1 | `c3_snapshot.csv` | The C3 environment-snapshot export from the SQL Editor (`supabase/reports/environment_snapshot.sql`, run after C2) | **Awaiting the owner's file** |
-| G2 | `c3_checker_output.txt` | The full console output of `scripts/check-stage-c-snapshots.py c3 <C1 export> <C3 export>`, including the two SHA-256 lines it prints first and the final `C3 OK (permissions: variant dxtm-defaults)` | **Awaiting the owner's file** |
-| G3 | `c1_c3_schema_comparison.txt` (and, if kept, `c3_schema_report.csv`) | The output of the C1 → C3 schema comparison, and the C3 schema report export | **Awaiting the owner's file** |
+| G1 | `c3_snapshot.csv` | The C3 environment-snapshot export from the SQL Editor (`supabase/reports/environment_snapshot.sql`, run after C2) | **Not available: accepted evidence limitation** (owner decision 2026-12-12, `BACKUP_RESTORE_EVIDENCE.md` 9.11b). May still be archived if found |
+| G2 | `c3_checker_output.txt` | The full console output of `scripts/check-stage-c-snapshots.py c3 <C1 export> <C3 export>`, including the two SHA-256 lines it prints first and the final `C3 OK (permissions: variant dxtm-defaults)` | **Not available: accepted evidence limitation** (owner decision 2026-12-12, `BACKUP_RESTORE_EVIDENCE.md` 9.11b). May still be archived if found |
+| G3 | `c1_c3_schema_comparison.txt` (and, if kept, `c3_schema_report.csv`) | The output of the C1 → C3 schema comparison, and the C3 schema report export | **Not available: accepted evidence limitation** (owner decision 2026-12-12, `BACKUP_RESTORE_EVIDENCE.md` 9.11b). May still be archived if found |
 | (C1) | `c1_snapshot.csv` (optional) | The C1 export already reviewed (`c767c4f94b1788b34541c517f7d33c0cf739714f7624fe537cf93f5502bfea74`) | Optional |
 | G4 | — | A record of the C3 approval, in `BACKUP_RESTORE_EVIDENCE.md` 9.11 | **Recorded 2026-12-12**: the owner's confirmation, verbatim, in 9.11a |
 

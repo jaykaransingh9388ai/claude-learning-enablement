@@ -2,6 +2,11 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **Status note, 2026-12-12 (hosted proposal prepared).**
+> - Line 4: G4 is recorded (9.11a); G1–G3 are an accepted, disclosed evidence limitation (9.11b).
+> - Lines 7–12 are now detailed, with gates A0–A7, in `STAGE_D_HOSTED_DEV_PROPOSAL.md`, which awaits your review (A0).
+> - Nothing hosted is authorised.
+>
 > **Status note, 2026-12-12 (Run 4 reviewed).** Lines 1, 5a and 6a are done:
 > - v4.4 is accepted as **PASSED — Local Rehearsal**, subject to final evidence reconciliation (`STAGE_D_REHEARSAL_RUN4_REPORT.md`, commit `bbada8d`);
 > - **next priority: line 4 (Stage C G1–G4)**, which waits for your C3 files;

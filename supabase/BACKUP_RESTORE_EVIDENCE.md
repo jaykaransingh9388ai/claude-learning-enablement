@@ -1384,6 +1384,28 @@ Added after the entry above, which is left unchanged. The owner's confirmation i
 
 Stage C stays **PASS WITH OBSERVATIONS, not formally closed**, until G1–G3 are archived and reconciled, or until the owner decides how to proceed without them.
 
+#### 9.11b G1–G3: accepted evidence limitation (owner decision, added 2026-12-12)
+
+Added after 9.11a, which is left unchanged.
+
+**The owner's decision, 2026-12-12:**
+- G1 (C3 snapshot export), G2 (C3 checker full output) and G3 (C1 → C3 schema comparison) are retained as **outstanding evidence gaps**;
+- they are **not** recreated, and no C3 query is run again;
+- unavailable historical files must not block the project indefinitely, so the gap is accepted as an **evidence limitation that requires formal disclosure**.
+
+**Recorded status:** Stage C is **PASS WITH OBSERVATIONS, closed with a disclosed evidence limitation**:
+
+| Slot | Status |
+|---|---|
+| G1–G3 | Not archived. Only the owner-reported summaries in 9.11 exist |
+| G4 | Recorded (9.11a) |
+
+**Compensating control** (it verifies the current state; it does not replace the files): the Stage D file's part 10 checks the exact C3 state inside the D2 transaction, before any change.
+
+**Disclosure obligation:** this limitation is stated in `supabase/review/STAGE_D_HOSTED_DEV_PROPOSAL.md` §0. It must be repeated in the Stage D closure report and in any later stage that relies on Stage C.
+
+If any of the files is found later, it can still be archived and reconciled as described in `supabase/evidence/stage-c/README.md`.
+
 ### 9.4 Assumptions and risks specific to hosted Supabase (Stage C)
 
 | # | Assumption or risk | If it doesn't hold |
