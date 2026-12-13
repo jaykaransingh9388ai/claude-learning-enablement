@@ -120,6 +120,11 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 
 ### O-6: N-5, the owner's computer
 
+> **Outcome (2026-12-13): CLOSED, PASS, on the owner's explicit acceptance of Option C.** This is an owner commitment, not a verification; the existence of a local `.env` was not established.
+> - Owner's statement (verbatim): "I confirm that I will not run `npm run dev` or start any local copy of the Claude Learning Hub application from the commencement of D2 until D4 has been completed and reviewed. If anyone assists me with this project, I will ensure that the same restriction is followed."
+> - The commitment is re-confirmed at the O-9 pre-D2 checks. The live website (Production) is not covered by it; N-1 to N-3 in O-9 check that again.
+> - The acceptance authorises no SQL execution, Supabase configuration change, Production activity, deployment or rollback.
+
 | | |
 |---|---|
 | **Known** | The repository has never tracked a real `.env` file and holds no key (E-22) |
@@ -150,7 +155,7 @@ See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request 
 | | |
 |---|---|
 | **When** | Immediately before D2. **Not now.** It only makes sense once A4 approval is being sought for a specific session |
-| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record |
+| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200) |
 | **PASS** | The same results as on 2026-12-12 |
 | **FAIL** | Any change pointing at Development, or any user or app traffic |
 

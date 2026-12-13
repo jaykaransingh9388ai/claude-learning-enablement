@@ -2,6 +2,12 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-6 closed). This supersedes the notes below for current status; those notes are kept as history.**
+> - **O-6 (N-5): CLOSED, PASS**, on the owner's explicit acceptance of Option C (an owner commitment, not a verification): "I confirm that I will not run `npm run dev` or start any local copy of the Claude Learning Hub application from the commencement of D2 until D4 has been completed and reviewed. If anyone assists me with this project, I will ensure that the same restriction is followed." Re-confirmed at the O-9 pre-D2 checks.
+> - **Closed:** O-1 to O-6. **Open:** O-7, O-8, O-9.
+> - **Retained:** B3 FAIL and the `implicit` observation; the D1a screenshot limitation; the O-5 observations; the Stage C G1–G3 evidence limitations (to be carried into the A4 readiness report).
+> - **A4/D2: NOT AUTHORISED.** No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-5 closed). This supersedes the notes below for current status; those notes are kept as history.**
 > - **O-5 (N-4d): CLOSED, PASS WITH OBSERVATIONS**, on the owner's explicit acceptance (not independently verified by Claude):
 >   - step 5.3: pathname `rest/v1`, `auth/v1/recover` and `auth/v1/user`: no results;
