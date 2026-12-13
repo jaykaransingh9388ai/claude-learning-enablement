@@ -1,5 +1,11 @@
 # Stage D: A4 readiness plan (O-3 to O-9)
 
+> **CURRENT STATUS, 2026-12-13 (documentation reconciled). This supersedes the 2026-12-12 notes below for current status; those notes and the Step 1 snapshot are kept as history.**
+> - **CLOSED:** O-1 (resolved), O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, owner's Option C commitment).
+> - **OPEN:** O-7 (in progress: step 7.1 issued 2026-12-13), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
+> - **A4/D2: NOT AUTHORISED.** Closing O-7 and O-8 makes A4 ready to be *considered*; A4 then needs the owner's separate explicit approval, and D2 needs a further separate approval after O-9.
+> - **Retained observations and limitations:** checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot; the O-5 observations; the Stage C G1–G3 evidence limitations (carried into the final report, Step 5).
+
 > **2026-12-12. Documentation only. A4/D2: NOT AUTHORISED.**
 > - A3 is CLOSED: accepted as PASS WITH DOCUMENTED OBSERVATION (results report revision 2.6, §9).
 > - This plan sets out how each A4 prerequisite can be closed with evidence. Items are worked through **one at a time**, starting with O-3.
@@ -8,6 +14,8 @@
 
 ## Step 1: repository status, confirmed 2026-12-12 (commit `a24cbed`)
 
+> **Historical snapshot, superseded 2026-12-13.** This table records the position at commit `a24cbed`. Its row "O-3 to O-9 open" is no longer current: O-3 to O-6 have since closed. See the current-status note at the top and Step 1a.
+
 | Point | Confirmed in |
 |---|---|
 | A3 CLOSED | Results report revision 2.6 §9; register header; checklist current-status note; `IMPLEMENTATION_STATUS.md` |
@@ -15,6 +23,19 @@
 | O-3 to O-9 open | Register rows O-3 to O-9 |
 | B3 FAIL preserved | Results report header and §3 |
 | D1a screenshot limitation disclosed | Results report §2a and §9; checklist |
+| A4/D2 NOT AUTHORISED | All four documents |
+
+## Step 1a: repository status, confirmed 2026-12-13 (reconciliation after O-6 closure)
+
+| Point | Confirmed in |
+|---|---|
+| A3 CLOSED (PASS WITH DOCUMENTED OBSERVATION) | Results report revision 2.6 §9; register header; checklist; `IMPLEMENTATION_STATUS.md` |
+| O-1 to O-6 CLOSED | Register rows O-1 to O-6; outcome notes in Step 2 |
+| O-7 to O-9 OPEN | Register rows O-7 to O-9 |
+| B3 FAIL and `implicit` observation preserved | Results report header, §3 to §5 |
+| D1a screenshot limitation disclosed | Results report §2a and §9; checklist |
+| O-5 observations accepted and disclosed | Register row O-5; Step 2, O-5 outcome |
+| Stage C G1–G3 limitations to be carried into the A4 report | Register header; Step 5 below; source: `STAGE_C_FINAL_AUDIT.md` §8 |
 | A4/D2 NOT AUTHORISED | All four documents |
 
 ## Step 2: per-item plan
@@ -98,11 +119,11 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 - **The caller is not shown, and the display time zone was not reported.**
 - **Each check covers only its own 24-hour window.** It says nothing about activity at D2 time; O-9 repeats it immediately before D2.
 
-**Not yet covered: the remaining check (step 5.3)**
+**Not yet covered at the time: the remaining check (step 5.3).** *(Covered on 2026-12-13; see the O-5 outcome above.)*
 - **`/rest/v1/` with the proven pathname filter.** This is a PASS criterion ("no `/rest/v1/` request"). Its only evidence so far is the unproven 2026-12-12 search box result. The app reads and writes data through `/rest/v1/`, so it is the most likely sign of the live site or a local build reaching Development.
 - **Recommended in the same step**, because the app's code also calls them: pathname `auth/v1/recover` (password reset, `auth.resetPasswordForEmail`) and `auth/v1/user` (the signed-in user lookup).
 
-**Current assessment: OPEN.**
+**Assessment at the time: OPEN.** *(Superseded on 2026-12-13 by the O-5 outcome above: CLOSED, PASS WITH OBSERVATIONS.)*
 - On the evidence so far, nothing points to a FAIL condition.
 - If step 5.3 shows no results and the owner explicitly accepts the limitations above, the expected outcome is **PASS WITH OBSERVATIONS**. The observations would be: caller not shown, time zone not reported, the historical incomplete review, the Auth log's incomplete coverage, and the check being point-in-time.
 - **Not PASS outright:** the item relies on the owner's reported observations, with no caller attribution.
@@ -135,6 +156,8 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 | **PENDING** | None given |
 
 ### O-7: N-6, access and key holders
+
+> **Status (2026-12-13): IN PROGRESS.** Guided one sub-step at a time: 7.1 access tokens (issued 2026-12-13); 7.2 integrations / OAuth apps; 7.3 account MFA; 7.4 the owner's key-usage statement. Look-only: no token, integration or security setting is generated, revoked, deleted or changed; no token value or secret is requested or recorded. An unfamiliar token or integration is recorded for investigation, not assumed malicious and not removed.
 
 | | |
 |---|---|
@@ -192,3 +215,22 @@ See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request 
 - Option (a): **accept the gap** for A4. It is restrictive, matches the stated principle that the server key cannot manage the admin, and no planned step needs it.
 - Record that any future server-key RPC use needs a separately reviewed grant proposal.
 - No grant or SQL change is proposed.
+
+## Step 5: final A4 readiness report (to be prepared after O-7 and O-8 are resolved)
+
+Added 2026-12-13. The report will be a new, separately identified document; it does not overwrite this plan or any earlier evidence. It must contain:
+- the closure register for O-1 to O-9 (O-9 shown as outstanding pre-execution checks);
+- the evidence register, distinguishing **owner-reported** evidence from evidence **independently checked** (by the independent reviewer or by Claude);
+- the A3 observations and limitations: checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot;
+- **the Stage C G1–G3 evidence limitations**, carried forward explicitly (source `STAGE_C_FINAL_AUDIT.md` §8; `STAGE_C_RISK_REGISTER.md` F7):
+  - G1: the C3 snapshot CSV;
+  - G2: the full C3 checker output;
+  - G3: the C1 → C3 schema comparison output;
+  - all three were reviewed by the independent reviewer but are not available to Claude and not archived. **They are not recreated and no C3 query is rerun.** The independent safety net remains D2's own pre-flight assertions of the expected state;
+- the O-5 observations accepted by the owner, and the O-6 commitment;
+- the `service_role` design decision (O-8);
+- the security and operational risk assessment and the outstanding technical risks;
+- the pre-D2 verification checklist (O-9);
+- D2 file identification with its SHA-256 re-verified at the time of the report;
+- remaining dependencies and the evidence and approval requirements;
+- a recommendation, READY FOR A4 APPROVAL or NOT READY, and an explicit A4 approval request. **The report does not approve A4.**

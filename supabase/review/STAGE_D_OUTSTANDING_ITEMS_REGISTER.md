@@ -1,9 +1,9 @@
 # Stage D: outstanding-items register (A3 acceptance and A4 prerequisites)
 
 > **2026-12-12. Documentation only.**
-> - **A3: CLOSED.** Executed on 2026-12-12 and **formally accepted by the owner as PASS WITH DOCUMENTED OBSERVATION** (`STAGE_D_A3_RESULTS_REPORT.md`, revision 2.6, §9). O-1 and O-2 are closed. **A4 prerequisites: O-3 and O-4 CLOSED (PASS, owner's acceptance and decision, 2026-12-12); O-5 CLOSED (PASS WITH OBSERVATIONS, owner's acceptance, 2026-12-13); O-6 CLOSED (PASS, owner's Option C commitment, 2026-12-13); O-7 to O-9 open.** The D1a screenshot limitation and the B3 FAIL remain disclosed.
+> - **A3: CLOSED.** Executed on 2026-12-12 and **formally accepted by the owner as PASS WITH DOCUMENTED OBSERVATION** (`STAGE_D_A3_RESULTS_REPORT.md`, revision 2.6, §9). O-1 and O-2 are closed. **A4 prerequisites: O-3 and O-4 CLOSED (PASS, owner's acceptance and decision, 2026-12-12); O-5 CLOSED (PASS WITH OBSERVATIONS, owner's acceptance, 2026-12-13); O-6 CLOSED (PASS, owner's Option C commitment, 2026-12-13); O-7 OPEN (in progress, step 7.1 issued 2026-12-13); O-8 and O-9 open.** Summary: **O-1 to O-6 CLOSED; O-7 to O-9 OPEN.** The D1a screenshot limitation and the B3 FAIL remain disclosed.
 > - **A4/D2:** **NOT AUTHORISED.** Every A4 item below must be closed, and A4 then needs its own separate explicit approval.
-> - **Carried into the A4 readiness report (owner's instruction, 2026-12-13):** the Stage C G1–G3 evidence limitations (C3 snapshot CSV, C3 checker output, C1 → C3 schema comparison: reviewed by the independent reviewer, not available to Claude, not archived; `STAGE_C_FINAL_AUDIT.md` §8). Not to be recreated; no C3 query to be rerun.
+> - **Carried into the A4 readiness report (owner's instruction, 2026-12-13; see readiness plan Step 5):** the Stage C G1–G3 evidence limitations (C3 snapshot CSV, C3 checker output, C1 → C3 schema comparison: reviewed by the independent reviewer, not available to Claude, not archived; `STAGE_C_FINAL_AUDIT.md` §8). Not to be recreated; no C3 query to be rerun.
 > - Closing an item records evidence or a decision. It changes nothing in Supabase, Netlify, GitHub or Production. Any item whose closure would need a change or an SQL run needs its own separately reviewed proposal and approval.
 
 ## Items

@@ -2,6 +2,13 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: documentation reconciled after O-6). This supersedes the notes below for current status; those notes are kept as history.**
+> - **Only this topmost note is current.** Each older note below was the current status on its date and keeps its original heading; read them as history.
+> - **CLOSED:** O-1, O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, Option C commitment).
+> - **OPEN:** O-7 (in progress: step 7.1, access tokens, look-only), O-8 (owner's decision), O-9 (immediately before a proposed D2 session).
+> - **Retained:** B3 FAIL and the `implicit` observation; the D1a screenshot limitation; the O-5 observations; the Stage C G1–G3 evidence limitations, to be carried explicitly into the A4 readiness report (plan Step 5). G1–G3 are not recreated and no C3 query is rerun.
+> - **A4/D2: NOT AUTHORISED.** No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-6 closed). This supersedes the notes below for current status; those notes are kept as history.**
 > - **O-6 (N-5): CLOSED, PASS**, on the owner's explicit acceptance of Option C (an owner commitment, not a verification): "I confirm that I will not run `npm run dev` or start any local copy of the Claude Learning Hub application from the commencement of D2 until D4 has been completed and reviewed. If anyone assists me with this project, I will ensure that the same restriction is followed." Re-confirmed at the O-9 pre-D2 checks.
 > - **Closed:** O-1 to O-6. **Open:** O-7, O-8, O-9.
