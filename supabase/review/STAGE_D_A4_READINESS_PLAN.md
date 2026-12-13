@@ -2,7 +2,7 @@
 
 > **CURRENT STATUS, 2026-12-13 (documentation reconciled). This supersedes the 2026-12-12 notes below for current status; those notes and the Step 1 snapshot are kept as history.**
 > - **CLOSED:** O-1 (resolved), O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, owner's Option C commitment).
-> - **OPEN:** O-7 (in progress: step 7.1 CLOSED PASS, no personal access tokens; step 7.2 OPEN with security finding F-7.2-1, the ChatGPT OAuth authorisation revoked by the owner on 2026-12-13; step 7.2a open; 7.3 and 7.4 not started), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
+> - **OPEN:** O-7 (in progress: 7.1 CLOSED PASS; 7.2 CLOSED PASS WITH OBSERVATIONS; F-7.2-1 OPEN (historical usage unverified); 7.3 and 7.4 not started), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
 > - **A4/D2: NOT AUTHORISED.** Closing O-7 and O-8 makes A4 ready to be *considered*; A4 then needs the owner's separate explicit approval, and D2 needs a further separate approval after O-9.
 > - **Retained observations and limitations:** checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot; the O-5 observations; the Stage C G1–G3 evidence limitations (carried into the final report, Step 5).
 
@@ -157,12 +157,48 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 
 ### O-7: N-6, access and key holders
 
-> **Step 7.2 security finding F-7.2-1 (recorded 2026-12-13; documentation approved by the owner). Step 7.2 remains OPEN.**
+> **Step 7.2 outcome (2026-12-13): CLOSED, PASS WITH OBSERVATIONS.**
+>
+> **7.2a, organisation Integrations: PASS, limited to the visible inventory.**
+> - **Owner-provided evidence:** Integrations screenshot dated 13 December 2026, from the owner's read-only inspection of `/dashboard/org/axrcerhbbkknodoelefk/integrations` (organisation level; no project opened). As reported by the owner: GitHub: no repository connection displayed; the page shows "Add a connection to link a repository to a project". Vercel: no installed integration displayed; the page shows "Install Vercel integration". Nothing was installed, connected, configured or modified.
+> - **Independent review:** the owner reports that ChatGPT visually reviewed the screenshot.
+> - **Claude's assessment:** based on the owner's description. The screenshot was not attached to Claude's conversation, and Claude did not inspect it.
+>
+> **7.2b, OAuth Apps (current state): PASS.** Owner-provided screenshot dated 13 December 2026, visually reviewed by ChatGPT. The screenshot confirms that no published or currently authorised OAuth applications are listed. Historical activity under the previously revoked ChatGPT authorization remains unverified.
+>
+> **Navigation evidence:**
+> - **Organisation menu:** the owner's screenshots of 13-12-2026, 17:01–17:02, supplied in a Word document and inspected by Claude, show organisation `jaykaransingh` (FREE) at `/dashboard/org/axrcerhbbkknodoelefk`, with the menu Projects, Team, Integrations (tooltip "Go to Organization Integrations"), Usage, Billing, Organization Settings.
+> - **Organization Settings:** the owner's earlier screenshots, inspected by Claude, show Connections containing OAuth Apps only, and Compliance listing Audit Logs, Audit Log Drains and Legal Documents.
+>
+> **Scope and limitations:**
+> - **L-1:** F-7.2-1's historical activity is unresolved.
+> - **L-2:** only the integration types the page lists (GitHub, Vercel) were checked.
+> - **L-3:** project-level settings were not inspected; neither project was opened.
+> - **L-4:** each result shows the current state only; O-9 repeats it.
+> - **L-5:** the step 7.2a assessment rests on the owner's description; Claude did not receive the Integrations screenshot.
+>
+> **Observations (facts only, no conclusions drawn):**
+> - **OB-1:** organisation Usage page: "Log Query 162.9 / 100 GB, displayed in orange." Recorded as an observation only; any Usage investigation must be separately proposed and approved.
+> - **OB-2:** "Monthly active users 3 / 50,000", an organisation-wide figure covering both projects. Recorded only.
+> - **OB-3:** dashboard banner announcing scheduled maintenance on 15 Dec, 19:45 to 20:45 (time zone not shown).
+> - **OB-4:** Organization Settings: Supabase Assistant opt-in level "Disabled".
+>
+> **F-7.2-1 status (2026-12-13): OPEN security finding, not closed.**
+> - Organisation-wide ChatGPT OAuth permissions were identified: all current and future projects; Read and Write on Projects, Database Management, Edge Functions and Environment; Read on Organizations, Analytics, Secrets and Storage; SQL execution as `postgres`; database password reset.
+> - Revocation confirmed on 13 December 2026.
+> - Original authorisation date unknown.
+> - Historical usage unverified; potential historical activity remains unresolved.
+> - The current-state OAuth Apps result (step 7.2b, PASS) does not close this finding.
+> - Carried into step 7.4 (the owner's statement on whether ChatGPT was ever given credentials or used for Supabase operations) and into the A4 readiness report.
+> - Any further look-only investigation (for example Audit Logs, subject to plan limits) or remediation (for example key or database-password rotation) needs a separate proposal and approval.
+>
+> **Step 7.2 security finding F-7.2-1 (recorded 2026-12-13; documentation approved by the owner). Step 7.2 remains OPEN.** *(Superseded 2026-12-13 for step 7.2: CLOSED, PASS WITH OBSERVATIONS. F-7.2-1 itself remains OPEN.)*
 >
 > | | Status | Detail |
 > |---|---|---|
+> | Status | **OPEN** | Not closed by the current-state result (step 7.2b PASS); potential historical activity unresolved |
 > | Authorisation existed | **Confirmed** | A ChatGPT OAuth authorisation on the Supabase organisation `jaykaransingh`: organisation-wide access to all current and future projects (including Production and Development); Read and Write on Projects, Database Management, Edge Functions and Environment; Read on Organizations, Analytics, Secrets and Storage; permission to execute SQL as `postgres` and to reset the database password |
-> | Revocation | **Confirmed** | Revoked by the owner on 2026-12-13 as a preventive measure. Independently verified through a Supabase Authorized Apps screenshot (by the owner's independent review; Claude has not seen it). Claude performed no revocation and has no Supabase access |
+> | Revocation | **Confirmed** | Revoked by the owner on 2026-12-13 as a preventive measure. **Current wording:** Owner-provided screenshot dated 13 December 2026, visually reviewed by ChatGPT. The screenshot confirms that no published or currently authorised OAuth applications are listed. Historical activity under the previously revoked ChatGPT authorization remains unverified. *(Superseded wording, corrected at the owner's direction on 2026-12-13: "Independently verified through a Supabase Authorized Apps screenshot (by the owner's independent review; Claude has not seen it).")* Claude performed no revocation and has no Supabase access |
 > | Original authorisation date | **Unknown** | Not shown; not estimated |
 > | Historical use or activity | **Unverified** | No evidence either way on whether it was used, ran SQL, changed settings, read secrets or reset the database password |
 > | Application dependency | **None found** (Claude, read-only repository review, 2026-12-13) | No code, configuration, environment variable, workflow or package uses the connection. The website uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with email-and-password sign-in; Netlify builds with those two settings; the repository has no automated workflows. Revocation does not affect the website, sign-in, Netlify or Development's operation |
@@ -170,7 +206,7 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 > **Why it matters:** the Stage D evidence assumes only the owner, through the dashboard, could change Development. While the authorisation existed, a third-party application could also do so, on Production too. D2's own pre-flight assertions (marker, zero users, expected objects) limit but do not remove the risk of an unnoticed change.
 >
 > **Follow-ups (each subject to separate owner approval; none authorised now):**
-> - Step 7.2a: assess organisation Integrations (still OPEN).
+> - Step 7.2a: assess organisation Integrations (still OPEN). *(Done 2026-12-13: PASS.)*
 > - Step 7.4: the owner's confirmation on ChatGPT's use (see below).
 > - Possible later proposal, not made now: rotation of Development keys or database password, depending on step 7.4. Production is outside this plan's scope; any Production review or rotation is the owner's separate decision.
 >
@@ -199,7 +235,7 @@ See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request 
 | | |
 |---|---|
 | **When** | Immediately before D2. **Not now.** It only makes sense once A4 approval is being sought for a specific session |
-| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted |
+| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted. **Added 2026-12-13 (step 7.2):** the review covers the organisation Integrations page (`/org/…/integrations`) as well as OAuth Apps and Account → Access Tokens; the D2 session is not to be scheduled inside a notified Supabase maintenance window (for example 15 Dec, 19:45 to 20:45, as displayed) |
 | **PASS** | The same results as on 2026-12-12 |
 | **FAIL** | Any change pointing at Development, or any user or app traffic; or any unexpected connected application or token (stop D2 for review) |
 
@@ -249,7 +285,9 @@ Added 2026-12-13. The report will be a new, separately identified document; it d
   - G3: the C1 → C3 schema comparison output;
   - all three were reviewed by the independent reviewer but are not available to Claude and not archived. **They are not recreated and no C3 query is rerun.** The independent safety net remains D2's own pre-flight assertions of the expected state;
 - the O-5 observations accepted by the owner, and the O-6 commitment;
-- security finding F-7.2-1 (the ChatGPT OAuth authorisation): confirmed scope and revocation, unknown authorisation date, unverified historical use, the step 7.4 confirmation, and the N-6 limitation;
+- step 7.2 outcome, evidence attribution (owner-provided screenshots; ChatGPT's visual review as reported by the owner; Claude's assessment and what Claude did and did not inspect) and limitations L-1 to L-5;
+- observations OB-1 to OB-4, recorded as observations only;
+- F-7.2-1 (OPEN security finding; the ChatGPT OAuth authorisation): confirmed scope and revocation, unknown authorisation date, unverified historical use, the step 7.4 confirmation, and the N-6 limitation;
 - the `service_role` design decision (O-8);
 - the security and operational risk assessment and the outstanding technical risks;
 - the pre-D2 verification checklist (O-9);

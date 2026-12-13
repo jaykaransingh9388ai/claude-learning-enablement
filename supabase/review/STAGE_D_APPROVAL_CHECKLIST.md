@@ -2,6 +2,18 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.2 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **O-7 step 7.2: CLOSED, PASS WITH OBSERVATIONS.**
+>   - 7.2a organisation Integrations: PASS (GitHub not connected; Vercel not installed; visible inventory only).
+>   - 7.2b OAuth Apps, current state: PASS.
+>   - Evidence: owner-provided screenshots dated 13 December 2026. The owner reports that ChatGPT visually reviewed them. Claude's 7.2a assessment is based on the owner's description: Claude did not receive the Integrations screenshot.
+> - **F-7.2-1: OPEN security finding, not closed.** Organisation-wide ChatGPT OAuth permissions identified; revocation confirmed on 13 December 2026; original date unknown; historical usage unverified; potential historical activity unresolved.
+> - **Observations:** OB-1 "Log Query 162.9 / 100 GB, displayed in orange"; OB-2 MAU 3 / 50,000, organisation-wide; OB-3 maintenance on 15 Dec, 19:45 to 20:45, as displayed; OB-4 Assistant opt-in Disabled. Any Usage investigation needs separate approval.
+> - **O-7 remains OPEN:** 7.3 (MFA) and 7.4 (key usage, including ChatGPT) not started.
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9.
+> - **Retained:** B3 FAIL and the `implicit` observation; the D1a screenshot limitation; the Stage C G1–G3 limitations; the O-5 observations; the O-6 commitment; F-7.2-1.
+> - **A4/D2: NOT AUTHORISED.** No SQL, key rotation, password change, Production activity or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.2 security finding F-7.2-1). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **F-7.2-1, confirmed:** a ChatGPT OAuth authorisation on the Supabase organisation `jaykaransingh` had organisation-wide access (all current and future projects): Read and Write on Projects, Database Management, Edge Functions and Environment; Read on Organizations, Analytics, Secrets and Storage; SQL execution as `postgres`; database password reset.
 > - **Confirmed:** revoked by the owner on 2026-12-13; independently verified through a Supabase Authorized Apps screenshot (owner's independent review; not seen by Claude).
