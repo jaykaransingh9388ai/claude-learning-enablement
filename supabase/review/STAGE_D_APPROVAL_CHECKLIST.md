@@ -2,6 +2,16 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.2 security finding F-7.2-1). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **F-7.2-1, confirmed:** a ChatGPT OAuth authorisation on the Supabase organisation `jaykaransingh` had organisation-wide access (all current and future projects): Read and Write on Projects, Database Management, Edge Functions and Environment; Read on Organizations, Analytics, Secrets and Storage; SQL execution as `postgres`; database password reset.
+> - **Confirmed:** revoked by the owner on 2026-12-13; independently verified through a Supabase Authorized Apps screenshot (owner's independent review; not seen by Claude).
+> - **Unknown:** the original authorisation date. **Unverified:** any historical use or activity.
+> - No application dependency found (Claude, read-only repository review); website, sign-in, Netlify and Development operation unaffected.
+> - **O-7 remains OPEN:** step 7.1 CLOSED PASS; step 7.2 OPEN (7.2a organisation Integrations still to be assessed); 7.3 not started; 7.4 not started, now also covering whether ChatGPT was ever given credentials or used for Supabase operations.
+> - **O-9:** connected-application review added as a pre-D2 requirement. **N-6:** membership-check limitation recorded; N-6 not reopened.
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9. All earlier observations and limitations retained.
+> - **A4/D2: NOT AUTHORISED.** No key rotation, password change, SQL or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.1 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **O-7 step 7.1 (personal access tokens): CLOSED, PASS**, on the owner's direct inspection and confirmation (not independently verified by Claude): no personal access tokens found (2026-12-13, about 16:00 IST); nothing generated, revoked, deleted or modified.
 > - **O-7 remains OPEN:** step 7.2 (connected applications, integrations, OAuth apps) issued; steps 7.3 (MFA) and 7.4 (key-usage statement) to follow.
