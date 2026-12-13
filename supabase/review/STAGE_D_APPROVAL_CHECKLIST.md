@@ -2,6 +2,15 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.4 in progress; S-1 closed; S-2 owner risk acceptance recorded, closure pending). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **Step 7.4-1 (Development API keys): PASS WITH OBSERVATIONS.** Four keys listed: new publishable `default`, new secret `default`, legacy `anon`, legacy `service_role`. Privileged values hidden; the legacy `anon` value was visible in one screenshot shared with ChatGPT.
+> - **Owner's credential statement received (13 December 2026).**
+> - **S-1 (publishable and `anon` keys disclosed to ChatGPT): CLOSED, PASS WITH OBSERVATIONS**, on the owner's formal risk acceptance dated 13 December 2026. Public-type credentials; potential, unverified pre-D2 exposure; O-9 is a planned future control and the O-5 review does not establish that no earlier activity occurred.
+> - **S-2 (database password in plain text on an employer-managed laptop): OWNER RISK ACCEPTANCE RECORDED – CLOSURE PENDING.** The owner's Option A residual-risk acceptance was provided on 13 December 2026 (Claude recommended Option B); the consolidated documentation update and evidence-review condition remains pending; closure as PASS WITH OBSERVATIONS will be confirmed only after that condition is fulfilled and the owner separately confirms it. Safeguards completed (owner-reported; **not independently verified**); password retained; **historical copies may exist in employer-managed systems**; safeguard date/time and transfer method not stated. Review triggers apply; scheduled reassessment at O-9.
+> - **Step 7.4 remains PENDING:** G-2, G-3, G-4. **O-7 remains OPEN. F-7.2-1: OPEN. U-2: OPEN.**
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9. All earlier observations and limitations retained.
+> - **A4/D2: NOT AUTHORISED.** No SQL, key rotation, regeneration, disabling or deletion, password change, Production activity or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.3 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **O-7 step 7.3: CLOSED, PASS WITH OBSERVATIONS.**
 >   - 7.3-A Development MFA settings (13 December 2026, 17:37 IST; date and time zone owner-confirmed): TOTP Enabled, Phone Disabled, maximum 10 factors, AAL1 session limit ON. **Administrator MFA not enforced**, accepted by design (D-13).

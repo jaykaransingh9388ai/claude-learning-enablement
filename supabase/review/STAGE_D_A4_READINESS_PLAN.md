@@ -2,7 +2,7 @@
 
 > **CURRENT STATUS, 2026-12-13 (documentation reconciled). This supersedes the 2026-12-12 notes below for current status; those notes and the Step 1 snapshot are kept as history.**
 > - **CLOSED:** O-1 (resolved), O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, owner's Option C commitment).
-> - **OPEN:** O-7 (in progress: 7.1 CLOSED PASS; 7.2 CLOSED PASS WITH OBSERVATIONS; 7.3 CLOSED PASS WITH OBSERVATIONS; F-7.2-1 OPEN (historical usage unverified); 7.4 not started),
+> - **OPEN:** O-7 (in progress: 7.1 CLOSED PASS; 7.2 CLOSED PASS WITH OBSERVATIONS; 7.3 CLOSED PASS WITH OBSERVATIONS; F-7.2-1 OPEN (historical usage unverified); 7.4 IN PROGRESS: 7.4-1 PASS WITH OBSERVATIONS, S-1 CLOSED PASS WITH OBSERVATIONS on the owner's risk acceptance, S-2 OWNER RISK ACCEPTANCE RECORDED – CLOSURE PENDING (owner's Option A acceptance 13 December 2026; safeguards owner-reported, not independently verified; the consolidated documentation update and evidence-review condition remains pending; closure as PASS WITH OBSERVATIONS will be confirmed only after that condition is fulfilled and the owner separately confirms it), G-2 to G-4 open),
 > - **Commit `67fbf8a` (`IMPLEMENTATION_STATUS.md` wording correction):** accepted by the owner as PASS WITH DOCUMENTED EVIDENCE LIMITATION. The complete diff attachment could not be independently inspected in ChatGPT. O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
 > - **A4/D2: NOT AUTHORISED.** Closing O-7 and O-8 makes A4 ready to be *considered*; A4 then needs the owner's separate explicit approval, and D2 needs a further separate approval after O-9.
 > - **Retained observations and limitations:** checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot; the O-5 observations; the Stage C G1–G3 evidence limitations (carried into the final report, Step 5).
@@ -158,6 +158,91 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 
 ### O-7: N-6, access and key holders
 
+> **Step 7.4 progress (2026-12-13): IN PROGRESS, PENDING.**
+>
+> - **Step 7.4-1, Development API keys inventory: PASS WITH OBSERVATIONS (2026-12-13).** Owner's read-only inspection of Project Settings → API Keys for `Claude-learning-hub-dev` (`efvgqmkjscwwmosathan`, verified by the owner), with owner-provided screenshots. **Privileged key values (secret `default` and legacy `service_role`) were hidden. The legacy `anon` key value, a public-type key, was visible in one screenshot shared with ChatGPT (see S-1).** Claude's assessment is based on the owner's description; the screenshots were not attached to Claude's conversation.
+> - Keys listed (names and types only; no values recorded): new publishable `default`; new secret `default`; legacy `anon` (public); legacy `service_role` (secret). Owner's confirmation regarding inspection actions: no key was created, regenerated, disabled, deleted or rotated during the read-only API key inspection; no configuration was changed. The previously reported key disclosures are recorded separately under S-1 and step 7.4-2. Not yet established: created, last-used and enabled/disabled status (G-2).
+> - Observations: OB-7.4-1 two high-sensitivity keys exist (secret `default`, legacy `service_role`); OB-7.4-2 new and legacy key systems both present; OB-7.4-3 the inventory cannot show where keys were copied or used.
+> - **Step 7.4-2, owner's credential exposure statement (13 December 2026), recorded as given:** publishable `default` value pasted into ChatGPT; legacy `anon` value visible in one screenshot shared with ChatGPT; secret `default` and legacy `service_role` never revealed, copied or shared; Development database password never reset, never shared, stored in a plain-text document on the employer-managed office laptop (see S-2); ChatGPT given Supabase credentials: yes (the two public-type keys only); ChatGPT Supabase connector never used for Supabase operations (owner's recollection); first ChatGPT–Supabase connection about December 2026; no other AI tool (including Claude, Gemini or Multi-AI) connected or given credentials; nobody else has had access; office laptop is the only device used for Supabase.
+> - **Repository check (Claude, read-only, 2026-12-13):** no full key-shaped value, access token or real database password in any commit; connection strings in the code are test placeholders; `backups/` empty; the local `dist/` build contains no key.
+>
+> **S-1 statement. Disclosure of the Development publishable key and legacy `anon` key to ChatGPT. Owner's risk-acceptance statement.**
+> **Project:** Claude-learning-hub-dev (`efvgqmkjscwwmosathan`). **Owner:** project owner. **Formal acceptance date:** 13 December 2026.
+> **Status:** CLOSED, PASS WITH OBSERVATIONS, on the owner's risk acceptance.
+>
+> **1. Nature and scope of the disclosure (owner's statement, 13 December 2026)**
+> - The value of the **new publishable API key (`default`)** was pasted into a ChatGPT conversation during the Stage D review.
+> - The value of the **legacy `anon` key** was visible in **one screenshot shared with ChatGPT** during the step 7.4-1 API keys inspection. In the step 7.4-1 evidence, **privileged key values were hidden**; the legacy `anon` key is a public-type key and was not.
+> - Both values now sit in the owner's ChatGPT conversation history, held by a third-party service. **Their retention and handling there are outside the owner's control and are not verified.**
+> - **Not disclosed (owner's statement):** the new secret key (`default`), the legacy `service_role` key and the Development database password were never revealed, copied or shared, and were never given to any AI tool. No other AI tool was given any Supabase credential.
+> - **Applies to Development only.** No Production credential is covered by this statement.
+> - The disclosure departed from the project rule that keys are not placed in chat, screenshots or AI prompts (blueprint S5).
+>
+> **2. Why these are public-type credentials**
+> - Supabase Publishable and legacy `anon` keys are designed for use in client-side applications and are not equivalent to privileged secret or service-role credentials.
+> - These keys identify the Supabase project and can be used to make API requests. The key alone does not provide privileged administrative access.
+> - Anonymous database access is governed by the applicable database grants, Row Level Security (RLS) policies and other permissions.
+> - Authentication endpoints may also be accessible according to the project's Auth configuration. Where a user authenticates, subsequent requests can operate under that user's authentication context and permissions.
+> - These public-type keys do not inherently bypass RLS or provide service-role privileges. However, the actual extent of anonymous access depends on the project's configured policies and permissions.
+> - The new secret key, legacy `service_role` key and Development database password were not disclosed, according to the owner's statement.
+> - The project URL and reference are already public (E-27). Disclosure of the public-type keys therefore does not, by itself, establish privileged access or misuse.
+>
+> **3. Remaining risks for Development (potential exposure; not confirmed)**
+> - **R-S1-1 (potentially broader access before D2):** Development has not yet received the Phase 2 hardening. Its privilege grants were inventoried on 2026-12-12 (A3, D1b, run by the owner; checked by the owner's independent reviewer with checker v2; B3 FAIL observation retained) and matched the local pre-hardening reference; in the **local** rehearsal, D2 narrows those grants. **Not verified:** Development's RLS policies (Stage C G3: not verified), any change after 2026-12-12, and the effective access of anonymous or authenticated callers through the API. Broader pre-D2 access is therefore a **potential exposure, not confirmed access**. Development holds no real users or personal data (O-3: zero users, owner-confirmed).
+> - **R-S1-2 (potential sign-up and authenticated-user context):** sign-up is ON with Confirm email ON (O-4). Someone holding a public-type key could attempt to create an account and trigger confirmation emails. If an account were created and confirmed, requests could operate under that user's authenticated context; the extent of what that context could reach on Development is **not verified** (see R-S1-1). Any such account would also make D2 **refuse to run** (fail-closed safeguard P9) until investigated.
+> - **R-S1-3 (unwanted traffic):** requests could use quota, trigger Auth email rate limits, or add entries that complicate the O-9 log review.
+> - **R-S1-4 (long life):** the legacy `anon` key does not expire by itself, and the copy held by a third party cannot be withdrawn. Both keys remain usable until rotated or disabled. **No rotation or disabling is authorised by this statement.**
+> - **R-S1-5 (unknown third-party handling):** how the conversation content is retained or processed by the provider is unverified.
+>
+> **4. Configuration context and existing safeguards**
+> - **Configuration context (not proof of effective protection):** Development's current database grants and RLS policies (grants inventoried on 2026-12-12; RLS policies and effective access not verified); Auth configuration: Confirm email ON, manual linking and anonymous sign-ins OFF (O-4, owner's decision).
+> - **Safeguards with recorded evidence:** D2's fail-closed refusal if any account exists (P9) and its other pre-flight checks (rehearsed locally; they apply at D2 time only); the live website and every Netlify context use **Production**, not Development (N-1, N-3, owner-reported); no access tokens and no connected or currently authorised apps (7.1, 7.2); **the owner's Supabase account MFA, enabled on 13 December 2026, subject to the observations recorded in O-7 step 7.3** (no account MFA before that date; both authenticators on the same phone; MFA enforcement on GitHub sign-in unconfirmed, U-2).
+>
+> **5. Planned monitoring (future control; not evidence about past activity)**
+> - **Planned, at the O-9 pre-D2 checks:** the Development user count (N-4a) and the API Gateway and Auth logs (N-4d) with the proven pathname filters (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). Any unexplained user or traffic stops D2 for review.
+> - **These checks will cover only their own time window and are not evidence that no historical misuse occurred.** Likewise, **the O-5 log review (13 December 2026) covered a single 24-hour window and does not establish that no earlier activity occurred**; its accepted limitations are retained.
+> - After D2, the Phase 2 hardening is intended to narrow anonymous and authenticated access; D3/D4 are planned to test and verify it on Development.
+> - **Optional (owner's choice, not required):** delete the relevant ChatGPT messages or conversation. This reduces ongoing exposure but cannot guarantee removal from the provider's systems.
+> - **Going forward:** no key values, public-type keys included, are pasted into or shown to any AI tool (including Claude and ChatGPT); all key values in screenshots shared for review are hidden.
+>
+> **6. Reassessment triggers**
+> - Any unexpected user, or unexplained `rest/v1`, sign-up, token, recovery or user-lookup traffic, on Development.
+> - Any evidence that the ChatGPT conversation content was exposed or shared beyond the owner.
+> - Any evidence that the revoked ChatGPT authorisation (F-7.2-1) was used.
+> - Any finding that a privileged credential (secret key, `service_role` key or database password) was also disclosed.
+> - Any verification showing that Development's effective anonymous or authenticated access is broader than expected.
+> - Before Development holds real or personal data, or before its keys are used in any deployed application.
+> - The start of the production stages.
+> - **Scheduled review:** at the O-9 pre-D2 checks.
+>
+> **7. Owner's acceptance**
+> I accept the residual risk of the publishable and legacy `anon` keys having been disclosed to ChatGPT, for the Development environment, including the potential (unverified) exposure described above, relying on the safeguards and planned monitoring above.
+>
+> **8. Limitations and authorisations**
+> - This statement does not establish that either key was misused, nor that no misuse occurred.
+> - It **authorises no key rotation, regeneration, disabling or deletion, and no Supabase, Netlify or GitHub configuration change.** Any such action needs a separate risk assessment and explicit approval.
+> - **F-7.2-1 remains OPEN.**
+> - *Claude's assessment: preliminary view "accept with the existing monitoring", consistent with this decision.*
+>
+> **S-2 record. Development database password stored in plain text on an employer-managed laptop.**
+> **Status:** **OWNER RISK ACCEPTANCE RECORDED – CLOSURE PENDING.** S-2 is **not closed**.
+> - The owner's Option A residual-risk acceptance was provided on **13 December 2026**.
+> - The safeguards are **owner-reported and not independently verified**.
+> - The outstanding **consolidated documentation update and evidence-review condition remains pending**; this record does not fulfil it.
+> - **Closure as PASS WITH OBSERVATIONS will be confirmed only after that condition is fulfilled and the owner separately confirms it.**
+> **Basis for the recorded acceptance (and for any later closure):** (a) the owner's Option A residual-risk acceptance (13 December 2026); and (b) the owner's report that the safeguards listed below were completed. **The safeguards have not been independently verified:** Claude has not verified them, no other review of them is recorded, and no evidence of their completion is held.
+> - **Finding (owner's statement, 13 December 2026):** the Development database password for `Claude-learning-hub-dev` (`efvgqmkjscwwmosathan`) was stored in a plain-text document in the local Documents folder of the owner's **employer-issued, employer-managed** office laptop. This deviates from setup step A2 (password manager) and risk-register entry R-03 ("no local secrets" on managed devices). As far as the owner could establish, the document was not synchronised or backed up and was never emailed, printed or copied; the password was never shared, never reset and never given to any AI tool.
+> - **Assessment:** risk rated Medium (low likelihood; meaningful impact; copies outside the owner's control cannot be verified or removed). **Claude recommended Option B (change the password); the owner chose Option A (retain it).**
+> - **Residual risk accepted by the owner:** the employer-managed environment may have monitoring, backup, recovery, folder-redirection or administrative-access mechanisms that the owner cannot verify. **Historical copies of the password may therefore exist in employer-managed systems, outside the owner's control.** Deleting the document reduces ongoing exposure but cannot guarantee removal of every historical copy. The owner accepts this residual uncertainty for the Development environment.
+> - **Safeguards completed (owner-reported; not independently verified):** the existing password is stored in a password manager on the owner's personal phone; the stored entry was verified by visual comparison before the original was removed; the original document was deleted; the Recycle Bin was emptied; no other plain-text copies are retained. Not stated: the date and time of the safeguards, and whether the password was typed by hand rather than copied through the laptop's clipboard.
+> - **Observations retained:** **OB-S2-1** historical copies of the password may exist in employer-managed systems, outside the owner's control; **OB-S2-2** the date and time at which the safeguards were completed were not stated; **OB-S2-3** the method used to transfer the password into the phone's password manager (typed by hand, or copied through the laptop's clipboard) was not stated; **OB-S2-4** Claude recommended Option B (change the password) and the owner chose Option A (retain it).
+> - **Not changed:** the existing password was retained. No password reset or change, key rotation, or configuration change was performed.
+> - **Ongoing commitments:** no Supabase secrets stored on the office laptop; the password is not shared with any AI tool (including Claude and ChatGPT), by email, or with unauthorised individuals.
+> - **Review triggers (any one requires reassessment of the Option A acceptance):** any evidence of exposure or unauthorised access; return, replacement or reimaging of the laptop, or leaving the employer; unexpected Development changes found by D2's pre-flight checks or the O-9 checks; any evidence that the revoked ChatGPT authorisation (F-7.2-1) was used; the start of the production stages. **Scheduled reassessment:** at the O-9 pre-D2 checks, where the owner re-confirms or revises the Option A acceptance and its observations OB-S2-1 to OB-S2-4.
+> - **Limitations:** this record does not establish that the password was exposed or misused, and authorises no password change, credential rotation or configuration change. F-7.2-1 remains OPEN.
+>
+> **Step 7.4 remains PENDING:** G-2 (key created/last-used/enabled status, look-only), G-3 (where the public-type keys exist now, owner's confirmation), G-4 (optional F-7.2-1 history checks: Audit Logs, ChatGPT history; separate approval). U-2 OPEN. **F-7.2-1 OPEN.**
+>
 > **Step 7.3 outcome (2026-12-13): CLOSED, PASS WITH OBSERVATIONS.**
 >
 > - **7.3-A, Development project MFA settings: PASS WITH OBSERVATIONS.** Owner-provided screenshots of Authentication → Multi-Factor Authentication for `Claude-learning-hub-dev` (`…/dashboard/project/efvgqmkjscwwmosathan/auth/mfa`), dated 13 December 2026, 17:37 IST (+05:30); the image shows the time only, and the date and time zone are the owner's confirmation. Inspected by Claude; shared with ChatGPT. The orange "PRODUCTION" badge beside `main` is the default-branch label (O-1), not the Production project.
@@ -264,7 +349,7 @@ See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request 
 | | |
 |---|---|
 | **When** | Immediately before D2. **Not now.** It only makes sense once A4 approval is being sought for a specific session |
-| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted. **Added 2026-12-13 (step 7.2):** the review covers the organisation Integrations page (`/org/…/integrations`) as well as OAuth Apps and Account → Access Tokens; the D2 session is not to be scheduled inside a notified Supabase maintenance window (for example 15 Dec, 19:45 to 20:45, as displayed). **Added 2026-12-13 (step 7.3):** re-confirm that the owner's Supabase account MFA is still enrolled and that GitHub two-step verification is on |
+| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted. **Added 2026-12-13 (step 7.2):** the review covers the organisation Integrations page (`/org/…/integrations`) as well as OAuth Apps and Account → Access Tokens; the D2 session is not to be scheduled inside a notified Supabase maintenance window (for example 15 Dec, 19:45 to 20:45, as displayed). **Added 2026-12-13 (step 7.3):** re-confirm that the owner's Supabase account MFA is still enrolled and that GitHub two-step verification is on. **Added 2026-12-13 (step 7.4):** scheduled review of the S-1 and S-2 owner risk acceptances and their reassessment triggers |
 | **PASS** | The same results as on 2026-12-12 |
 | **FAIL** | Any change pointing at Development, or any user or app traffic; or any unexpected connected application or token (stop D2 for review) |
 
@@ -317,6 +402,7 @@ Added 2026-12-13. The report will be a new, separately identified document; it d
 - step 7.2 outcome, evidence attribution (owner-provided screenshots; ChatGPT's visual review as reported by the owner; Claude's assessment and what Claude did and did not inspect) and limitations L-1 to L-5;
 - observations OB-1 to OB-4, recorded as observations only;
 - step 7.3 outcome: observations OB-7.3-1 to OB-7.3-4, G-7.3-1 and G-7.3-2, unverified items U-1 to U-5, and the historical absence of account MFA before 13 December 2026;
+- step 7.4: the key inventory, the owner's credential statement, the S-1 and S-2 owner risk acceptances (S-1 CLOSED PASS WITH OBSERVATIONS; S-2 OWNER RISK ACCEPTANCE RECORDED – CLOSURE PENDING, with its status at the time of the report; S-2 safeguards owner-reported, not independently verified; including possible historical copies of the database password in employer-managed systems, and the potential, unverified pre-D2 exposure), and the remaining items G-2 to G-4;
 - the commit `67fbf8a` evidence limitation (complete diff not independently inspected in ChatGPT);
 - F-7.2-1 (OPEN security finding; the ChatGPT OAuth authorisation): confirmed scope and revocation, unknown authorisation date, unverified historical use, the step 7.4 confirmation, and the N-6 limitation;
 - the `service_role` design decision (O-8);
