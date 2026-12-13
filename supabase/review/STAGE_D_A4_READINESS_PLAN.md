@@ -2,7 +2,8 @@
 
 > **CURRENT STATUS, 2026-12-13 (documentation reconciled). This supersedes the 2026-12-12 notes below for current status; those notes and the Step 1 snapshot are kept as history.**
 > - **CLOSED:** O-1 (resolved), O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, owner's Option C commitment).
-> - **OPEN:** O-7 (in progress: 7.1 CLOSED PASS; 7.2 CLOSED PASS WITH OBSERVATIONS; F-7.2-1 OPEN (historical usage unverified); 7.3 and 7.4 not started), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
+> - **OPEN:** O-7 (in progress: 7.1 CLOSED PASS; 7.2 CLOSED PASS WITH OBSERVATIONS; 7.3 CLOSED PASS WITH OBSERVATIONS; F-7.2-1 OPEN (historical usage unverified); 7.4 not started),
+> - **Commit `67fbf8a` (`IMPLEMENTATION_STATUS.md` wording correction):** accepted by the owner as PASS WITH DOCUMENTED EVIDENCE LIMITATION. The complete diff attachment could not be independently inspected in ChatGPT. O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
 > - **A4/D2: NOT AUTHORISED.** Closing O-7 and O-8 makes A4 ready to be *considered*; A4 then needs the owner's separate explicit approval, and D2 needs a further separate approval after O-9.
 > - **Retained observations and limitations:** checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot; the O-5 observations; the Stage C G1–G3 evidence limitations (carried into the final report, Step 5).
 
@@ -157,6 +158,34 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 
 ### O-7: N-6, access and key holders
 
+> **Step 7.3 outcome (2026-12-13): CLOSED, PASS WITH OBSERVATIONS.**
+>
+> - **7.3-A, Development project MFA settings: PASS WITH OBSERVATIONS.** Owner-provided screenshots of Authentication → Multi-Factor Authentication for `Claude-learning-hub-dev` (`…/dashboard/project/efvgqmkjscwwmosathan/auth/mfa`), dated 13 December 2026, 17:37 IST (+05:30); the image shows the time only, and the date and time zone are the owner's confirmation. Inspected by Claude; shared with ChatGPT. The orange "PRODUCTION" badge beside `main` is the default-branch label (O-1), not the Production project.
+> - As displayed: TOTP (App Authenticator) **Enabled**; maximum per-user MFA factors **10**; Phone **Disabled**; Phone OTP length 6; "SMS MFA is only available on the Pro Plan and above"; "Limit duration of AAL1 sessions" **ON** ("A user's session will be terminated unless they verify one of their factors within 15 minutes of initial sign-in"). All "Save changes" buttons inactive; no setting changed.
+> - MFA factors are **available**; MFA is **not mandatory**. **Administrator MFA is not enforced** (no `aal2` check in the application or the Phase 2 rules; enrolment not required; no administrator exists on Development). Accepted by design for Stage D under decision D-13 (admin MFA before the public launch, Phase 3f).
+>
+> - **7.3-B, owner's Supabase account MFA: PASS WITH OBSERVATIONS.** Owner-provided Account Security screenshot at `supabase.com/dashboard/account/security` (account level; no project opened), inspected by Claude. As displayed: Multi-factor authentication lists **"Claude Learning - Authenticator" (added 13 Dec 2026, 18:13:37 +0530)** and **"Claude Learning - Backup Authenticator" (added 13 Dec 2026, 18:17:35 +0530)**; Sign-in methods list GitHub (account `jaykaransingh9388ai`; email redacted by the owner), Email address (redacted by the owner), Password "Configured", and ChatGPT "Link your ChatGPT account to sign in with ChatGPT" with a **Connect** button: **ChatGPT sign-in is currently not connected, as evidenced on 13 December 2026.** This current-state observation does not establish the absence of historical ChatGPT authorisation; **F-7.2-1 remains OPEN**. The page address carried the referral tag `utm_source=chatgpt.com`, which records how the page was opened, not an account connection. The factor type is not displayed; "authenticator app" is the owner's statement.
+> - Owner's confirmation: account MFA was **not enabled before 13 December 2026**; both entries were added by the owner on 13 December 2026 (an account security change made by the owner, not part of a look-only inspection); password sign-in configured; GitHub sign-in already connected before this activity.
+> - **Both authenticator entries are on the same phone. This is not an independently available device-level backup.**
+> - **Factor registration versus enforcement:** registration of two authenticator factors on the account is evidenced. Enforcement of MFA across **all** authentication routes is **not** evidenced: whether sign-in through **GitHub OAuth** requires the Supabase authenticator is **unconfirmed and remains OPEN** (U-2). Password sign-in with the authenticator was not separately tested either.
+>
+> **Observations:**
+> - **OB-7.3-1 (historical, retained):** the owner's Supabase account had **no MFA before 13 December 2026**; MFA was added on 13 December 2026 (18:13 and 18:17 IST). The period without account MFA overlaps the period during which the ChatGPT authorisation existed (F-7.2-1, historical activity unverified).
+> - **OB-7.3-2:** primary and backup authenticators are on the same phone; loss or reset of that phone affects both (lockout risk).
+> - **OB-7.3-3:** GitHub sign-in is connected to the Supabase account, so the GitHub account is an access route to Supabase; MFA enforcement on that route is unconfirmed (U-2, OPEN).
+> - **OB-7.3-4:** ChatGPT sign-in is currently not connected, as evidenced on 13 December 2026 ("Connect" offered). This does not establish the absence of historical ChatGPT authorisation; F-7.2-1 remains OPEN.
+> - **G-7.3-1:** administrator MFA not enforced; accepted by design for Stage D (D-13).
+> - **G-7.3-2:** the effect of "Limit duration of AAL1 sessions" on users with no factor is not confirmed by the screen wording.
+>
+> **Unverified:**
+> - **U-1:** the date and time zone of the 7.3-A screenshots rest on the owner's confirmation.
+> - **U-2 (OPEN):** whether sign-in through GitHub OAuth also requires the Supabase authenticator has not been tested; MFA enforcement across all authentication routes is therefore unconfirmed.
+> - **U-3:** GitHub two-step verification was last recorded on 2026-12-12 (E-25, owner's report) and has not been re-checked.
+> - **U-4:** the AAL1 limit's behaviour for users without a factor (G-7.3-2).
+> - **U-5:** account security before 13 December 2026 cannot be improved retrospectively (OB-7.3-1; F-7.2-1).
+>
+> **Possible follow-ups (proposals only; none authorised):** (a) an authenticator or security key on a second device, and offline storage of any recovery codes Supabase offers; (b) a look-only check that GitHub two-step verification is on; (c) admin MFA enrolment at Stage E3 and an `aal2` requirement before launch (D-13), each by separately reviewed proposal; (d) a documentation-only check of the AAL1 limit before Stage E.
+>
 > **Step 7.2 outcome (2026-12-13): CLOSED, PASS WITH OBSERVATIONS.**
 >
 > **7.2a, organisation Integrations: PASS, limited to the visible inventory.**
@@ -235,7 +264,7 @@ See the Step 4 analysis below. **Owner's decision:** (a) accept, or (b) request 
 | | |
 |---|---|
 | **When** | Immediately before D2. **Not now.** It only makes sense once A4 approval is being sought for a specific session |
-| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted. **Added 2026-12-13 (step 7.2):** the review covers the organisation Integrations page (`/org/…/integrations`) as well as OAuth Apps and Account → Access Tokens; the D2 session is not to be scheduled inside a notified Supabase maintenance window (for example 15 Dec, 19:45 to 20:45, as displayed) |
+| **What** | N-1 (Netlify variables), N-2 (deploys), N-3 (live bundle), N-4a (users), N-4d (logs), as in the isolation record. Also (added 2026-12-13): the owner re-confirms the O-6 Option C commitment; the O-5 observations are carried forward and N-4d is repeated with the proven pathname filter (`rest/v1`, `auth/v1/signup`, `auth/v1/token`, `auth/v1/recover`, `auth/v1/user`, Status not equal to 200). **Added 2026-12-13 (F-7.2-1): connected-application review** — organisation Integrations, Authorized Apps and Account → Access Tokens show no third-party application or token other than any explicitly reviewed and accepted. **Added 2026-12-13 (step 7.2):** the review covers the organisation Integrations page (`/org/…/integrations`) as well as OAuth Apps and Account → Access Tokens; the D2 session is not to be scheduled inside a notified Supabase maintenance window (for example 15 Dec, 19:45 to 20:45, as displayed). **Added 2026-12-13 (step 7.3):** re-confirm that the owner's Supabase account MFA is still enrolled and that GitHub two-step verification is on |
 | **PASS** | The same results as on 2026-12-12 |
 | **FAIL** | Any change pointing at Development, or any user or app traffic; or any unexpected connected application or token (stop D2 for review) |
 
@@ -287,6 +316,8 @@ Added 2026-12-13. The report will be a new, separately identified document; it d
 - the O-5 observations accepted by the owner, and the O-6 commitment;
 - step 7.2 outcome, evidence attribution (owner-provided screenshots; ChatGPT's visual review as reported by the owner; Claude's assessment and what Claude did and did not inspect) and limitations L-1 to L-5;
 - observations OB-1 to OB-4, recorded as observations only;
+- step 7.3 outcome: observations OB-7.3-1 to OB-7.3-4, G-7.3-1 and G-7.3-2, unverified items U-1 to U-5, and the historical absence of account MFA before 13 December 2026;
+- the commit `67fbf8a` evidence limitation (complete diff not independently inspected in ChatGPT);
 - F-7.2-1 (OPEN security finding; the ChatGPT OAuth authorisation): confirmed scope and revocation, unknown authorisation date, unverified historical use, the step 7.4 confirmation, and the N-6 limitation;
 - the `service_role` design decision (O-8);
 - the security and operational risk assessment and the outstanding technical risks;

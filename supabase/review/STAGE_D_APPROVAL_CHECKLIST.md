@@ -2,6 +2,18 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.3 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **O-7 step 7.3: CLOSED, PASS WITH OBSERVATIONS.**
+>   - 7.3-A Development MFA settings (13 December 2026, 17:37 IST; date and time zone owner-confirmed): TOTP Enabled, Phone Disabled, maximum 10 factors, AAL1 session limit ON. **Administrator MFA not enforced**, accepted by design (D-13).
+>   - 7.3-B owner's Supabase account: two authenticator entries added by the owner on 13 December 2026 (18:13:37 and 18:17:35 +0530, as displayed); **account MFA was not enabled before 13 December 2026** (historical observation, retained); **both entries are on the same phone, not an independently available device-level backup**; password configured; GitHub sign-in connected (pre-existing); ChatGPT sign-in currently not connected, as evidenced on 13 December 2026 (this does not establish the absence of historical ChatGPT authorisation).
+>   - **Factor registration is evidenced; MFA enforcement across all authentication routes is not.** GitHub OAuth MFA verification is unconfirmed and remains OPEN (U-2).
+> - Unverified: U-1 to U-5; **U-2 (GitHub OAuth MFA verification) remains OPEN**.
+> - **Commit `67fbf8a` (`IMPLEMENTATION_STATUS.md` wording correction):** accepted by the owner as PASS WITH DOCUMENTED EVIDENCE LIMITATION. The complete diff attachment could not be independently inspected in ChatGPT.
+> - **O-7 remains OPEN:** step 7.4 (key usage and access holders, including ChatGPT) not started. **F-7.2-1: OPEN.**
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9.
+> - **Retained:** B3 FAIL and the `implicit` observation; the D1a screenshot limitation; the Stage C G1–G3 limitations; the O-5 observations; the O-6 commitment; F-7.2-1; the step 7.2 observations.
+> - **A4/D2: NOT AUTHORISED.** No SQL, key rotation, password change, Production activity or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.2 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **O-7 step 7.2: CLOSED, PASS WITH OBSERVATIONS.**
 >   - 7.2a organisation Integrations: PASS (GitHub not connected; Vercel not installed; visible inventory only).
