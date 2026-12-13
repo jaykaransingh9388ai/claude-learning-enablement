@@ -2,6 +2,13 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.1 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **O-7 step 7.1 (personal access tokens): CLOSED, PASS**, on the owner's direct inspection and confirmation (not independently verified by Claude): no personal access tokens found (2026-12-13, about 16:00 IST); nothing generated, revoked, deleted or modified.
+> - **O-7 remains OPEN:** step 7.2 (connected applications, integrations, OAuth apps) issued; steps 7.3 (MFA) and 7.4 (key-usage statement) to follow.
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9.
+> - **Retained:** B3 FAIL and the `implicit` observation; the D1a screenshot limitation; the O-5 observations; the O-6 commitment; the Stage C G1–G3 limitations (for the A4 report).
+> - **A4/D2: NOT AUTHORISED.** No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: documentation reconciled after O-6). This supersedes the notes below for current status; those notes are kept as history.**
 > - **Only this topmost note is current.** Each older note below was the current status on its date and keeps its original heading; read them as history.
 > - **CLOSED:** O-1, O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, Option C commitment).

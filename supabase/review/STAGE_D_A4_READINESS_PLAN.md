@@ -2,7 +2,7 @@
 
 > **CURRENT STATUS, 2026-12-13 (documentation reconciled). This supersedes the 2026-12-12 notes below for current status; those notes and the Step 1 snapshot are kept as history.**
 > - **CLOSED:** O-1 (resolved), O-2, O-3 (PASS), O-4 (PASS), O-5 (PASS WITH OBSERVATIONS), O-6 (PASS, owner's Option C commitment).
-> - **OPEN:** O-7 (in progress: step 7.1 issued 2026-12-13), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
+> - **OPEN:** O-7 (in progress: step 7.1 CLOSED PASS, no personal access tokens; step 7.2 issued 2026-12-13), O-8 (owner's decision pending), O-9 (pre-D2 repeats; performed only immediately before a proposed D2 session).
 > - **A4/D2: NOT AUTHORISED.** Closing O-7 and O-8 makes A4 ready to be *considered*; A4 then needs the owner's separate explicit approval, and D2 needs a further separate approval after O-9.
 > - **Retained observations and limitations:** checker B3 FAIL and the `implicit` annotation; the unavailable original D1a execution screenshot; the O-5 observations; the Stage C G1–G3 evidence limitations (carried into the final report, Step 5).
 
@@ -157,6 +157,8 @@ The owner reported these on 2026-12-13, from the Development project's Logs page
 
 ### O-7: N-6, access and key holders
 
+> **Step 7.1 outcome (2026-12-13): CLOSED, PASS**, on the owner's direct inspection and confirmation (not independently verified by Claude). Supabase Account → Access Tokens, reviewed 2026-12-13 at about 16:00 IST: **no personal access tokens found.** No token was generated, revoked, deleted or modified. **O-7 as a whole remains OPEN**; step 7.2 (connected applications, organisation integrations, OAuth apps) issued 2026-12-13.
+>
 > **Status (2026-12-13): IN PROGRESS.** Guided one sub-step at a time: 7.1 access tokens (issued 2026-12-13); 7.2 integrations / OAuth apps; 7.3 account MFA; 7.4 the owner's key-usage statement. Look-only: no token, integration or security setting is generated, revoked, deleted or changed; no token value or secret is requested or recorded. An unfamiliar token or integration is recorded for investigation, not assumed malicious and not removed.
 
 | | |
