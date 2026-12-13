@@ -2,6 +2,25 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-5 evidence updated). This supersedes the notes below for current status; those notes are kept as history.**
+> - **O-5 (N-4d): still OPEN.** The owner reported these observations, which Claude has not verified independently:
+>   - Auth log: 11 entries, all HTTP 200 `GET /admin/custom-providers`;
+>   - API Gateway, Status not equal to 200: no results;
+>   - pathname `auth/v1/health`: 16 entries, all 200, which proves the pathname filter works;
+>   - pathname `auth/v1/signup` and pathname `auth/v1/token`: no results.
+>
+>   No FAIL condition has been seen. **Outstanding:**
+>   - step 5.3: pathname `rest/v1` must return no results;
+>   - the owner's explicit acceptance of the limitations.
+>
+>   Expected outcome: PASS WITH OBSERVATIONS. The 2026-12-12 log review remains a historical observation, not a validation.
+> - **Unchanged:**
+>   - A3 CLOSED;
+>   - O-3 and O-4 CLOSED, PASS;
+>   - O-6, O-7, O-8 and O-9 open;
+>   - B3 FAIL and the D1a screenshot limitation retained.
+> - **A4/D2: NOT AUTHORISED.** No SQL run, no hosted change.
+>
 > **CURRENT STATUS, 2026-12-12 (A4 readiness: O-3 and O-4 closed). This supersedes the notes below for current status; those notes are kept as history.**
 > - **A3: CLOSED** (PASS WITH DOCUMENTED OBSERVATION; results report revision 2.6). B3 FAIL and the D1a screenshot limitation are retained.
 > - **O-3 (N-4a): CLOSED, PASS**, on the owner's confirmation and acceptance (not independently verified by Claude):

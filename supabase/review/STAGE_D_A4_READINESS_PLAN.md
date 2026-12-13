@@ -57,8 +57,49 @@
 
 ### O-5: N-4d, API Gateway and Auth logs
 
+> **Status update (2026-12-13): STILL OPEN. Not closed; it needs one more look-only check (step 5.3) and the owner's explicit acceptance.** See "O-5 evidence, 2026-12-13" below.
+>
 > **Status (2026-12-12): IN PROGRESS.** Guided one step at a time.
 > - The earlier observations (121 API Gateway entries loaded, about 24 inspected; 7 Auth entries loaded, 5 inspected) are **historical observations, not a completed validation**.
+
+#### O-5 evidence, 2026-12-13 (owner's reported observations; not independently verified by Claude)
+
+The owner reported these on 2026-12-13, from the Development project's Logs pages, each for a selected 24-hour window. The exact window start and end times, the display time zone and the API Gateway total for the window were not reported. Claude did not see screenshots for this record and did not access Supabase.
+
+| # | Where | Filter | Reported result |
+|---|---|---|---|
+| R-1 | Auth logs | none (24-hour window) | **11 entries, all HTTP 200, all `GET /admin/custom-providers`** |
+| R-2 | API Gateway | Status **not equal to 200** | **No results** |
+| R-3 | API Gateway | Pathname `auth/v1/health` | **16 entries, all HTTP 200** |
+| R-4 | API Gateway | Pathname `auth/v1/signup` | **No results** |
+| R-5 | API Gateway | Pathname `auth/v1/token` | **No results** |
+
+**What the evidence shows (observed, as reported)**
+- **No non-200 response in the window (R-2).** A filter applies to the whole window, so this removes the need to scroll through every entry. It replaces the earlier "about 97 entries not seen" gap **for errors and failures**.
+- **The pathname filter matches request paths (R-3).** It returned 16 health entries. This resolves the earlier gap "search not confirmed to match paths" **for the pathname filter**. The 2026-12-12 searches (`rest/v1`, `signup`, `token`) used the search box and remain unproven history.
+- **No sign-up request (R-4) and no token request (R-5) reached the API Gateway in the window.** The app's own code calls these two paths for sign-up (`auth.signUp`) and sign-in (`auth.signInWithPassword`).
+- **The Auth service logged only dashboard-type calls (R-1):** 11 successful `GET /admin/custom-providers`. No sign-up, sign-in, token, recovery or user event appears in it.
+
+**Assumptions (not evidenced)**
+- That the 11 `/admin/custom-providers` calls came from the owner's own dashboard browsing (for example the Authentication pages). The caller is not shown in the logs.
+- That the "not equal to 200" filter is applied by the log query to the whole window, not only to entries already loaded on screen. This is how the Logs Explorer normally works, but it was not separately demonstrated.
+- That the filter was applied to the same 24-hour window as R-3 to R-5.
+
+**Limitations**
+- **Historical, retained:** the 2026-12-12 review saw only about 24 of 121 API Gateway entries and 5 of 7 Auth entries, and its searches were not proven. That review remains a **historical observation, not a validation**; R-1 to R-5 cover a later window.
+- **The Auth log is not a complete request log.** It shows 11 entries, but the gateway shows 16 health calls to the Auth service in the window, so the Auth log does not record every call (health checks at least). R-1 corroborates, but does not replace, the gateway checks.
+- **The caller is not shown, and the display time zone was not reported.**
+- **Each check covers only its own 24-hour window.** It says nothing about activity at D2 time; O-9 repeats it immediately before D2.
+
+**Not yet covered: the remaining check (step 5.3)**
+- **`/rest/v1/` with the proven pathname filter.** This is a PASS criterion ("no `/rest/v1/` request"). Its only evidence so far is the unproven 2026-12-12 search box result. The app reads and writes data through `/rest/v1/`, so it is the most likely sign of the live site or a local build reaching Development.
+- **Recommended in the same step**, because the app's code also calls them: pathname `auth/v1/recover` (password reset, `auth.resetPasswordForEmail`) and `auth/v1/user` (the signed-in user lookup).
+
+**Current assessment: OPEN.**
+- On the evidence so far, nothing points to a FAIL condition.
+- If step 5.3 shows no results and the owner explicitly accepts the limitations above, the expected outcome is **PASS WITH OBSERVATIONS**. The observations would be: caller not shown, time zone not reported, the historical incomplete review, the Auth log's incomplete coverage, and the check being point-in-time.
+- **Not PASS outright:** the item relies on the owner's reported observations, with no caller attribution.
+- **O-5 is not closed until the owner gives explicit acceptance.**
 
 | | |
 |---|---|
