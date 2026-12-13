@@ -2,6 +2,14 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.4, G-2 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **G-2 (Development API key metadata, look-only): CLOSED, PASS WITH OBSERVATIONS**, on the owner's acceptance. Owner-observed or owner-confirmed; not independently verified by Claude. Four keys listed; creation dates, last-used dates and usage not shown by dashboard evidence; enabled status not conclusively established; Supabase notice that legacy API keys will be retired in early 2027; no key-management action or setting change during G-2.
+> - **Clarification:** the exact timing of the publishable-key paste into ChatGPT is not recalled or established and is not attributed to step 7.4-1. The legacy `anon` screenshot disclosure during step 7.4-1 remains recorded separately.
+> - **S-1: CLOSED, PASS WITH OBSERVATIONS** (unchanged). **S-2: OWNER RISK ACCEPTANCE RECORDED – CLOSURE PENDING** (unchanged).
+> - **Step 7.4 remains PENDING:** G-3, G-4 (OPEN, not started). **O-7 remains OPEN. F-7.2-1: OPEN** (G-2 does not establish historical key usage or exposure). **U-2: OPEN.**
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9. All earlier observations and limitations retained.
+> - **A4/D2: NOT AUTHORISED.** No SQL, key rotation, regeneration, disabling or deletion, password change, Production activity or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-7 step 7.4 in progress; S-1 closed; S-2 owner risk acceptance recorded, closure pending). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **Step 7.4-1 (Development API keys): PASS WITH OBSERVATIONS.** Four keys listed: new publishable `default`, new secret `default`, legacy `anon`, legacy `service_role`. Privileged values hidden; the legacy `anon` value was visible in one screenshot shared with ChatGPT.
 > - **Owner's credential statement received (13 December 2026).**
