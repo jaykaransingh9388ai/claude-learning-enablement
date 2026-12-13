@@ -57,7 +57,14 @@
 
 ### O-5: N-4d, API Gateway and Auth logs
 
-> **Status update (2026-12-13): STILL OPEN. Not closed; it needs one more look-only check (step 5.3) and the owner's explicit acceptance.** See "O-5 evidence, 2026-12-13" below.
+> **Outcome (2026-12-13): CLOSED, PASS WITH OBSERVATIONS, on the owner's explicit acceptance; not independently verified by Claude.**
+> - Step 5.3, reported by the owner: API Gateway pathname `rest/v1`, `auth/v1/recover` and `auth/v1/user`: **no results**. The window total, exact times and time zone were not reported.
+> - Together with R-1 to R-5 below: no FAIL condition was observed.
+> - **Observations accepted by the owner:** caller not shown; time zone not reported; incomplete historical (2026-12-12) review; Auth log does not record every call; point-in-time check.
+> - Owner's statement (verbatim, excerpt): "I have reviewed and accept the O-5 evidence and its documented limitations. [...] I accept the documented limitations regarding caller identification, time-zone information, incomplete historical logs, Auth log coverage and the point-in-time nature of the checks. I approve closing O-5 as PASS WITH OBSERVATIONS, strictly for the Stage D readiness review. This acceptance does not authorise D2, SQL execution, Supabase configuration changes, Production activity, deployment or rollback."
+> - O-9 still repeats N-4d immediately before D2.
+>
+> **Status update (2026-12-13, superseded by the outcome above): STILL OPEN. Not closed; it needs one more look-only check (step 5.3) and the owner's explicit acceptance.** See "O-5 evidence, 2026-12-13" below.
 >
 > **Status (2026-12-12): IN PROGRESS.** Guided one step at a time.
 > - The earlier observations (121 API Gateway entries loaded, about 24 inspected; 7 Auth entries loaded, 5 inspected) are **historical observations, not a completed validation**.

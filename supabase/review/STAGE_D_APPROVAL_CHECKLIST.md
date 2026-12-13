@@ -2,6 +2,16 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 2026-12-13 (A4 readiness: O-5 closed). This supersedes the notes below for current status; those notes are kept as history.**
+> - **O-5 (N-4d): CLOSED, PASS WITH OBSERVATIONS**, on the owner's explicit acceptance (not independently verified by Claude):
+>   - step 5.3: pathname `rest/v1`, `auth/v1/recover` and `auth/v1/user`: no results;
+>   - earlier the same day: Status not equal to 200, `auth/v1/signup` and `auth/v1/token`: no results; `auth/v1/health`: 200 responses (filter proven).
+>
+>   Accepted observations: caller not shown, time zone not reported, incomplete historical review, Auth log coverage, point-in-time check. O-9 repeats N-4d before D2.
+> - **Closed:** O-1, O-2, O-3, O-4, O-5. **Open:** O-6, O-7, O-8, O-9.
+> - **Retained:** B3 FAIL and the D1a screenshot limitation.
+> - **A4/D2: NOT AUTHORISED.** The owner's acceptance does not authorise D2, SQL execution, Supabase configuration changes, Production activity, deployment or rollback.
+>
 > **CURRENT STATUS, 2026-12-13 (A4 readiness: O-5 evidence updated). This supersedes the notes below for current status; those notes are kept as history.**
 > - **O-5 (N-4d): still OPEN.** The owner reported these observations, which Claude has not verified independently:
 >   - Auth log: 11 entries, all HTTP 200 `GET /admin/custom-providers`;
