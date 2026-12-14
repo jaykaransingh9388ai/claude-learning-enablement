@@ -2,6 +2,15 @@
 
 > **Version 3, 2026-12-12 (v1: commit `76f5623`).** v2.1 added line 4a and made line 5 point to
 > `STAGE_D_LOCAL_REHEARSAL.md`. v3: line 4a decided (YES, implemented). v4: line 1 now reviews the v4 package (Q11 column privileges and grant options, `STAGE_D_V4_CHANGELOG.md`).
+> **CURRENT STATUS, 14 December 2026 (A4 readiness: step 7.4 closed). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
+> - **Step 7.4 (owner's key-usage and credential statement): CLOSED – PASS WITH OBSERVATIONS** (owner's decision, 14 December 2026, Option A). Its documented scope is completed to the extent obtainable within the approved boundaries. All observations, limitations, exclusions, risk-acceptance records and reassessment triggers are retained.
+> - **Step 7.4 closure does not constitute risk acceptance, does not close F-7.2-1, does not establish that historical OAuth activity did not occur, and does not authorise A4 or D2.**
+> - **F-7.2-1: OPEN, NOT RISK-ACCEPTED; historical usage UNVERIFIED** (Development and Production). Carrying F-7.2-1 into the A4 readiness report as an OPEN security finding is a reporting requirement (Step 5) and is distinct from formal risk acceptance, which has not been given. Whether A4 may be approved while F-7.2-1 is OPEN and not risk-accepted is not settled by the existing documents and remains the owner's separate decision.
+> - **U-2: OPEN, UNVERIFIED**, carried forward.
+> - **O-7 remains OPEN until its separate closure conditions are explicitly confirmed: (a) the O-7 PASS criterion ("No unexplained token or integration; MFA status recorded; the statement given") is assessed as a whole; (b) the O-7 review condition "keys shared means review before A4" is explicitly confirmed as satisfied or not; (c) the owner's separate explicit closure decision.** **O-8 not decided; R-G3-2 reassessment pending:** separate owner decisions. **O-9 not performed.**
+> - **CLOSED:** O-1 to O-6. **OPEN:** O-7, O-8, O-9. G-2, G-3, G-4, S-1 and S-2 unchanged. All earlier observations and limitations retained.
+> - **A4/D2: NOT AUTHORISED.** No SQL, key rotation, regeneration, disabling or deletion, password change, plan upgrade, shared-link deletion or revocation, remediation, configuration change, Production activity or hosted change is authorised.
+>
 > **CURRENT STATUS, 2026-12-14 (A4 readiness: G-4 closed with limitations). This supersedes the notes below for current status; those notes are kept as history. Only this topmost note is current.**
 > - **G-4 (optional F-7.2-1 history checks): CLOSED – CONCLUDED WITH LIMITATIONS** (owner's decision, 14 December 2026). G-4.1 (owner-observed, 14 December 2026): organisation Audit Logs are not available on the Free plan; no log entries, dates or filters were accessible. G-4.2 was not performed. No upgrade, Audit Log Drains or other route was used.
 > - **F-7.2-1: OPEN; historical usage unverified** (Development and Production). Closing G-4 is not closure or acceptance of F-7.2-1. Carried into the A4 readiness report as an OPEN security finding.
