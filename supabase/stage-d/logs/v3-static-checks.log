@@ -1,0 +1,51 @@
+# Static checks of the v3 package, 2026-12-12T10:11Z, sources commit 7b54dc088569. No database, no Docker.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## bash -n scripts/tests/local-supabase-stack.sh
+OK
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck version: 0.11.0 -S warning (harness, stack helper)
+OK (no warnings)
+## builder file tests: see v3-test-build-stage-d.log
+RESULT: 147 passed, 0 failed
+## parse checks: see v3-parse-check.log
+24 files OK
+0 files failed
+## each generated file's line 1 names the clean sources commit
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## generated files equal a fresh build at 7b54dc088569 (built to the scratchpad, compared byte for byte)
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## SHA-256 of the 8 generated files
+83b17c9d04e4bdd69bfc61a7361d2fbdeee8057a4159f7195a5ed21343f26bd6  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+74f34c1aca60d206cadf04e9bd38f9215931fdee3a90138ce4383b08f4afbefd  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+a3a490ab908d17e9f9c4f13490d1165c91d5820ce2b73182c3f65a4a63d70c38  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+4d95e33a7aad792b03efaab1c4a4ee12319cce613805f97b3b3374383db1af0e  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+df9ca1090d8e94c6d4cb575c4f66ac3847a41e61868162fde69a89ba0513a28e  stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+dfb017f9234345ec2aa87af8e10b3914d2bb5f49f848d4447875f4e3d2d73121  stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+a4b03c0ed89c4769fca70d0ba6eb8a9b7d43b37907506a58ed6d148af941d704  stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+0d2fa7f454b5725b9b30724354ae4ab518fd9213638180b5012a10357b7a04ae  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## harness grep targets present in parts 10 and 30
+OK [STAGE C STATE CONFIRMED]
+OK [future-object defaults: %]
+OK [STAGE D STATE CONFIRMED]
+OK [P1b owners]
+OK [Q1b owners]
+OK [Q11a service_role direct privileges]
+OK [Q11b service_role effective privileges]

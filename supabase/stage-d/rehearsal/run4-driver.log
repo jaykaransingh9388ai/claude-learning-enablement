@@ -1,0 +1,16 @@
+2026-12-12T13:51:39Z driver start; repository dcb7467dc854; images: 17.12.0.002 17.12.0.006; term wait 300s; run limit 5400s
+2026-12-12T13:51:39Z before: containers=0 clh-networks=0 volumes=0
+2026-12-12T13:51:39Z === image 17.12.0.002: start
+2026-12-12T13:51:39Z harness pid 834
+2026-12-12T13:53:23Z harness exit status 0 after 104s
+2026-12-12T13:53:24Z exact-name cleanup check: CLEAN
+2026-12-12T13:53:24Z summary 17.12.0.002: RESULT: 326 passed, 0 failed; FAIL lines: 0; harness cleanup line: 1; exit 0
+2026-12-12T13:53:24Z === image 17.12.0.002: PASSED
+2026-12-12T13:53:24Z === image 17.12.0.006: start
+2026-12-12T13:53:24Z harness pid 13848
+2026-12-12T13:55:07Z harness exit status 0 after 103s
+2026-12-12T13:55:07Z exact-name cleanup check: CLEAN
+2026-12-12T13:55:07Z summary 17.12.0.006: RESULT: 326 passed, 0 failed; FAIL lines: 0; harness cleanup line: 1; exit 0
+2026-12-12T13:55:07Z === image 17.12.0.006: PASSED
+2026-12-12T13:55:08Z after: containers=0 clh-networks=0 volumes=0
+2026-12-12T13:55:08Z ALL IMAGES PASSED

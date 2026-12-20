@@ -1,0 +1,160 @@
+# Static checks of the v4.2 package, 2026-12-12T11:52Z, sources commit fa20480b8e8b (generated files committed in d933a40df899). No database, no Docker.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## bash -n scripts/tests/local-supabase-stack.sh
+OK
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck 0.11.0 -S warning (harness, stack helper, builder)
+OK (no warnings)
+## builder file tests: see v4.2-test-build-stage-d.log
+RESULT: 147 passed, 0 failed
+## parse checks: see v4.2-parse-check.log
+24 files OK
+0 files failed
+## each generated file's line 1 names the clean sources commit fa20480b8e8b
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## generated files equal a fresh build at fa20480b8e8b (built to the scratchpad, compared byte for byte)
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## v4.1 -> v4.2 generated files: apply files = v4.1 with the new part 30; rollback files = v4.1 with the new part 30 moved before part 50 and the header line updated; line 1 excepted; nothing else
+## (corrected check: the first run assumed two newlines between parts instead of the builder's three, and stopped with 'old order not found' on the 4 rollback files)
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## rollback part order (line of the guard notice, of part 30's first line, of part 50's first line) in every rollback file
+## (corrected check: the first run of this check passed '-- …' to grep without -e and reported FAIL for all 4 files)
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql: guard line 38 < part 30 line 70 < part 50 line 333
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: guard line 38 < part 30 line 70 < part 50 line 333
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: guard line 38 < part 30 line 70 < part 50 line 333
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: guard line 38 < part 30 line 70 < part 50 line 333
+## the part 30 change, v4.1 -> v4.2
+6c6
+< -- Scope (v4): privileges are exact for PUBLIC, anon and authenticated; service_role is checked only on the
+---
+> -- Scope (v4.2): privileges are exact for PUBLIC, anon and authenticated; service_role is checked only on the
+63a64,78
+>   -- Q0. Before any statement that names them: every object this check names must exist (the 14 tables,
+>   --     the identity sequence, the 2 admin functions, role service_role). On a database without them (for
+>   --     example a Stage C database given to the rollback), stop here with a clear message instead of a raw
+>   --     "does not exist" error from a later check. When all exist, nothing is skipped: every check below runs.
+>   select string_agg(o, ', ' order by o) into v_list from (
+>     select 'public.' || t as o from unnest(string_to_array(v_tables, ', ')) t where to_regclass('public.' || t) is null
+>     union all select 'public.admin_role_events_id_seq' where to_regclass('public.admin_role_events_id_seq') is null
+>     union all select 'public.bootstrap_admin(uuid)' where to_regprocedure('public.bootstrap_admin(uuid)') is null
+>     union all select 'public.revoke_admin(uuid, text)' where to_regprocedure('public.revoke_admin(uuid, text)') is null
+>     union all select 'role service_role' where to_regrole('service_role') is null) s;
+>   if v_list is not null then
+>     raise exception 'STOP (Stage D state check): Q0 required Stage D objects missing: %. This database is not in the Stage D state. Nothing was committed.',
+>       v_list;
+>   end if;
+> 
+## Q0 runs before any statement that names a Phase 2 object (first line naming one, by line number)
+OK Q0 raise at line 75, first named reference at line 163
+## the builder diff, v4.1 -> v4.2
+diff --git a/scripts/build-dev-sql.sh b/scripts/build-dev-sql.sh
+index 26052da..51a6b40 100755
+--- a/scripts/build-dev-sql.sh
++++ b/scripts/build-dev-sql.sh
+@@ -20,7 +20,8 @@
+ #                   stage-d/20 (future-object defaults); 21 (D-OPT-1 apply or notice); 22 (D-OPT-2 apply,
+ #                   only if yes); 30 (exact Stage D state); 41 (only if D-OPT-1 yes); 42 (D-OPT-2 state); commit;
+ #   stage-d-rollback  --opt1=yes|no --opt2=yes|no   (the options the applied Stage D file was built with)
+-#                   begin; guard; stage-d/50 (refuse if any data); 30; 41 (if yes); 42; the Phase 2 rollback
++#                   begin; guard; stage-d/30 (exact Stage D state; first, so a wrong database is refused by it);
++#                   50 (refuse if any data); 41 (if yes); 42; the Phase 2 rollback
+ #                   body (unchanged, its own begin;/commit; lines removed); dev/02 restriction (unchanged);
+ #                   stage-d/52 (C3 function grants); 53 (only if D-OPT-2 yes); 10 (exact Stage C state);
+ #                   54 (future-object defaults still restricted); 41 (if D-OPT-1 yes); commit;
+@@ -92,7 +93,7 @@ elif [[ "$action" == stage-d ]]; then
+   outcome="-- One transaction: guard; exact Stage C state check; Phase 2; future-object defaults; options
+ --   (D-OPT-1 $opt1, D-OPT-2 $opt2); exact Stage D state check. Any failure aborts it and nothing is committed."
+ elif [[ "$action" == stage-d-rollback ]]; then
+-  outcome="-- One transaction: guard; refuse if any data; exact Stage D state check (D-OPT-1 $opt1, D-OPT-2 $opt2);
++  outcome="-- One transaction: guard; exact Stage D state check; refuse if any data (D-OPT-1 $opt1, D-OPT-2 $opt2);
+ --   Phase 2 rollback; Stage C table restriction; C3 function grants; exact Stage C state check;
+ --   future-object defaults still restricted. Any failure aborts it and nothing is committed."
+ else
+@@ -144,8 +145,8 @@ stage_d_files() { # the ordered source list for stage-d / stage-d-rollback (deci
+     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+     if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
+   else
+-    echo "$d/50_rollback_refuse_if_data.sql"
+     echo "$d/30_postcheck_stage_d_state.sql"
++    echo "$d/50_rollback_refuse_if_data.sql"
+     if [[ "$opt1" == yes ]]; then echo "$d/41_assert_opt1_applied.sql"; fi
+     if [[ "$opt2" == yes ]]; then echo "$d/42_assert_opt2_applied.sql"; else echo "$d/42_assert_opt2_declined.sql"; fi
+     echo "BODY:$root/supabase/rollback/202612110001_phase2_security_hardening_down.sql"
+## Phase 2 migration and rollback unchanged
+c23133c0949a4fde37ef8944c9a6c90ebbc8b8266c86c53785ac41007c4f8dbb  supabase/migrations/202612110001_phase2_security_hardening.sql
+0ddbf2ce3ef4a8a08be0d1cba8eec507c3ef7c48040c17751bd247f8d89df3c5  supabase/rollback/202612110001_phase2_security_hardening_down.sql
+OK no change since v3 sources 7b54dc0
+## Run 1 evidence unchanged since a861fad
+OK
+1908e1cd281c1fe671c4b8705ffcb9280e6ce945202a25eac342ab18e5577098  supabase/stage-d/rehearsal/run1-17.12.0.002-885-b8f8rdwe.tar.gz
+7865f01056926adbac71f9e75b2a8789a0063757cc994f63f48e76ec31420d15  supabase/stage-d/rehearsal/run1-17.12.0.002-RESULTS.txt
+e9609fd4cdb58b0ef53fd78244b4a2c74988509d44ec6e2ca84e79d63aba5351  supabase/stage-d/rehearsal/run1-17.12.0.002-console.log
+## harness: no 'docker exec -i'; every table loop reads rows from a variable and is counted
+90:# No "-i": the SQL is passed with -c, so docker exec needs no input. With -i it read the standard input of
+92:sa()  { docker exec "$CUR-db" psql -X -qAt -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c "$1" </dev/null; }
+OK no docker exec -i
+OK no loop reads its rows from stdin heredoc
+96:count_check() { # count_check <case> <processed> <rows in the table> <expected>: every planned row ran
+200:  count_check D-T2-count "$n" "$(rows_of "$rows")" 15
+249:  count_check D-T3-count "$n" "$(rows_of "$rows")" 19
+390:  count_check "$tag-D-T16-count" "$n" "$(rows_of "$rows")" 15
+## row counts in each table equal the expected constants
+OK D-T2: 15 rows, expected 15
+OK D-T3: 19 rows, expected 19
+OK D-T16: 15 rows, expected 15
+## D-T3m and D-T16a rows
+230:D-T3m|create role d_t3m nologin; grant d_t3m to postgres; grant create on schema public to d_t3m; alter table public.quizzes owner to d_t3m|Q1b owners|quizzes owner=d_t3m
+254:  # D-T16a: the Stage D rollback on a Stage C database.
+255:  expect_stop D-T16a "rollback refuses on a Stage C database" "${BUILT[stage-d-rollback-opt1yes-opt2yes]}" \
+257:  state D-T16a-after; same rej-base D-T16a-after && precheck_c D-T16a-pc && ok D-T16a-x "database unchanged: exact Stage C state" || bad D-T16a-x "database changed by D-T16a"
+## SHA-256 of the 8 generated files
+4fffc77c05611b99ddbc74ac53a18bb12dc69860f4be328961f6ea1321ab7396  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+e0e44e091144293b80ff4ab11fc872303a90fa3a77a4dc3f5ec7952a39102613  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+276ec9305c029f132a250aadd5c446497a967a4264817229a39ba186557341a2  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+f43c38783ec0cf4fd9015d1af982da9cd165a681b63377f37634fdc2bb11a0f8  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+118b823bf7efd13c468370de9f965b777519721ec314a2c10c14e75308a7aacc  stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+f1ae1e2c41e8f2226f8f3eef253f9a874d4bcaabd8cde7fce5f8e6eaed041328  stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+37dc2761a6ca4ad1316b068faf479d65af7501cbcc1e86528aaa072292b8962b  stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+4bc60bbd3f43931cfa5be534b1a60a55103b51ae8439101ad285304af1b8585f  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## appendix: the comparison script used above (run as: python3 -I cmp42.py 1f76b39 9b17448 <file>)
+import sys,subprocess
+def show(rev,path): return subprocess.run(['git','show',f'{rev}:{path}'],capture_output=True,text=True,check=True).stdout
+old_rev,oldsrc,name=sys.argv[1],sys.argv[2],sys.argv[3]
+old=show(old_rev,f'supabase/stage-d/generated/{name}'); new=open(f'supabase/stage-d/generated/{name}').read()
+p30o=show(oldsrc,'supabase/stage-d/30_postcheck_stage_d_state.sql').rstrip('\n'); p30n=open('supabase/stage-d/30_postcheck_stage_d_state.sql').read().rstrip('\n')
+p50=open('supabase/stage-d/50_rollback_refuse_if_data.sql').read().rstrip('\n')
+exp=old.split('\n',1)[1]
+if 'rollback' in name:
+    a=p50+'\n\n\n'+p30o
+    assert exp.count(a)==1,'old order not found'
+    exp=exp.replace(a,p30n+'\n\n\n'+p50)
+    exp=exp.replace('-- One transaction: guard; refuse if any data; exact Stage D state check (D-OPT-1','-- One transaction: guard; exact Stage D state check; refuse if any data (D-OPT-1')
+else:
+    assert exp.count(p30o)==1; exp=exp.replace(p30o,p30n)
+ok = exp==new.split('\n',1)[1]
+print(('OK ' if ok else 'FAIL ')+name)

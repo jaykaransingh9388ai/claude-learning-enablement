@@ -1,0 +1,19 @@
+# Exact-name cleanup verification, 2026-12-12T13:55:07Z
+run id: 13848-ptfrv8h8
+absent  container clh-sdtd-s1-13848-ptfrv8h8-db
+absent  container clh-sdtd-s1-13848-ptfrv8h8-auth
+absent  network clh-sdtd-s1-13848-ptfrv8h8-net
+absent  container clh-sdtd-s2-13848-ptfrv8h8-db
+absent  container clh-sdtd-s2-13848-ptfrv8h8-auth
+absent  network clh-sdtd-s2-13848-ptfrv8h8-net
+absent  container clh-sdtd-s3-13848-ptfrv8h8-db
+absent  container clh-sdtd-s3-13848-ptfrv8h8-auth
+absent  network clh-sdtd-s3-13848-ptfrv8h8-net
+absent  container clh-sdtd-s4-13848-ptfrv8h8-db
+absent  container clh-sdtd-s4-13848-ptfrv8h8-auth
+absent  network clh-sdtd-s4-13848-ptfrv8h8-net
+absent  container clh-sdtd-s5-13848-ptfrv8h8-db
+absent  container clh-sdtd-s5-13848-ptfrv8h8-auth
+absent  network clh-sdtd-s5-13848-ptfrv8h8-net
+after: containers=0 clh-networks=0 volumes=0
+CLEAN

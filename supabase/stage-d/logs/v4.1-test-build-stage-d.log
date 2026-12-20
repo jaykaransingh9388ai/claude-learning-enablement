@@ -1,0 +1,165 @@
+# scripts/tests/test-build-stage-d.sh, run 2026-12-12T11:16Z at commit 1f76b39ad535 (sources 9b1744829585; file-level only; no database)
+== 1. Build all four option combinations, migration and rollback
+PASS  stage-d opt1=yes opt2=yes builds (exit 0)
+PASS  stage-d opt1=yes opt2=yes is byte-identical to the independent composition
+PASS  stage-d opt1=yes opt2=yes header names the action and both options
+PASS  stage-d opt1=yes opt2=yes has exactly one 'begin;' and one 'commit;'
+PASS  stage-d opt1=yes opt2=yes ends with 'commit;'
+PASS  stage-d opt1=yes opt2=yes has no 'rollback;' line and no placeholder
+PASS  stage-d opt1=yes opt2=yes guard comes right after 'begin;' with this reference
+PASS  stage-d opt1=yes opt2=yes contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d opt1=yes opt2=no builds (exit 0)
+PASS  stage-d opt1=yes opt2=no is byte-identical to the independent composition
+PASS  stage-d opt1=yes opt2=no header names the action and both options
+PASS  stage-d opt1=yes opt2=no has exactly one 'begin;' and one 'commit;'
+PASS  stage-d opt1=yes opt2=no ends with 'commit;'
+PASS  stage-d opt1=yes opt2=no has no 'rollback;' line and no placeholder
+PASS  stage-d opt1=yes opt2=no guard comes right after 'begin;' with this reference
+PASS  stage-d opt1=yes opt2=no contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d opt1=no opt2=yes builds (exit 0)
+PASS  stage-d opt1=no opt2=yes is byte-identical to the independent composition
+PASS  stage-d opt1=no opt2=yes header names the action and both options
+PASS  stage-d opt1=no opt2=yes has exactly one 'begin;' and one 'commit;'
+PASS  stage-d opt1=no opt2=yes ends with 'commit;'
+PASS  stage-d opt1=no opt2=yes has no 'rollback;' line and no placeholder
+PASS  stage-d opt1=no opt2=yes guard comes right after 'begin;' with this reference
+PASS  stage-d opt1=no opt2=yes contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d opt1=no opt2=no builds (exit 0)
+PASS  stage-d opt1=no opt2=no is byte-identical to the independent composition
+PASS  stage-d opt1=no opt2=no header names the action and both options
+PASS  stage-d opt1=no opt2=no has exactly one 'begin;' and one 'commit;'
+PASS  stage-d opt1=no opt2=no ends with 'commit;'
+PASS  stage-d opt1=no opt2=no has no 'rollback;' line and no placeholder
+PASS  stage-d opt1=no opt2=no guard comes right after 'begin;' with this reference
+PASS  stage-d opt1=no opt2=no contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d-rollback opt1=yes opt2=yes builds (exit 0)
+PASS  stage-d-rollback opt1=yes opt2=yes is byte-identical to the independent composition
+PASS  stage-d-rollback opt1=yes opt2=yes header names the action and both options
+PASS  stage-d-rollback opt1=yes opt2=yes has exactly one 'begin;' and one 'commit;'
+PASS  stage-d-rollback opt1=yes opt2=yes ends with 'commit;'
+PASS  stage-d-rollback opt1=yes opt2=yes has no 'rollback;' line and no placeholder
+PASS  stage-d-rollback opt1=yes opt2=yes guard comes right after 'begin;' with this reference
+PASS  stage-d-rollback opt1=yes opt2=yes contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d-rollback opt1=yes opt2=no builds (exit 0)
+PASS  stage-d-rollback opt1=yes opt2=no is byte-identical to the independent composition
+PASS  stage-d-rollback opt1=yes opt2=no header names the action and both options
+PASS  stage-d-rollback opt1=yes opt2=no has exactly one 'begin;' and one 'commit;'
+PASS  stage-d-rollback opt1=yes opt2=no ends with 'commit;'
+PASS  stage-d-rollback opt1=yes opt2=no has no 'rollback;' line and no placeholder
+PASS  stage-d-rollback opt1=yes opt2=no guard comes right after 'begin;' with this reference
+PASS  stage-d-rollback opt1=yes opt2=no contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d-rollback opt1=no opt2=yes builds (exit 0)
+PASS  stage-d-rollback opt1=no opt2=yes is byte-identical to the independent composition
+PASS  stage-d-rollback opt1=no opt2=yes header names the action and both options
+PASS  stage-d-rollback opt1=no opt2=yes has exactly one 'begin;' and one 'commit;'
+PASS  stage-d-rollback opt1=no opt2=yes ends with 'commit;'
+PASS  stage-d-rollback opt1=no opt2=yes has no 'rollback;' line and no placeholder
+PASS  stage-d-rollback opt1=no opt2=yes guard comes right after 'begin;' with this reference
+PASS  stage-d-rollback opt1=no opt2=yes contains no CASCADE in DROP/TRUNCATE/REVOKE
+PASS  stage-d-rollback opt1=no opt2=no builds (exit 0)
+PASS  stage-d-rollback opt1=no opt2=no is byte-identical to the independent composition
+PASS  stage-d-rollback opt1=no opt2=no header names the action and both options
+PASS  stage-d-rollback opt1=no opt2=no has exactly one 'begin;' and one 'commit;'
+PASS  stage-d-rollback opt1=no opt2=no ends with 'commit;'
+PASS  stage-d-rollback opt1=no opt2=no has no 'rollback;' line and no placeholder
+PASS  stage-d-rollback opt1=no opt2=no guard comes right after 'begin;' with this reference
+PASS  stage-d-rollback opt1=no opt2=no contains no CASCADE in DROP/TRUNCATE/REVOKE
+== 2. Unchanged sources are included verbatim
+PASS  stage-d yes/yes contains the Phase 2 migration unchanged
+PASS  stage-d yes/yes contains the Stage C state check
+PASS  stage-d yes/yes: Stage C state check comes before Phase 2, defaults after
+PASS  rollback yes/yes contains the dev/02 restriction unchanged
+PASS  rollback yes/yes contains the rollback body (everything but begin;/commit;) unchanged
+PASS  rollback yes/yes: data check, then Stage D check, then body, then restriction, then Stage C check
+PASS  stage-d yes/no contains the Phase 2 migration unchanged
+PASS  stage-d yes/no contains the Stage C state check
+PASS  stage-d yes/no: Stage C state check comes before Phase 2, defaults after
+PASS  rollback yes/no contains the dev/02 restriction unchanged
+PASS  rollback yes/no contains the rollback body (everything but begin;/commit;) unchanged
+PASS  rollback yes/no: data check, then Stage D check, then body, then restriction, then Stage C check
+PASS  stage-d no/yes contains the Phase 2 migration unchanged
+PASS  stage-d no/yes contains the Stage C state check
+PASS  stage-d no/yes: Stage C state check comes before Phase 2, defaults after
+PASS  rollback no/yes contains the dev/02 restriction unchanged
+PASS  rollback no/yes contains the rollback body (everything but begin;/commit;) unchanged
+PASS  rollback no/yes: data check, then Stage D check, then body, then restriction, then Stage C check
+PASS  stage-d no/no contains the Phase 2 migration unchanged
+PASS  stage-d no/no contains the Stage C state check
+PASS  stage-d no/no: Stage C state check comes before Phase 2, defaults after
+PASS  rollback no/no contains the dev/02 restriction unchanged
+PASS  rollback no/no contains the rollback body (everything but begin;/commit;) unchanged
+PASS  rollback no/no: data check, then Stage D check, then body, then restriction, then Stage C check
+== 3. Options are applied and checked only when approved
+PASS  opt1=yes/opt2=yes: role-wide statement and its check present
+PASS  opt1=no/opt2=yes: no role-wide statement and no D-OPT-1 assertion
+PASS  rollback opt1=no/opt2=yes: no D-OPT-1 assertion
+PASS  rollback opt1=yes/opt2=yes: D-OPT-1 checked before and after (2 times)
+PASS  opt1=yes/opt2=no: role-wide statement and its check present
+PASS  opt1=no/opt2=no: no role-wide statement and no D-OPT-1 assertion
+PASS  rollback opt1=no/opt2=no: no D-OPT-1 assertion
+PASS  rollback opt1=yes/opt2=no: D-OPT-1 checked before and after (2 times)
+PASS  opt2=yes/opt1=yes: pin statement and 'applied' check, no 'declined' check
+PASS  opt2=no/opt1=yes: no pin statement, 'declined' check present
+PASS  rollback opt2=yes/opt1=yes: resets search_path
+PASS  rollback opt2=no/opt1=yes: does not touch set_updated_at search_path
+PASS  opt2=yes/opt1=no: pin statement and 'applied' check, no 'declined' check
+PASS  opt2=no/opt1=no: no pin statement, 'declined' check present
+PASS  rollback opt2=yes/opt1=no: resets search_path
+PASS  rollback opt2=no/opt1=no: does not touch set_updated_at search_path
+PASS  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql: mandatory future-object defaults present
+PASS  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql: no statement re-grants future-object defaults
+PASS  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: mandatory future-object defaults present
+PASS  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: no statement re-grants future-object defaults
+PASS  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: mandatory future-object defaults present
+PASS  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: no statement re-grants future-object defaults
+PASS  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: mandatory future-object defaults present
+PASS  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: no statement re-grants future-object defaults
+PASS  stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql: no alter default privileges at all (defaults preserved)
+PASS  stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql: no alter default privileges at all (defaults preserved)
+PASS  stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql: no alter default privileges at all (defaults preserved)
+PASS  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql: no alter default privileges at all (defaults preserved)
+== 4. Refusals
+PASS  production reference refused (exit 3)
+PASS  production reference refused for rollback (exit 3)
+PASS  stage-d without options refused (exit 2)
+PASS  stage-d with one option refused (exit 2)
+PASS  duplicate option refused (exit 2)
+PASS  bad option value refused (exit 2)
+PASS  extra option refused (exit 2)
+PASS  same build refused when it already exists, options in any order (exit 5)
+PASS  options on another action refused (exit 2)
+PASS  existing file never overwritten (exit 5, unchanged)
+PASS  no temporary files left behind
+== 5. Fail-closed source checks (on doctored copies)
+PASS  rollback source with a second 'begin;' refused (exit 4)
+PASS  rollback source with a statement after 'commit;' refused (exit 4)
+PASS  a part with its own 'commit;' refused (exit 4)
+PASS  CASCADE anywhere in a DROP refused (exit 4)
+PASS  missing part refused (exit 4)
+PASS  nothing written after any refusal
+== 6. The other actions are unchanged (byte-identical output to the builder of the base commit)
+PASS  mark: body identical to the old builder's
+PASS  mark: first line identical to the old builder's
+PASS  check: body identical to the old builder's
+PASS  check: first line identical to the old builder's
+PASS  initial-schema: body identical to the old builder's
+PASS  initial-schema: first line identical to the old builder's
+PASS  initial-schema-down: body identical to the old builder's
+PASS  initial-schema-down: first line identical to the old builder's
+PASS  phase2: body identical to the old builder's
+PASS  phase2: first line identical to the old builder's
+PASS  tests: body identical to the old builder's
+PASS  tests: first line identical to the old builder's
+PASS  rollback: body identical to the old builder's
+PASS  rollback: first line identical to the old builder's
+== Hashes of the generated files (this test's temporary copy)
+e94a965dbc917074ccb11b66b76b40fe257ed2e9f65e395b3bb6c605f276bedd  stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+f54064b38137a085f9177b76a49c578eaba672764be37159bdb9a446c1b8c20f  stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+1ae24f7752546b67279021bcf7008cd65beda7c6afd63063e81bd3cef3a75805  stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+22ab3196bac8c376952ae4fe81ffd8f005e9b1b14a080da29a836e5318ffdcfc  stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+6d27c47de780179810168e95b6c80766af0a97e8ff686c3125a7b44376ec3b2f  stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+a1f20cab99381d85c240c5ff476b21544ba69e0e0aa179f8f6dc883cbc4e618c  stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+608c755d5426b06e43505e1878fff53fd5c401775af5b2ac836dd9614e407a89  stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+69d79f8c88a163e3957b8810ed6ea2ef33d4d3ab0149ee3c73f2d5e186157006  stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+RESULT: 147 passed, 0 failed
+exit code: 0

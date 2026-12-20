@@ -1,0 +1,59 @@
+# Self-test of scripts/tests/check-d1b-acl-export.py v2 (sha256 9a65a60f983d97511ead1849c3d574e3931310e1d695f5093a43e3dfda2ae544), 2026-12-12T14:57Z. Offline: files only, no database.
+# v1 log (check-d1b-selftest.log, checker edaa1055...) is kept unchanged. Reference: D1b-local-reference-stage-c.acl.tsv (ccca34b0...).
+# Test exports are CSV files generated from the reference; 'good-4field' writes every empty-note default_privilege and role_attributes row with 4 physical fields.
+
+## good.csv (must pass)
+PASS  B1 export has rows in 5 logical columns, known categories (520 rows; local reference 520); export-format exception used for 0 row(s) (4 physical fields, empty trailing note)
+PASS  B2 service_role is a member of no role
+PASS  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19)
+PASS  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+PASS  B5 public objects equal the Stage C reference (11; reference 11)
+PASS  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+INFO  all other rows (other roles on public objects, platform, other schemas, defaults, roles): 501 identical, 0 only in the export, 0 only in the local reference
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## platform-diff.csv (must pass)
+PASS  B1 export has rows in 5 logical columns, known categories (520 rows; local reference 520); export-format exception used for 0 row(s) (4 physical fields, empty trailing note)
+PASS  B2 service_role is a member of no role
+PASS  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19)
+PASS  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+PASS  B5 public objects equal the Stage C reference (11; reference 11)
+PASS  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+INFO  all other rows (other roles on public objects, platform, other schemas, defaults, roles): 500 identical, 1 only in the export, 1 only in the local reference
+        export only:	schema	vault	postgres	USAGE	owner=supabase_admin
+        reference only:	role_attributes	pgbouncer	pgbouncer	super=false bypassrls=false inherit=true login=true createrole=false	
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## good-4field.csv (must pass)
+PASS  B1 export has rows in 5 logical columns, known categories (520 rows; local reference 520); export-format exception used for 286 row(s) (4 physical fields, empty trailing note)
+PASS  B2 service_role is a member of no role
+PASS  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19)
+PASS  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+PASS  B5 public objects equal the Stage C reference (11; reference 11)
+PASS  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+INFO  all other rows (other roles on public objects, platform, other schemas, defaults, roles): 501 identical, 0 only in the export, 0 only in the local reference
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## TSV reference against itself (must pass)
+RESULT: ALL BLOCKING CHECKS PASSED
+exit 0
+
+## doctored exports (each must fail, exit 1)
+n-4field-membership.csv: exit 1; FAIL  B1 n-4field-membership.csv line 522: 4 fields, expected 5 (4 is accepted only with the 5-column header, for categories ['column', 'default_privi
+n-4field-no-header.csv: exit 1; FAIL  B1 n-4field-no-header.csv line 1: 4 fields, expected 5 (4 is accepted only with the 5-column header, for categories ['column', 'default_privileg
+n-4field-table.csv: exit 1; FAIL  B1 n-4field-table.csv line 522: 4 fields, expected 5 (4 is accepted only with the 5-column header, for categories ['column', 'default_privilege'
+n-6fields.csv: exit 1; FAIL  B1 n-6fields.csv line 522: 6 fields, expected 5 (4 is accepted only with the 5-column header, for categories ['column', 'default_privilege', 'ro
+n-anon-grantable.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (19 rows; reference 19);FAIL  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+n-bad-columns.csv: exit 1; FAIL  B1 n-bad-columns.csv line 1: 3 fields, expected 5 (4 is accepted only with the 5-column header, for categories ['column', 'default_privilege', '
+n-create-public.csv: exit 1; FAIL  B6 no CREATE on schema public for PUBLIC, anon or authenticated
+n-empty.csv: exit 1; FAIL  B1 export has rows in 5 logical columns, known categories (0 rows; local reference 520); export-format exception used for 0 row(s) (4 physical f;FAIL  B3 API-role privileges on public objects equal the Stage C reference (0 rows; reference 19);FAIL  B5 public objects equal the Stage C reference (0; reference 11)
+n-extra-function.csv: exit 1; FAIL  B5 public objects equal the Stage C reference (12; reference 11)
+n-extra-grant.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (20 rows; reference 19)
+n-missing-grant.csv: exit 1; FAIL  B3 API-role privileges on public objects equal the Stage C reference (18 rows; reference 19)
+n-shifted-column.csv: exit 1; FAIL  B1 n-shifted-column.csv line 522: fields do not have the expected shape for category 'column': ['column', 'public.courses.title', 'SELECT', '', 
+n-sr-grantable.csv: exit 1; FAIL  B4 no grant option held by PUBLIC, anon, authenticated or service_role
+n-sr-member.csv: exit 1; FAIL  B2 service_role is a member of no role
+n-unknown-category.csv: exit 1; FAIL  B1 n-unknown-category.csv line 522: unknown category 'policy'

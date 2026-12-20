@@ -1,0 +1,6 @@
+# Independent cleanup verification, 2026-12-12T13:04:32Z, after run 2 stopped (harness SIGTERM on first FAIL)
+run id: 812-sgqjxsxi
+absent  container clh-sdtd-s1-812-sgqjxsxi-db
+absent  container clh-sdtd-s1-812-sgqjxsxi-auth
+absent  network clh-sdtd-s1-812-sgqjxsxi-net
+all containers: 0; clh networks: 0; volumes: 0

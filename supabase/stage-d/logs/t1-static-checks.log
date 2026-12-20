@@ -1,0 +1,40 @@
+# T-1 static checks, 2026-12-12T14:23Z. Code at commit a93a5403d404. No Docker (daemon not running), no database, no hosted SQL.
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck 0.11.0 -S warning (builder, builder tests, driver, driver test, harness, stack helper)
+OK (no warnings)
+## builder file tests: see t1-test-build-stage-d.log
+RESULT: 263 passed, 0 failed
+exit 0
+## driver tests (stubs): see t1-test-run-driver.log
+RESULT: 32 passed, 0 failed
+exit 0
+## parser checks of the new files: see t1-parse-check.log
+10 OK lines, 0 errors
+## byte comparison: see t1-byte-comparison.log
+15 of 15 existing outputs differ only in line 1
+## files unchanged by T-1 (sha256 at a93a5403d404)
+314f333dd2dd27a96070c94080cf961431a7b4ed00e991fec2c7f63e65b6c3b2  supabase/tests/stage_d_role_tests.sql
+88885ab07c6d23eb0a3064723782b518591078d780701bd0be7da2be946ae36b  supabase/dev/01_assert_development_project.sql
+aa4fb2c4a63cdd1afcff0d0789653177dfc140d89038ac9d44ff70a26a9c9747  supabase/stage-d/30_postcheck_stage_d_state.sql
+ba1ce118a2fe58604b57aef2808fb298ce76779b819671b2b79343fd55644558  supabase/stage-d/41_assert_opt1_applied.sql
+019890dc64672ec12de8e26693fd91c00de5c88f8491943460b46627d785b6a5  supabase/stage-d/42_assert_opt2_applied.sql
+1626a4f7e26097773dba2d5a0bf6141a4e918f34eccb79e3c9586fa8649725a1  supabase/stage-d/42_assert_opt2_declined.sql
+328f7e70dd320f78093423fb55e082209396a64ac6737d90fb117c068fdec014  scripts/tests/run-stage-d-rehearsal.sh
+ce09e12c165c17a4ee2cfaa2fb4f03e7d781d51aaa2ea4a7876251dfa83a8704  scripts/tests/test-run-stage-d-driver.sh
+ff563ac81631318a542c04ad7c2ffb36ba2d329478c3f287f6924a8c9cdc7885  scripts/tests/test-stage-d.sh
+6c2a9f086a11c77af77c7947ceec1ad88bf833ec96663a42aea9c9106ff6afb5  scripts/tests/parse-check-sql.py
+0a0368377b869f69dee3fd68176117c75db265e7e48a6eb4c37bd08d253015b3  supabase/stage-d/generated/stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+2ad4dbe72258963cc01bfa5aaea08f031a111ac918ad3d90a537031418986ed4  supabase/stage-d/generated/stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+9d5f8f12c2f37697cee82972bd3aec844f8e39b6a8444f993ff1f8995ec16c81  supabase/stage-d/generated/stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+369e3e2c375cbdc9674336a220e023aa3e942a41162b274309b5ad79140baac5  supabase/stage-d/generated/stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+cb138d6c980672d8f0c09198cb3208fb05b6336831d7011e27713501f392f988  supabase/stage-d/generated/stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+42425162206e6e42728d0217f4b810bb256d51849be9af36532af3f027d626ea  supabase/stage-d/generated/stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+fc0c27511edc76fdcf89eb91cafbeb5429678027a68e422145c9d71f9b9b3d5d  supabase/stage-d/generated/stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+ca4f5cfd8cbeae78503f94ccca574361adc5a33305a9a328c4a13235702af430  supabase/stage-d/generated/stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+## changed by T-1
+54ffa9996158db32e47894b1596e137556b33b0940e8a0c13e026d4e1b5b59c2  scripts/build-dev-sql.sh
+2cacd96ab01878c38e442f8d7fee21fff83d2974d63c101140d9439099fc1efd  scripts/tests/test-build-stage-d.sh
+333 scripts/tests/test-build-stage-d.sh

@@ -1,0 +1,19 @@
+# Exact-name cleanup verification, 2026-12-12T13:26:28Z
+run id: 12388-lmt0phcc
+absent  container clh-sdtd-s1-12388-lmt0phcc-db
+absent  container clh-sdtd-s1-12388-lmt0phcc-auth
+absent  network clh-sdtd-s1-12388-lmt0phcc-net
+absent  container clh-sdtd-s2-12388-lmt0phcc-db
+absent  container clh-sdtd-s2-12388-lmt0phcc-auth
+absent  network clh-sdtd-s2-12388-lmt0phcc-net
+absent  container clh-sdtd-s3-12388-lmt0phcc-db
+absent  container clh-sdtd-s3-12388-lmt0phcc-auth
+absent  network clh-sdtd-s3-12388-lmt0phcc-net
+absent  container clh-sdtd-s4-12388-lmt0phcc-db
+absent  container clh-sdtd-s4-12388-lmt0phcc-auth
+absent  network clh-sdtd-s4-12388-lmt0phcc-net
+absent  container clh-sdtd-s5-12388-lmt0phcc-db
+absent  container clh-sdtd-s5-12388-lmt0phcc-auth
+absent  network clh-sdtd-s5-12388-lmt0phcc-net
+after: containers=0 clh-networks=0 volumes=0
+CLEAN

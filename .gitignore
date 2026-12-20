@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local environment files — never commit real values
+.env
+.env.*
+!.env.example
+
+# Logs and editor/OS clutter
+*.log
+.DS_Store
+.vscode/
+.idea/
+.netlify/
+
+# Supabase CLI link state and local backups (backups hold personal data)
+supabase/.temp/
+backups/
+dev-run/

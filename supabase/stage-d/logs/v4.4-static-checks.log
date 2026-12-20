@@ -1,0 +1,75 @@
+# Static checks of the Stage D v4.4 package, 2026-12-12T13:42Z. Sources commit 8c68b86f8cf2, generated-files commit e2ce92363abc. No Docker, no database.
+## bash -n scripts/tests/test-stage-d.sh
+OK
+## bash -n scripts/tests/run-stage-d-rehearsal.sh
+OK
+## bash -n scripts/tests/test-run-stage-d-driver.sh
+OK
+## bash -n scripts/tests/local-supabase-stack.sh
+OK
+## bash -n scripts/build-dev-sql.sh
+OK
+## bash -n scripts/tests/test-build-stage-d.sh
+OK
+## shellcheck 0.11.0 -S warning (harness, driver, driver test, stack helper, builder)
+OK (no warnings)
+## driver tests (stubs): see v4.4-test-run-driver.log
+exit 0
+RESULT: 32 passed, 0 failed
+## builder file tests: see v4.4-test-build-stage-d.log
+exit 0
+RESULT: 147 passed, 0 failed
+## parse checks (24 package files + 31 test statements): see v4.4-parse-check.log
+55 files OK
+0 files failed
+## the 8 generated files: independent reconstruction (v4.3 file with parts 10 and 30 replaced, line 1 commit id) equals the v4.4 file
+OK   stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) 369e3e2c375cbdc9674336a220e023aa3e942a41162b274309b5ad79140baac5
+OK   stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) 9d5f8f12c2f37697cee82972bd3aec844f8e39b6a8444f993ff1f8995ec16c81
+OK   stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) 2ad4dbe72258963cc01bfa5aaea08f031a111ac918ad3d90a537031418986ed4
+OK   stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) 0a0368377b869f69dee3fd68176117c75db265e7e48a6eb4c37bd08d253015b3
+OK   stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) ca4f5cfd8cbeae78503f94ccca574361adc5a33305a9a328c4a13235702af430
+OK   stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) fc0c27511edc76fdcf89eb91cafbeb5429678027a68e422145c9d71f9b9b3d5d
+OK   stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) 42425162206e6e42728d0217f4b810bb256d51849be9af36532af3f027d626ea
+OK   stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql | old parts 10 and 30 each found once and replaced; rest byte-identical; line 1 differs only in the commit id (8c68b86f8cf2) cb138d6c980672d8f0c09198cb3208fb05b6336831d7011e27713501f392f988
+RESULT all 8 OK
+## fresh build at e2ce92363abc equals the committed generated files (line 1 excepted)
+OK stage-d-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1yes-opt2no-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2yes-efvgqmkjscwwmosathan.sql
+OK stage-d-rollback-opt1no-opt2no-efvgqmkjscwwmosathan.sql
+## unchanged since v4.3 (2b6cb740b0b3): Phase 2 migration and rollback, builder, guard, other parts, stack helper, driver, reports
+OK no change
+## no weakening: every line REMOVED from parts 10 and 30 (comments, the five select expressions that gained the grant-option suffix, notice text)
+### supabase/stage-d/10_preflight_stage_c_state.sql
+-  -- P3. Table privileges of anon, authenticated and PUBLIC: exactly the 15 explicit grants.
+-    select c.relname || ' ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || ' ' || x.privilege_type as e
+-  -- P5. Function EXECUTE for anon, authenticated and PUBLIC: exactly the C3 state.
+-    select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end as e
+-    'C3 function EXECUTE, no CREATE on public; 19 policies, RLS on, 1 auth trigger, 3 updated_at triggers, no data; '
+### supabase/stage-d/30_postcheck_stage_d_state.sql
+--- Scope (v4.2): privileges are exact for PUBLIC, anon and authenticated; service_role is checked only on the
+--- objects Phase 2 hardens for it (Q11); ownership is checked for every relation and function in public.
+-  -- Q2. Table privileges (exact; any extra privilege, e.g. TRUNCATE or MAINTAIN, is a failure).
+-    select c.relname || ' ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end || ' ' || x.privilege_type as e
+-  -- Q3. Column privileges (exact).
+-           || ' ' || x.privilege_type as e
+-  -- Q5. Function EXECUTE (exact).
+-    select p.proname || '(' || oidvectortypes(p.proargtypes) || ') ' || case x.grantee when 0 then 'PUBLIC' else x.grantee::regrole::text end as e
+-  -- Q11. service_role on the objects Phase 2 hardens for it (sections 1 and 9). Checked four ways:
+-  --      NOT covered: TABLE-level privileges that service_role could use only through SET ROLE to a role it
+-  --      does not inherit from (Q11a is direct entries only; Q11b counts inherited privileges only).
+-    'nothing on their sequence, no EXECUTE on bootstrap_admin/revoke_admin (service_role not checked elsewhere; other roles not checked); '
+### expected lists (v_c3_table_grants, v_c3_function_grants, v_table_grants, v_column_grants, v_function_grants, Q11a expected array) unchanged:
+OK (no added or removed line touches them)
+## no weakening: harness rows
+old table rows: 49; new table rows: 59; old rows missing or changed in v4.4: 0
+rows added in v4.4: D-T2n, D-T2o, D-T3t, D-T3u, D-T3v, D-T3w, D-T3x, D-T3x2, D-T3y, D-T3z
+PASS/FAIL case ids (literal) present in v4.3 but not in v4.4: none
+count checks v4.3: [('D-T2-count', '15'), ('D-T3-count', '19'), ('"$tag-D-T16-count"', '15')]
+count checks v4.4: [('D-T2-count', '17'), ('D-T3-count', '27'), ('"$tag-D-T16-count"', '15')]
+## run 1, 2 and 3 evidence unchanged since f6d9ee0
+OK
